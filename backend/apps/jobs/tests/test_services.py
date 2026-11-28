@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from apps.jobs import selectors, services
@@ -22,8 +24,10 @@ def test_create_request_with_photos(client_auth, request_data):
         client_user_id=client_auth.user.id, photos=photos, **request_data
     )
     assert job_request.photos.count() == 2
-    # stored under a random name, not the original one
-    assert all("a.png" not in p.image.name for p in job_request.photos.all())
+    # stored under a random name, never the original one (compare the whole file name: a
+    # random name can end with "a", like "...3fa.png", which contains the text "a.png")
+    saved_names = {Path(p.image.name).name for p in job_request.photos.all()}
+    assert saved_names.isdisjoint({"a.png", "b.jpg"})
 
 
 def test_unknown_trade_is_refused(client_auth, request_data):

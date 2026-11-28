@@ -5,10 +5,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from common.pagination import paginated_response
-from common.permissions import IsClient
+from common.permissions import IsClient, IsWorker
 
 from . import selectors, services
-from .models import JobRequest
+from .models import Application, JobRequest
 
 MAX_PHOTO_SIZE_MB = 5  # proposal from the architecture document, to confirm with the supervisor
 ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG", "WEBP"}
@@ -123,3 +123,27 @@ class MyRequestListApi(APIView):
             queryset=requests_,
             serializer_class=OwnRequestOutputSerializer,
         )
+
+
+class ApplyApi(APIView):
+    """POST requests/{request_id}/apply: a worker applies to an open request (FP7)."""
+
+    permission_classes = [IsWorker]
+
+    class OutputSerializer(serializers.Serializer):
+        id = serializers.IntegerField()
+        request_id = serializers.IntegerField()
+        status = serializers.ChoiceField(choices=Application.Status.choices)
+        created_at = serializers.DateTimeField()
+
+        class Meta:
+            ref_name = "Application"
+
+    @extend_schema(request=None, responses={201: OutputSerializer})
+    def post(self, request, request_id: int):
+        # No try/except: NotFound, Conflict and Forbidden become 404, 409 and 403 automatically
+        # (common/exception_handler.py).
+        application = services.apply_to_request(
+            request_id=request_id, worker_user_id=request.user.id
+        )
+        return Response(self.OutputSerializer(application).data, status=status.HTTP_201_CREATED)

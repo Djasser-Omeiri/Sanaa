@@ -203,3 +203,33 @@ td { padding: 12px 8px; border-top: 1px solid #e9edf5; }
   .profile-banner { flex-direction: column; text-align: center; }
   .profile-banner p { justify-content: center; }
 }
+.language-pill button { background: none; border: 0; cursor: pointer; font: inherit; color: inherit; }
+.language-pill button.active { font-weight: 700; text-decoration: underline; }
+
+/* RTL support for Arabic */
+html[dir="rtl"] body {
+  direction: rtl;
+}
+
+html[dir="rtl"] .auth {
+  background-position: left center;
+}
+
+html[dir="rtl"] .home-copy {
+  text-align: right;
+}
+
+html[dir="rtl"] .home-copy > div {
+  direction: rtl;
+  justify-content: flex-start;
+}
+
+html[dir="rtl"] .auth-form {
+  direction: rtl;
+  text-align: right;
+}
+
+html[dir="rtl"] .auth-form input {
+  direction: rtl;
+  text-align: right;
+}

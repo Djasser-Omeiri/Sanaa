@@ -1,0 +1,63 @@
+{
+  "app": { "name": "SANAA", "footer": "All rights reserved" },
+  "nav": {
+    "home": "Home",
+    "login": "Log in",
+    "logout": "Log out",
+    "register": "Sign up"
+  },
+  "menu": {
+  "dashboard": "Dashboard",
+  "findWorkers": "Find Workers",
+  "myRequests": "My Requests",
+  "myProfile": "My Profile",
+  "nearby": "Nearby Requests",
+  "myApplications": "My Applications",
+  "pendingPosts": "Pending Posts",
+  "reviewHistory": "Review History"
+},
+  "lang": { "label": "Language", "ar": "العربية", "fr": "Français", "en": "English" },
+  "common": {
+    "loading": "Loading...",
+    "error": "Something went wrong, please try again",
+    "save": "Save",
+    "cancel": "Cancel"
+  },
+"home": {
+  "description": "A platform connecting clients with qualified and nearby craftsmen."
+},
+
+"auth": {
+  "loginTitle": "Welcome Back!",
+  "loginSubtitle": "Log in to your SANAA account.",
+  "emailOrPhone": "Email or Phone Number",
+  "emailPlaceholder": "you@example.com or 0550...",
+  "password": "Password",
+  "passwordPlaceholder": "Your password",
+  "loggingIn": "Logging in...",
+  "loginButton": "Log In",
+  "noAccount": "Don't have an account?",
+  "demoMode": "Demo mode until the accounts API is ready:",
+  "or": "or",
+  "withPassword": "with password"
+},
+
+"register": {
+  "title": "Create an Account",
+  "subtitle": "Join SANAA in less than a minute.",
+  "joinAs": "I am joining as",
+  "client": "Client",
+  "clientHint": "I need a job done",
+  "worker": "Worker",
+  "workerHint": "I offer my skills",
+  "fullName": "Full name",
+  "fullNamePlaceholder": "Your full name",
+  "emailOrPhone": "Email or Phone Number",
+  "emailPlaceholder": "you@example.com or 0550...",
+  "passwordPlaceholder": "At least 8 characters",
+  "creating": "Creating account...",
+  "createAccount": "Create Account",
+  "haveAccount": "Already have an account?"
+}
+
+}

@@ -1,0 +1,63 @@
+{
+  "app": { "name": "SANAA", "footer": "Tous droits réservés" },
+  "nav": {
+    "home": "Accueil",
+    "login": "Connexion",
+    "logout": "Déconnexion",
+    "register": "Créer un compte"
+  },
+  "menu": {
+  "dashboard": "Tableau de bord",
+  "findWorkers": "Trouver des artisans",
+  "myRequests": "Mes demandes",
+  "myProfile": "Mon profil",
+  "nearby": "Demandes proches",
+  "myApplications": "Mes candidatures",
+  "pendingPosts": "Publications en attente",
+  "reviewHistory": "Historique de modération"
+},
+  "lang": { "label": "Langue", "ar": "العربية", "fr": "Français", "en": "English" },
+  "common": {
+    "loading": "Chargement...",
+    "error": "Une erreur est survenue, réessayez",
+    "save": "Enregistrer",
+    "cancel": "Annuler"
+  },
+"home": {
+  "description": "Une plateforme qui met en relation les clients avec des artisans qualifiés et proches de chez eux."
+},
+
+"auth": {
+  "loginTitle": "Bon retour !",
+  "loginSubtitle": "Connectez-vous à votre compte SANAA.",
+  "emailOrPhone": "E-mail ou numéro de téléphone",
+  "emailPlaceholder": "exemple@email.com ou 0550...",
+  "password": "Mot de passe",
+  "passwordPlaceholder": "Votre mot de passe",
+  "loggingIn": "Connexion en cours...",
+  "loginButton": "Se connecter",
+  "noAccount": "Vous n'avez pas de compte ?",
+  "demoMode": "Mode démo jusqu'à ce que l'API des comptes soit prête :",
+  "or": "ou",
+  "withPassword": "avec le mot de passe"
+},
+
+"register": {
+  "title": "Créer un compte",
+  "subtitle": "Rejoignez SANAA en moins d'une minute.",
+  "joinAs": "Je m'inscris en tant que",
+  "client": "Client",
+  "clientHint": "J'ai besoin d'un service",
+  "worker": "Artisan",
+  "workerHint": "Je propose mes compétences",
+  "fullName": "Nom complet",
+  "fullNamePlaceholder": "Votre nom complet",
+  "emailOrPhone": "E-mail ou numéro de téléphone",
+  "emailPlaceholder": "exemple@email.com ou 0550...",
+  "passwordPlaceholder": "Au moins 8 caractères",
+  "creating": "Création du compte...",
+  "createAccount": "Créer un compte",
+  "haveAccount": "Vous avez déjà un compte ?"
+}
+
+}

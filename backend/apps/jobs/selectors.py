@@ -28,6 +28,15 @@ def application_exists(*, request_id: int, worker_user_id: int) -> bool:
     return Application.objects.filter(request_id=request_id, worker_user_id=worker_user_id).exists()
 
 
+def list_applications_for_worker(*, worker_user_id: int) -> QuerySet[Application]:
+    """A worker's own applications, newest first, with their request (one query, a JOIN)."""
+    return (
+        Application.objects.filter(worker_user_id=worker_user_id)
+        .select_related("request")
+        .order_by("-created_at", "-id")
+    )
+
+
 def list_nearby_requests(
     *, trade_ids: list[int], latitude: float, longitude: float, radius_km: float
 ) -> list[JobRequest]:

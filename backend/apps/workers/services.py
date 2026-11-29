@@ -278,6 +278,8 @@ def resubmit_post(*, user_id: int, post_id: int) -> PortfolioPost:
     post = selectors.get_post_for_user(post_id=post_id, user_id=user_id, for_update=True)
     if post is None:
         raise NotFound("Portfolio post not found.")
+    if post.moderation_status != PortfolioPost.ModerationStatus.REJECTED:
+        raise Conflict("Only rejected posts can be resubmitted.")
     return _mark_post_pending(post=post)
 
 

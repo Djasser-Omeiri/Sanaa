@@ -352,6 +352,22 @@ def test_resubmit_post_clears_review_fields(media_root):
     assert resubmitted.reviewed_by_user_id is None
 
 
+def test_resubmit_requires_rejected_post(media_root):
+    worker = make_user()
+    create_profile_for(worker)
+    pending = create_post_for(worker)
+
+    with pytest.raises(Conflict):
+        services.resubmit_post(user_id=worker.id, post_id=pending.id)
+
+    staff = make_staff()
+    approved = create_post_for(worker, title="Approved")
+    services.approve_post(post_id=approved.id, staff_user_id=staff.id)
+
+    with pytest.raises(Conflict):
+        services.resubmit_post(user_id=worker.id, post_id=approved.id)
+
+
 def test_public_selector_returns_only_approved_posts(media_root):
     worker = make_user()
     profile = create_profile_for(worker)

@@ -1,7 +1,11 @@
+from decimal import Decimal
+
 import pytest
 
 from apps.accounts import services as account_services
+from apps.jobs import services as job_services
 from apps.workers import selectors as worker_selectors
+from apps.workers import services as worker_services
 
 PASSWORD = "Str0ng-Pass-2026"
 
@@ -35,9 +39,43 @@ def worker_auth():
 
 
 @pytest.fixture
+def other_worker_auth():
+    return _register("worker", "0555000004")
+
+
+@pytest.fixture
 def trade_id() -> int:
     """A real trade, created by the workers data migration (task B1.2)."""
-    return worker_selectors.list_trades().first().id
+    return worker_selectors.list_trades()[0].id
+
+
+@pytest.fixture
+def other_trade_id() -> int:
+    return worker_selectors.list_trades()[1].id
+
+
+def _make_profile(user_id: int, trade_ids: list[int]):
+    return worker_services.create_profile(
+        user_id=user_id,
+        base_latitude=Decimal("36.700000"),
+        base_longitude=Decimal("3.200000"),
+        search_radius_km=20,
+        trade_ids=trade_ids,
+    )
+
+
+@pytest.fixture
+def approved_worker(worker_auth, trade_id):
+    """A worker whose profile has the trade of open_request. Returns the auth (.user, .access)."""
+    _make_profile(worker_auth.user.id, [trade_id])
+    return worker_auth
+
+
+@pytest.fixture
+def wrong_trade_worker(other_worker_auth, other_trade_id):
+    """A worker whose profile has another trade than open_request."""
+    _make_profile(other_worker_auth.user.id, [other_trade_id])
+    return other_worker_auth
 
 
 @pytest.fixture
@@ -49,3 +87,9 @@ def request_data(trade_id):
         "longitude": "3.181200",
         "general_area": "Bab Ezzouar",
     }
+
+
+@pytest.fixture
+def open_request(client_auth, request_data):
+    """An open job request created by client_auth, in the trade trade_id."""
+    return job_services.create_request(client_user_id=client_auth.user.id, **request_data)

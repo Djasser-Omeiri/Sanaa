@@ -70,3 +70,39 @@ class RequestPhoto(BaseModel):
 
     def __str__(self) -> str:
         return f"Photo {self.pk} of request {self.request_id}"
+
+
+class Application(BaseModel):
+    """A worker applies to an open job request (FP7). The client later picks one (task C3.1)."""
+
+    class Status(models.TextChoices):
+        APPLIED = "applied"  # waiting for the client's choice
+        CONFIRMED = "confirmed"  # the client chose this worker (task C3.1)
+        NOT_SELECTED = "not_selected"  # the client chose another worker (task C3.1)
+
+    # A ForeignKey is fine: JobRequest and Application are both in the jobs module.
+    request = models.ForeignKey(JobRequest, on_delete=models.CASCADE, related_name="applications")
+    worker_user_id = models.PositiveBigIntegerField()  # the worker's User id (accounts), no FK
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.APPLIED)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            # one application per worker per request (FP7), also checked in services.py
+            models.UniqueConstraint(
+                fields=["request", "worker_user_id"], name="one_application_per_worker"
+            ),
+            # at most one confirmed application per request (FP9, used by task C3.1)
+            models.UniqueConstraint(
+                fields=["request"],
+                condition=models.Q(status="confirmed"),
+                name="one_confirmed_per_request",
+            ),
+        ]
+        indexes = [
+            # GET applications/mine (task C2.4): a worker's own applications
+            models.Index(fields=["worker_user_id", "-created_at"], name="application_worker_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"Application {self.pk} of worker {self.worker_user_id} ({self.status})"

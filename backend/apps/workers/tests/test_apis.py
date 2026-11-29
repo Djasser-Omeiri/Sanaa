@@ -1,12 +1,32 @@
+from io import BytesIO
+
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from PIL import Image
 
 from apps.accounts import services as account_services
-from apps.workers.models import Trade
+from apps.workers.models import PortfolioPost, Trade
 
 PASSWORD = "Str0ng-Pass-2026"
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def media_root(tmp_path, settings):
+    settings.MEDIA_ROOT = tmp_path
+    return tmp_path
+
+
+def make_photos(count: int = 3):
+    image = BytesIO()
+    Image.new("RGB", (1, 1), "white").save(image, format="PNG")
+    content = image.getvalue()
+    return [
+        SimpleUploadedFile(f"photo-{index}.png", content, content_type="image/png")
+        for index in range(count)
+    ]
 
 
 def authenticate(api_client, *, role: str = "worker", phone: str = "0555000001"):
@@ -27,6 +47,13 @@ def profile_payload(**over):
     }
     data.update(over)
     return data
+
+
+def create_profile(api_client):
+    assert (
+        api_client.post(reverse("worker-profile"), profile_payload(), format="json").status_code
+        == 201
+    )
 
 
 def test_trades_requires_authentication(api_client):
@@ -95,3 +122,92 @@ def test_unknown_trade_is_404_and_bad_input_is_400(api_client):
 def test_worker_without_profile_gets_404(api_client):
     authenticate(api_client)
     assert api_client.get(reverse("worker-profile")).status_code == 404
+
+
+def test_worker_can_create_read_and_update_posts(api_client, media_root):
+    authenticate(api_client)
+    create_profile(api_client)
+    url = reverse("worker-posts")
+
+    created = api_client.post(
+        url,
+        {
+            "title": "Bathroom pipes",
+            "description": "Fixed a leaking pipe.",
+            "photos": make_photos(),
+        },
+        format="multipart",
+    )
+    assert created.status_code == 201
+    assert created.data["moderation_status"] == "pending"
+    assert len(created.data["photos"]) == 3
+
+    listed = api_client.get(url)
+    assert listed.status_code == 200
+    assert len(listed.data) == 1
+    assert listed.data[0]["title"] == "Bathroom pipes"
+
+    PortfolioPost.objects.filter(id=created.data["id"]).update(moderation_status="approved")
+    updated = api_client.patch(
+        url,
+        {"post_id": created.data["id"], "title": "Edited title", "photos": make_photos(4)},
+        format="multipart",
+    )
+    assert updated.status_code == 200
+    assert updated.data["title"] == "Edited title"
+    assert updated.data["moderation_status"] == "pending"
+    assert len(updated.data["photos"]) == 4
+
+
+def test_client_cannot_create_post(api_client, media_root):
+    authenticate(api_client, role="client")
+    response = api_client.post(
+        reverse("worker-posts"),
+        {"title": "Not allowed", "description": "Client cannot post.", "photos": make_photos()},
+        format="multipart",
+    )
+    assert response.status_code == 403
+
+
+def test_post_create_rejects_bad_photos(api_client, media_root):
+    authenticate(api_client)
+    create_profile(api_client)
+    url = reverse("worker-posts")
+
+    too_few = api_client.post(
+        url,
+        {"title": "Too few", "description": "Only two photos.", "photos": make_photos(2)},
+        format="multipart",
+    )
+    assert too_few.status_code == 400
+
+    not_images = [
+        SimpleUploadedFile(f"not-image-{index}.png", b"not an image", content_type="image/png")
+        for index in range(3)
+    ]
+    bad_image = api_client.post(
+        url,
+        {"title": "Bad image", "description": "Not an image.", "photos": not_images},
+        format="multipart",
+    )
+    assert bad_image.status_code == 400
+
+
+def test_worker_cannot_update_another_workers_post(api_client, media_root):
+    authenticate(api_client, phone="0555000001")
+    create_profile(api_client)
+    created = api_client.post(
+        reverse("worker-posts"),
+        {"title": "Owner post", "description": "Owned by first worker.", "photos": make_photos()},
+        format="multipart",
+    )
+    assert created.status_code == 201
+
+    authenticate(api_client, phone="0555000002")
+    create_profile(api_client)
+    updated = api_client.patch(
+        reverse("worker-posts"),
+        {"post_id": created.data["id"], "title": "Stolen"},
+        format="multipart",
+    )
+    assert updated.status_code == 403

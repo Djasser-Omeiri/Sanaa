@@ -1,15 +1,35 @@
 from decimal import Decimal
+from io import BytesIO
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.utils import timezone
+from PIL import Image
 
 from apps.accounts import services as account_services
 from apps.workers import selectors, services
-from apps.workers.models import Trade
+from apps.workers.models import PortfolioPost, Trade
 from common.exceptions import ApplicationError, Conflict, Forbidden, NotFound
 
 PASSWORD = "Str0ng-Pass-2026"
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def media_root(tmp_path, settings):
+    settings.MEDIA_ROOT = tmp_path
+    return tmp_path
+
+
+def make_photos(count: int = 3):
+    image = BytesIO()
+    Image.new("RGB", (1, 1), "white").save(image, format="PNG")
+    content = image.getvalue()
+    return [
+        SimpleUploadedFile(f"photo-{index}.png", content, content_type="image/png")
+        for index in range(count)
+    ]
 
 
 def make_user(*, role: str = "worker", phone: str = "0555000001"):
@@ -124,3 +144,83 @@ def test_get_search_area():
     assert area["longitude"] == Decimal("3.058900")
     assert area["radius_km"] == 15
     assert selectors.get_search_area(user_id=999999) is None
+
+
+def test_create_post_starts_pending_with_three_ordered_photos(media_root):
+    worker = make_user()
+    create_profile_for(worker)
+
+    post = services.create_post(
+        user_id=worker.id,
+        title="  Bathroom pipes  ",
+        description="  Fixed a leaking pipe.  ",
+        photos=make_photos(),
+    )
+
+    assert post.title == "Bathroom pipes"
+    assert post.description == "Fixed a leaking pipe."
+    assert post.moderation_status == "pending"
+    assert list(post.photos.values_list("position", flat=True)) == [1, 2, 3]
+    assert list(selectors.list_posts_for_user(user_id=worker.id)) == [post]
+
+
+def test_create_post_requires_three_photos(media_root):
+    worker = make_user()
+    create_profile_for(worker)
+
+    with pytest.raises(ApplicationError):
+        services.create_post(
+            user_id=worker.id,
+            title="Too few photos",
+            description="Only two photos.",
+            photos=make_photos(2),
+        )
+
+    assert not PortfolioPost.objects.exists()
+
+
+def test_update_post_resubmits_and_replaces_photos(media_root):
+    worker = make_user()
+    create_profile_for(worker)
+    post = services.create_post(
+        user_id=worker.id,
+        title="Old title",
+        description="Old description.",
+        photos=make_photos(),
+    )
+    post.moderation_status = "approved"
+    post.rejection_reason = "Old reason"
+    post.reviewed_at = timezone.now()
+    post.reviewed_by_user_id = 999
+    post.save()
+
+    updated = services.update_post(
+        user_id=worker.id,
+        post_id=post.id,
+        title="New title",
+        photos=make_photos(4),
+    )
+
+    assert updated.title == "New title"
+    assert updated.description == "Old description."
+    assert updated.moderation_status == "pending"
+    assert updated.rejection_reason == ""
+    assert updated.reviewed_at is None
+    assert updated.reviewed_by_user_id is None
+    assert list(updated.photos.values_list("position", flat=True)) == [1, 2, 3, 4]
+
+
+def test_worker_cannot_edit_another_workers_post(media_root):
+    owner = make_user()
+    create_profile_for(owner)
+    post = services.create_post(
+        user_id=owner.id,
+        title="Owner post",
+        description="Owned by the first worker.",
+        photos=make_photos(),
+    )
+    other = make_user(phone="0555000002")
+    create_profile_for(other)
+
+    with pytest.raises(Forbidden):
+        services.update_post(user_id=other.id, post_id=post.id, title="Stolen")

@@ -1,16 +1,20 @@
 from collections.abc import Iterable
 from decimal import Decimal
 
+from django.core.files.uploadedfile import UploadedFile
 from django.db import IntegrityError, transaction
 
 from apps.accounts import selectors as account_selectors
 from common.exceptions import ApplicationError, Conflict, Forbidden, NotFound
 
 from . import selectors
-from .models import WorkerProfile
+from .models import PortfolioPost, PostPhoto, WorkerProfile
 
 WORKER_ROLE = "worker"
 MIN_RADIUS_KM = 1
+MIN_PHOTOS = 3
+MAX_TITLE_LENGTH = 120
+MAX_DESCRIPTION_LENGTH = 2000
 
 
 def _ensure_worker(*, user_id: int) -> None:
@@ -38,6 +42,41 @@ def _validate_trade_ids(*, trade_ids: Iterable[int]) -> tuple[int, ...]:
     if missing:
         raise NotFound("Trade not found.")
     return ids
+
+
+def _clean_text(*, value: str, name: str, max_length: int) -> str:
+    value = value.strip()
+    if not value:
+        raise ApplicationError(f"{name} is required.")
+    if len(value) > max_length:
+        raise ApplicationError(f"{name} must be at most {max_length} characters.")
+    return value
+
+
+def _validate_photos(*, photos: Iterable[UploadedFile]) -> tuple[UploadedFile, ...]:
+    values = tuple(photos)
+    if len(values) < MIN_PHOTOS:
+        raise ApplicationError(f"A portfolio post needs at least {MIN_PHOTOS} photos.")
+    return values
+
+
+def _get_profile_for_user(*, user_id: int) -> WorkerProfile:
+    profile = selectors.get_profile(user_id=user_id)
+    if profile is None:
+        raise NotFound("Worker profile not found.")
+    return profile
+
+
+def _replace_photos(*, post: PortfolioPost, photos: Iterable[UploadedFile]) -> None:
+    for photo in post.photos.all():
+        photo.image.delete(save=False)
+    post.photos.all().delete()
+    post.photos.bulk_create(
+        [
+            PostPhoto(post=post, image=image, position=position)
+            for position, image in enumerate(photos, start=1)
+        ]
+    )
 
 
 @transaction.atomic
@@ -120,3 +159,71 @@ def update_profile(
         profile.save(update_fields=["updated_at"])
 
     return profile
+
+
+@transaction.atomic
+def create_post(
+    *,
+    user_id: int,
+    title: str,
+    description: str,
+    photos: Iterable[UploadedFile],
+) -> PortfolioPost:
+    profile = _get_profile_for_user(user_id=user_id)
+    clean_title = _clean_text(value=title, name="Title", max_length=MAX_TITLE_LENGTH)
+    clean_description = _clean_text(
+        value=description, name="Description", max_length=MAX_DESCRIPTION_LENGTH
+    )
+    valid_photos = _validate_photos(photos=photos)
+
+    post = PortfolioPost.objects.create(
+        profile=profile,
+        title=clean_title,
+        description=clean_description,
+        moderation_status=PortfolioPost.ModerationStatus.PENDING,
+    )
+    PostPhoto.objects.bulk_create(
+        [
+            PostPhoto(post=post, image=image, position=position)
+            for position, image in enumerate(valid_photos, start=1)
+        ]
+    )
+    return post
+
+
+@transaction.atomic
+def update_post(
+    *,
+    user_id: int,
+    post_id: int,
+    title: str | None = None,
+    description: str | None = None,
+    photos: Iterable[UploadedFile] | None = None,
+) -> PortfolioPost:
+    _get_profile_for_user(user_id=user_id)
+    post = selectors.get_post_for_user(post_id=post_id, user_id=user_id, for_update=True)
+    if post is None:
+        raise Forbidden("This portfolio post does not belong to you.")
+
+    fields = []
+    if title is not None:
+        post.title = _clean_text(value=title, name="Title", max_length=MAX_TITLE_LENGTH)
+        fields.append("title")
+    if description is not None:
+        post.description = _clean_text(
+            value=description, name="Description", max_length=MAX_DESCRIPTION_LENGTH
+        )
+        fields.append("description")
+    if photos is not None:
+        _replace_photos(post=post, photos=_validate_photos(photos=photos))
+
+    if not fields and photos is None:
+        return post
+
+    post.moderation_status = PortfolioPost.ModerationStatus.PENDING
+    post.rejection_reason = ""
+    post.reviewed_at = None
+    post.reviewed_by_user_id = None
+    fields.extend(["moderation_status", "rejection_reason", "reviewed_at", "reviewed_by_user_id"])
+    post.save(update_fields=list(dict.fromkeys(fields)))
+    return post

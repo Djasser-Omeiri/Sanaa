@@ -4,7 +4,7 @@ from typing import TypedDict
 
 from django.db.models import QuerySet
 
-from .models import Trade, WorkerProfile
+from .models import PortfolioPost, Trade, WorkerProfile
 
 
 class SearchArea(TypedDict):
@@ -43,3 +43,20 @@ def get_search_area(*, user_id: int) -> SearchArea | None:
         "longitude": profile.base_longitude,
         "radius_km": profile.search_radius_km,
     }
+
+
+def list_posts_for_user(*, user_id: int) -> QuerySet[PortfolioPost]:
+    return (
+        PortfolioPost.objects.filter(profile__user_id=user_id)
+        .prefetch_related("photos")
+        .order_by("-created_at", "-id")
+    )
+
+
+def get_post_for_user(
+    *, post_id: int, user_id: int, for_update: bool = False
+) -> PortfolioPost | None:
+    queryset = PortfolioPost.objects.filter(id=post_id, profile__user_id=user_id)
+    if for_update:
+        queryset = queryset.select_for_update()
+    return queryset.first()

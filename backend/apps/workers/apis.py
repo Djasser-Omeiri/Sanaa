@@ -1,5 +1,6 @@
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -7,7 +8,20 @@ from common.exceptions import NotFound
 from common.permissions import IsWorker
 
 from . import selectors, services
-from .models import Trade, WorkerProfile
+from .models import PortfolioPost, PostPhoto, Trade, WorkerProfile
+
+MAX_PHOTO_SIZE_MB = 5
+ALLOWED_IMAGE_FORMATS = {"JPEG", "PNG", "WEBP"}
+MIN_PHOTOS = 3
+
+
+def validate_photo(image):
+    image_format = getattr(getattr(image, "image", None), "format", None)
+    if image_format not in ALLOWED_IMAGE_FORMATS:
+        raise serializers.ValidationError("Accepted photo formats: JPEG, PNG, WebP.")
+    if image.size > MAX_PHOTO_SIZE_MB * 1024 * 1024:
+        raise serializers.ValidationError(f"A photo must be at most {MAX_PHOTO_SIZE_MB} MB.")
+    return image
 
 
 class TradeOutputSerializer(serializers.ModelSerializer):
@@ -70,6 +84,61 @@ class ProfileUpdateSerializer(serializers.Serializer):
         ref_name = "WorkerProfileUpdateInput"
 
 
+class PostPhotoOutputSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PostPhoto
+        fields = ["id", "image"]
+        ref_name = "PortfolioPhoto"
+
+
+class PortfolioPostOutputSerializer(serializers.ModelSerializer):
+    photos = PostPhotoOutputSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = PortfolioPost
+        fields = [
+            "id",
+            "title",
+            "description",
+            "moderation_status",
+            "rejection_reason",
+            "reviewed_at",
+            "reviewed_by_user_id",
+            "photos",
+            "created_at",
+            "updated_at",
+        ]
+        ref_name = "PortfolioPost"
+
+
+class PortfolioPostCreateSerializer(serializers.Serializer):
+    title = serializers.CharField(max_length=120)
+    description = serializers.CharField(max_length=2000)
+    photos = serializers.ListField(
+        child=serializers.ImageField(validators=[validate_photo]),
+        min_length=MIN_PHOTOS,
+        allow_empty=False,
+    )
+
+    class Meta:
+        ref_name = "PortfolioPostCreateInput"
+
+
+class PortfolioPostUpdateSerializer(serializers.Serializer):
+    post_id = serializers.IntegerField(min_value=1)
+    title = serializers.CharField(max_length=120, required=False)
+    description = serializers.CharField(max_length=2000, required=False)
+    photos = serializers.ListField(
+        child=serializers.ImageField(validators=[validate_photo]),
+        min_length=MIN_PHOTOS,
+        allow_empty=False,
+        required=False,
+    )
+
+    class Meta:
+        ref_name = "PortfolioPostUpdateInput"
+
+
 class TradesApi(APIView):
     @extend_schema(responses={200: TradeOutputSerializer(many=True)})
     def get(self, request):
@@ -100,3 +169,39 @@ class WorkerProfileApi(APIView):
         serializer.is_valid(raise_exception=True)
         profile = services.update_profile(user_id=request.user.id, **serializer.validated_data)
         return Response(WorkerProfileOutputSerializer(profile).data)
+
+
+class WorkerPostApi(APIView):
+    permission_classes = [IsWorker]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    @extend_schema(responses={200: PortfolioPostOutputSerializer(many=True)})
+    def get(self, request):
+        posts = selectors.list_posts_for_user(user_id=request.user.id)
+        return Response(PortfolioPostOutputSerializer(posts, many=True).data)
+
+    @extend_schema(
+        request={
+            "multipart/form-data": PortfolioPostCreateSerializer,
+            "application/json": PortfolioPostCreateSerializer,
+        },
+        responses={201: PortfolioPostOutputSerializer},
+    )
+    def post(self, request):
+        serializer = PortfolioPostCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        post = services.create_post(user_id=request.user.id, **serializer.validated_data)
+        return Response(PortfolioPostOutputSerializer(post).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(
+        request={
+            "multipart/form-data": PortfolioPostUpdateSerializer,
+            "application/json": PortfolioPostUpdateSerializer,
+        },
+        responses={200: PortfolioPostOutputSerializer},
+    )
+    def patch(self, request):
+        serializer = PortfolioPostUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        post = services.update_post(user_id=request.user.id, **serializer.validated_data)
+        return Response(PortfolioPostOutputSerializer(post).data)

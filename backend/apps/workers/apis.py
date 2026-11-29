@@ -6,7 +6,7 @@ from rest_framework.views import APIView
 
 from common.exceptions import NotFound
 from common.pagination import paginated_response
-from common.permissions import IsWorker
+from common.permissions import IsStaff, IsWorker
 
 from . import selectors, services
 from .models import PortfolioPost, PostPhoto, Trade, WorkerProfile
@@ -150,6 +150,24 @@ class PortfolioPostUpdateSerializer(serializers.Serializer):
         ref_name = "PortfolioPostUpdateInput"
 
 
+class StaffPostQuerySerializer(serializers.Serializer):
+    status = serializers.ChoiceField(
+        choices=PortfolioPost.ModerationStatus.choices,
+        required=False,
+        default=PortfolioPost.ModerationStatus.PENDING,
+    )
+
+    class Meta:
+        ref_name = "StaffPostQuery"
+
+
+class RejectPostSerializer(serializers.Serializer):
+    rejection_reason = serializers.CharField(allow_blank=False, trim_whitespace=True)
+
+    class Meta:
+        ref_name = "RejectPostInput"
+
+
 class TradesApi(APIView):
     @extend_schema(responses={200: TradeOutputSerializer(many=True)})
     def get(self, request):
@@ -227,3 +245,57 @@ class WorkerPostApi(APIView):
         serializer.is_valid(raise_exception=True)
         post = services.update_post(user_id=request.user.id, **serializer.validated_data)
         return Response(PortfolioPostOutputSerializer(post).data)
+
+
+class StaffPostApi(APIView):
+    permission_classes = [IsStaff]
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "status",
+                str,
+                enum=PortfolioPost.ModerationStatus.values,
+                required=False,
+            )
+        ],
+        responses={200: PortfolioPostOutputSerializer(many=True)},
+    )
+    def get(self, request):
+        serializer = StaffPostQuerySerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        posts = selectors.list_posts_for_staff(status=serializer.validated_data["status"])
+        return Response(PortfolioPostOutputSerializer(posts, many=True).data)
+
+
+class ApprovePostApi(APIView):
+    permission_classes = [IsStaff]
+
+    @extend_schema(request=None, responses={200: PortfolioPostOutputSerializer})
+    def post(self, request, post_id: int):
+        post = services.approve_post(post_id=post_id, staff_user_id=request.user.id)
+        return Response(PortfolioPostOutputSerializer(post).data)
+
+
+class RejectPostApi(APIView):
+    permission_classes = [IsStaff]
+
+    @extend_schema(request=RejectPostSerializer, responses={200: PortfolioPostOutputSerializer})
+    def post(self, request, post_id: int):
+        serializer = RejectPostSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        post = services.reject_post(
+            post_id=post_id,
+            staff_user_id=request.user.id,
+            **serializer.validated_data,
+        )
+        return Response(PortfolioPostOutputSerializer(post).data)
+
+
+class PublicPostsApi(APIView):
+    @extend_schema(responses={200: PortfolioPostOutputSerializer(many=True)})
+    def get(self, request, worker_id: int):
+        if not selectors.profile_exists(profile_id=worker_id):
+            raise NotFound("Worker profile not found.")
+        posts = selectors.list_approved_posts_for_profile(profile_id=worker_id)
+        return Response(PortfolioPostOutputSerializer(posts, many=True).data)

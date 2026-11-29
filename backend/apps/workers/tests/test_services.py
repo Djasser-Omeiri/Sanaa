@@ -2,6 +2,7 @@ from decimal import Decimal
 from io import BytesIO
 
 import pytest
+from django.apps import apps
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from PIL import Image
@@ -48,6 +49,24 @@ def create_profile_for(user, **over):
     }
     data.update(over)
     return services.create_profile(user_id=user.id, **data)
+
+
+def create_post_for(user, **over):
+    data = {
+        "title": "Bathroom pipes",
+        "description": "Fixed a leaking pipe.",
+        "photos": make_photos(),
+    }
+    data.update(over)
+    return services.create_post(user_id=user.id, **data)
+
+
+def make_staff(*, phone: str = "0555000099"):
+    user = account_services.register_user(
+        full_name="Staff User", password=PASSWORD, role="worker", phone=phone
+    ).user
+    user.roles.add(apps.get_model("accounts", "Role").objects.get(name="staff"))
+    return user
 
 
 def test_default_trades_are_created():
@@ -255,3 +274,105 @@ def test_replaced_photo_files_are_deleted_on_commit(media_root, django_capture_o
 
     storage = post.photos.model._meta.get_field("image").storage
     assert all(not storage.exists(name) for name in old_names)
+
+
+def test_approve_pending_post(media_root):
+    worker = make_user()
+    create_profile_for(worker)
+    post = create_post_for(worker)
+    staff = make_staff()
+
+    approved = services.approve_post(post_id=post.id, staff_user_id=staff.id)
+
+    assert approved.moderation_status == "approved"
+    assert approved.rejection_reason == ""
+    assert approved.reviewed_at is not None
+    assert approved.reviewed_by_user_id == staff.id
+
+
+def test_reject_pending_post_stores_reason(media_root):
+    worker = make_user()
+    create_profile_for(worker)
+    post = create_post_for(worker)
+    staff = make_staff()
+
+    rejected = services.reject_post(
+        post_id=post.id,
+        staff_user_id=staff.id,
+        rejection_reason="  Photos are too dark.  ",
+    )
+
+    assert rejected.moderation_status == "rejected"
+    assert rejected.rejection_reason == "Photos are too dark."
+    assert rejected.reviewed_at is not None
+    assert rejected.reviewed_by_user_id == staff.id
+
+
+def test_review_requires_pending_post_and_a_reason(media_root):
+    worker = make_user()
+    create_profile_for(worker)
+    post = create_post_for(worker)
+    staff = make_staff()
+
+    with pytest.raises(ApplicationError):
+        services.reject_post(post_id=post.id, staff_user_id=staff.id, rejection_reason="  ")
+
+    services.approve_post(post_id=post.id, staff_user_id=staff.id)
+    with pytest.raises(Conflict):
+        services.approve_post(post_id=post.id, staff_user_id=staff.id)
+    with pytest.raises(Conflict):
+        services.reject_post(post_id=post.id, staff_user_id=staff.id, rejection_reason="Too late.")
+
+
+def test_non_staff_cannot_review_a_post(media_root):
+    worker = make_user()
+    create_profile_for(worker)
+    post = create_post_for(worker)
+
+    with pytest.raises(Forbidden):
+        services.approve_post(post_id=post.id, staff_user_id=worker.id)
+    with pytest.raises(Forbidden):
+        services.reject_post(
+            post_id=post.id, staff_user_id=worker.id, rejection_reason="Not allowed."
+        )
+
+
+def test_resubmit_post_clears_review_fields(media_root):
+    worker = make_user()
+    create_profile_for(worker)
+    post = create_post_for(worker)
+    staff = make_staff()
+    services.reject_post(post_id=post.id, staff_user_id=staff.id, rejection_reason="Blurry photos.")
+
+    resubmitted = services.resubmit_post(user_id=worker.id, post_id=post.id)
+
+    assert resubmitted.moderation_status == "pending"
+    assert resubmitted.rejection_reason == ""
+    assert resubmitted.reviewed_at is None
+    assert resubmitted.reviewed_by_user_id is None
+
+
+def test_resubmit_requires_rejected_post(media_root):
+    worker = make_user()
+    create_profile_for(worker)
+    pending = create_post_for(worker)
+
+    with pytest.raises(Conflict):
+        services.resubmit_post(user_id=worker.id, post_id=pending.id)
+
+    staff = make_staff()
+    approved = create_post_for(worker, title="Approved")
+    services.approve_post(post_id=approved.id, staff_user_id=staff.id)
+
+    with pytest.raises(Conflict):
+        services.resubmit_post(user_id=worker.id, post_id=approved.id)
+
+
+def test_public_selector_returns_only_approved_posts(media_root):
+    worker = make_user()
+    profile = create_profile_for(worker)
+    approved = create_post_for(worker, title="Approved")
+    services.approve_post(post_id=approved.id, staff_user_id=make_staff(phone="0555000098").id)
+    create_post_for(worker, title="Pending")
+
+    assert list(selectors.list_approved_posts_for_profile(profile_id=profile.id)) == [approved]

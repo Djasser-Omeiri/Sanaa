@@ -60,3 +60,31 @@ def get_post_for_user(
     if for_update:
         queryset = queryset.select_for_update()
     return queryset.first()
+
+
+def get_post(*, post_id: int, for_update: bool = False) -> PortfolioPost | None:
+    queryset = PortfolioPost.objects.filter(id=post_id)
+    if for_update:
+        queryset = queryset.select_for_update()
+    return queryset.first()
+
+
+def list_posts_for_staff(*, status: str) -> QuerySet[PortfolioPost]:
+    queryset = PortfolioPost.objects.filter(moderation_status=status).prefetch_related("photos")
+    if status == PortfolioPost.ModerationStatus.PENDING:
+        return queryset.order_by("created_at", "id")
+    return queryset.order_by("-reviewed_at", "-id")
+
+
+def profile_exists(*, profile_id: int) -> bool:
+    return WorkerProfile.objects.filter(id=profile_id).exists()
+
+
+def list_approved_posts_for_profile(*, profile_id: int) -> QuerySet[PortfolioPost]:
+    return (
+        PortfolioPost.objects.filter(
+            profile_id=profile_id, moderation_status=PortfolioPost.ModerationStatus.APPROVED
+        )
+        .prefetch_related("photos")
+        .order_by("-created_at", "-id")
+    )

@@ -4,6 +4,13 @@ import { refreshAccessToken } from './auth.js'
 // Base URL of the Django API (see frontend/.env.example).
 export const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080/api/v1'
 
+// Uploaded images come back as paths like "/media/portfolio/abc.jpg", served by the backend host.
+export function mediaUrl(path) {
+  if (!path) return null
+  if (/^(https?:|blob:)/.test(path)) return path
+  return new URL(`/${path.replace(/^\/+/, '')}`, API_BASE_URL).href
+}
+
 export class ApiError extends Error {
   constructor(message, status, fields = {}) {
     super(message)
@@ -12,26 +19,35 @@ export class ApiError extends Error {
   }
 }
 
+// DRF nests errors for list fields, e.g. {"photos": {"0": ["Accepted photo formats: ..."]}}.
+function flattenErrors(value) {
+  if (Array.isArray(value)) return value.map(flattenErrors).join(' ')
+  if (value && typeof value === 'object') return Object.values(value).map(flattenErrors).join(' ')
+  return String(value)
+}
+
 // The backend answers business errors with {"message": ...} and DRF validation errors with {field: [...]}.
 function toApiError(status, data) {
   if (data?.message) return new ApiError(data.message, status)
   if (data?.detail) return new ApiError(data.detail, status)
-  const fields = Object.fromEntries(Object.entries(data ?? {}).map(([field, value]) => [field, [].concat(value).join(' ')]))
+  const fields = Object.fromEntries(Object.entries(data ?? {}).map(([field, value]) => [field, flattenErrors(value)]))
   return new ApiError(fields.non_field_errors ?? 'Something went wrong. Please try again.', status, fields)
 }
 
+// Uploaded files (FormData) go as multipart; the browser sets that Content-Type itself.
 async function send(path, { body, auth, headers, ...options }) {
   const { access } = getTokens()
+  const isForm = body instanceof FormData
   let response
   try {
     response = await fetch(`${API_BASE_URL}/${path}`, {
       ...options,
       headers: {
-        'Content-Type': 'application/json',
+        ...(isForm ? {} : { 'Content-Type': 'application/json' }),
         ...(auth && access ? { Authorization: `Bearer ${access}` } : {}),
         ...headers,
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined || isForm ? body : JSON.stringify(body),
     })
   } catch {
     throw new ApiError('Cannot reach the server. Check your connection.', 0)

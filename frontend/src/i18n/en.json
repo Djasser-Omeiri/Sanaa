@@ -58,6 +58,14 @@
   "creating": "Creating account...",
   "createAccount": "Create Account",
   "haveAccount": "Already have an account?"
+},
+"validation": {
+  "identifierRequired": "Enter your email or phone number.",
+  "identifierInvalid": "Enter a valid email or phone number.",
+  "passwordRequired": "Enter your password.",
+  "fullNameRequired": "Enter your full name.",
+  "passwordMinLength": "Use at least 8 characters.",
+  "passwordOnlyNumbers": "Your password cannot be only numbers.",
+  "roleRequired": "Choose how you will use SANAA."
 }
-
 }

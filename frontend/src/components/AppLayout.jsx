@@ -2,7 +2,6 @@ import { Link, NavLink, Outlet, useOutletContext } from 'react-router-dom'
 import { ArrowLeft, ClipboardList, Clock, FileCheck, LayoutDashboard, LogOut, MapPin, Search, Send, User } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext.js'
 import { Avatar, LanguagePill, Logo } from './ui.jsx'
-import {useTranslation } from 'react-i18next'
 
 const NAV = {
   client: {
@@ -35,9 +34,8 @@ const NAV = {
 export function AppLayout({ role }) {
   const { initials, items } = NAV[role]
   const { logout } = useAuth()
-  const { t,i18n }= useTranslation()
-  console.log('APPLAYOUT RENDER', t('nav.logout'))
-  console.log('LANG:', i18n.language, t('menu.dashboard'))
+  const { t }= useTranslation()
+
   return (
     <div className="app-shell">
       <aside className="sidebar">

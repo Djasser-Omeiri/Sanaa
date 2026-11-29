@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { Globe, ImagePlus, MapPin, Star } from 'lucide-react'
 import logoUrl from '../assets/sanaa-logo.png'
 import { useTranslation } from 'react-i18next'
-import i18next from 'i18next'
+
 
 const STATUS = {
   open: ['Open', 'blue'],

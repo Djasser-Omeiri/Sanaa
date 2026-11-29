@@ -66,6 +66,15 @@
   "creating": "جارٍ إنشاء الحساب...",
   "createAccount": "إنشاء حساب",
   "haveAccount": "لديك حساب بالفعل؟"
+},
+"validation": {
+  "identifierRequired": "أدخلي البريد الإلكتروني أو رقم الهاتف.",
+  "identifierInvalid": "أدخلي بريدًا إلكترونيًا أو رقم هاتف صحيحًا.",
+  "passwordRequired": "أدخلي كلمة المرور.",
+  "fullNameRequired": "أدخلي اسمك الكامل.",
+  "passwordMinLength": "يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.",
+  "passwordOnlyNumbers": "لا يمكن أن تتكون كلمة المرور من أرقام فقط.",
+  "roleRequired": "اختاري كيف ستستخدمين منصة SANAA."
 }
 
 }

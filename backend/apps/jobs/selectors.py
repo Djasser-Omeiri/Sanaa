@@ -1,5 +1,7 @@
 from django.db.models import QuerySet
 
+from common.geo import bounding_box, haversine_km
+
 from .models import Application, JobRequest
 
 
@@ -24,3 +26,32 @@ def get_request(*, request_id: int, for_update: bool = False) -> JobRequest | No
 
 def application_exists(*, request_id: int, worker_user_id: int) -> bool:
     return Application.objects.filter(request_id=request_id, worker_user_id=worker_user_id).exists()
+
+
+def list_nearby_requests(
+    *, trade_ids: list[int], latitude: float, longitude: float, radius_km: float
+) -> list[JobRequest]:
+    """Open requests of these trades within radius_km of a point, closest first (FP6).
+
+    Reads only this module's table and takes plain values, so it does not depend on the
+    workers module (architecture document, section 6, pattern B).
+    """
+    # 1. Cheap filter in the database: status, trades and a square around the circle
+    #    (uses the jobreq_nearby_idx index).
+    lat_min, lat_max, lng_min, lng_max = bounding_box(latitude, longitude, radius_km)
+    candidates = JobRequest.objects.filter(
+        status=JobRequest.Status.OPEN,
+        trade_id__in=trade_ids,
+        latitude__range=(lat_min, lat_max),
+        longitude__range=(lng_min, lng_max),
+    )
+    # 2. Exact distance in Python: keep the requests inside the circle, closest first.
+    found = []
+    for job_request in candidates:
+        distance = haversine_km(
+            latitude, longitude, float(job_request.latitude), float(job_request.longitude)
+        )
+        if distance <= radius_km:
+            found.append((distance, job_request.id, job_request))
+    found.sort(key=lambda item: (item[0], item[1]))  # by distance, then by id when equal
+    return [job_request for _, _, job_request in found]

@@ -1,10 +1,11 @@
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from common.exceptions import NotFound
+from common.pagination import paginated_response
 from common.permissions import IsWorker
 
 from . import selectors, services
@@ -111,6 +112,16 @@ class PortfolioPostOutputSerializer(serializers.ModelSerializer):
         ref_name = "PortfolioPost"
 
 
+class PortfolioPostPageSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = PortfolioPostOutputSerializer(many=True)
+
+    class Meta:
+        ref_name = "PortfolioPostPage"
+
+
 class PortfolioPostCreateSerializer(serializers.Serializer):
     title = serializers.CharField(max_length=120)
     description = serializers.CharField(max_length=2000)
@@ -175,10 +186,21 @@ class WorkerPostApi(APIView):
     permission_classes = [IsWorker]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
-    @extend_schema(responses={200: PortfolioPostOutputSerializer(many=True)})
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("limit", int, description="How many posts (default 20, max 100)"),
+            OpenApiParameter("offset", int, description="How many posts to skip"),
+        ],
+        responses={200: PortfolioPostPageSerializer},
+    )
     def get(self, request):
         posts = selectors.list_posts_for_user(user_id=request.user.id)
-        return Response(PortfolioPostOutputSerializer(posts, many=True).data)
+        return paginated_response(
+            request=request,
+            view=self,
+            queryset=posts,
+            serializer_class=PortfolioPostOutputSerializer,
+        )
 
     @extend_schema(
         request={

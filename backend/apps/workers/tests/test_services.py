@@ -222,5 +222,36 @@ def test_worker_cannot_edit_another_workers_post(media_root):
     other = make_user(phone="0555000002")
     create_profile_for(other)
 
-    with pytest.raises(Forbidden):
+    with pytest.raises(NotFound):
         services.update_post(user_id=other.id, post_id=post.id, title="Stolen")
+
+
+def test_update_missing_post_is_not_found(media_root):
+    worker = make_user()
+    create_profile_for(worker)
+
+    with pytest.raises(NotFound):
+        services.update_post(user_id=worker.id, post_id=999999, title="Missing")
+
+
+def test_replaced_photo_files_are_deleted_on_commit(media_root, django_capture_on_commit_callbacks):
+    worker = make_user()
+    create_profile_for(worker)
+    post = services.create_post(
+        user_id=worker.id,
+        title="Old title",
+        description="Old description.",
+        photos=make_photos(),
+    )
+    old_names = [photo.image.name for photo in post.photos.all()]
+
+    with django_capture_on_commit_callbacks(execute=True):
+        services.update_post(
+            user_id=worker.id,
+            post_id=post.id,
+            title="New title",
+            photos=make_photos(),
+        )
+
+    storage = post.photos.model._meta.get_field("image").storage
+    assert all(not storage.exists(name) for name in old_names)

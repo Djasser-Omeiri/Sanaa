@@ -68,8 +68,7 @@ def _get_profile_for_user(*, user_id: int) -> WorkerProfile:
 
 
 def _replace_photos(*, post: PortfolioPost, photos: Iterable[UploadedFile]) -> None:
-    for photo in post.photos.all():
-        photo.image.delete(save=False)
+    old_photos = list(post.photos.all())
     post.photos.all().delete()
     post.photos.bulk_create(
         [
@@ -77,6 +76,12 @@ def _replace_photos(*, post: PortfolioPost, photos: Iterable[UploadedFile]) -> N
             for position, image in enumerate(photos, start=1)
         ]
     )
+
+    def delete_old_files() -> None:
+        for photo in old_photos:
+            photo.image.delete(save=False)
+
+    transaction.on_commit(delete_old_files)
 
 
 @transaction.atomic
@@ -203,7 +208,7 @@ def update_post(
     _get_profile_for_user(user_id=user_id)
     post = selectors.get_post_for_user(post_id=post_id, user_id=user_id, for_update=True)
     if post is None:
-        raise Forbidden("This portfolio post does not belong to you.")
+        raise NotFound("Portfolio post not found.")
 
     fields = []
     if title is not None:

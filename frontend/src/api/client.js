@@ -16,22 +16,27 @@ export class ApiError extends Error {
 function toApiError(status, data) {
   if (data?.message) return new ApiError(data.message, status)
   if (data?.detail) return new ApiError(data.detail, status)
-  const fields = Object.fromEntries(Object.entries(data ?? {}).map(([field, value]) => [field, [].concat(value).join(' ')]))
-  return new ApiError(fields.non_field_errors ?? 'Something went wrong. Please try again.', status, fields)
+  // A list field (e.g. photos) can answer {"0": ["..."]}: flatten every value to one sentence.
+  const flatten = (value) => (value && typeof value === 'object' ? Object.values(value).flatMap(flatten) : [String(value)])
+  const fields = Object.fromEntries(Object.entries(data ?? {}).map(([field, value]) => [field, flatten(value).join(' ')]))
+  // No readable answer (for example an HTML error page): show the status code to help debugging.
+  return new ApiError(fields.non_field_errors ?? `Something went wrong (error ${status}). Please try again.`, status, fields)
 }
 
 async function send(path, { body, auth, headers, ...options }) {
   const { access } = getTokens()
+  // FormData (file uploads) is sent as it is: the browser sets the multipart Content-Type itself.
+  const isForm = body instanceof FormData
   let response
   try {
     response = await fetch(`${API_BASE_URL}/${path}`, {
       ...options,
       headers: {
-        'Content-Type': 'application/json',
+        ...(isForm ? {} : { 'Content-Type': 'application/json' }),
         ...(auth && access ? { Authorization: `Bearer ${access}` } : {}),
         ...headers,
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     })
   } catch {
     throw new ApiError('Cannot reach the server. Check your connection.', 0)

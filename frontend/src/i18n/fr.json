@@ -67,6 +67,50 @@
   "passwordMinLength": "Le mot de passe doit contenir au moins 8 caractères.",
   "passwordOnlyNumbers": "Votre mot de passe ne peut pas contenir uniquement des chiffres.",
   "roleRequired": "Veuillez choisir comment vous souhaitez utiliser SANAA."
-}
-
+},
+  "postRequest": {
+    "title": "Publier une demande",
+    "subtitle": "Décrivez votre besoin et les artisans du métier correspondant postuleront.",
+    "mockNote": "Mode démo : la publication nécessite une vraie connexion. Mettez VITE_USE_MOCK_AUTH=false dans frontend/.env.",
+    "trade": "Métier",
+    "selectTrade": "Choisir un métier",
+    "tradesError": "Impossible de charger les métiers. Actualisez la page.",
+    "description": "Description",
+    "descriptionPlaceholder": "Décrivez le travail à faire...",
+    "photos": "Photos (facultatif)",
+    "photosHint": "Jusqu'à 3 photos · JPEG, PNG ou WebP · 5 Mo maximum chacune",
+    "addPhoto": "Ajouter une photo",
+    "removePhoto": "Retirer la photo",
+    "location": "Localisation",
+    "consentText": "Autoriser SANAA à détecter votre position ? Les artisans ne voient que votre zone générale.",
+    "allow": "Autoriser",
+    "notNow": "Pas maintenant",
+    "locating": "Détection de votre position...",
+    "locationDenied": "L'accès à la position a été refusé. Cliquez sur la carte pour placer le repère.",
+    "locationUnavailable": "Votre position n'a pas pu être détectée. Cliquez sur la carte pour placer le repère.",
+    "mapHint": "Cliquez sur la carte ou déplacez le repère jusqu'à votre position exacte.",
+    "locationChosen": "Position choisie. Vous pouvez encore déplacer le repère pour l'ajuster.",
+    "useMyLocation": "Utiliser ma position",
+    "generalArea": "Zone générale",
+    "generalAreaPlaceholder": "Exemple : Bab Ezzouar, Alger",
+    "privacyNote": "Les artisans voient seulement votre zone générale, jamais votre position exacte.",
+    "cancel": "Annuler",
+    "publish": "Publier la demande",
+    "publishing": "Publication...",
+    "successTitle": "Votre demande est publiée",
+    "successText": "Les artisans de ce métier près de {{area}} peuvent maintenant la voir et postuler.",
+    "postAnother": "Publier une autre demande",
+    "viewRequests": "Voir mes demandes",
+    "errors": {
+      "trade": "Choisissez un métier.",
+      "description": "Décrivez le travail.",
+      "descriptionLong": "La description est trop longue (2000 caractères maximum).",
+      "generalArea": "Indiquez la zone générale, par exemple votre quartier.",
+      "generalAreaLong": "La zone générale est trop longue (120 caractères maximum).",
+      "location": "Choisissez votre position sur la carte.",
+      "tooManyPhotos": "Une demande accepte au maximum 3 photos.",
+      "photoFormat": "{{name}} : seules les photos JPEG, PNG ou WebP sont acceptées.",
+      "photoSize": "{{name}} dépasse 5 Mo."
+    }
+  }
 }

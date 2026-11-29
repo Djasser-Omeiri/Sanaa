@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet, useOutletContext } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { ArrowLeft, ClipboardList, Clock, FileCheck, LayoutDashboard, LogOut, MapPin, Search, Send, User } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext.js'
 import { Avatar, LanguagePill, Logo } from './ui.jsx'

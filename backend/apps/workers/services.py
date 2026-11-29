@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from django.core.files.uploadedfile import UploadedFile
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from apps.accounts import selectors as account_selectors
 from common.exceptions import ApplicationError, Conflict, Forbidden, NotFound
@@ -11,6 +12,7 @@ from . import selectors
 from .models import PortfolioPost, PostPhoto, WorkerProfile
 
 WORKER_ROLE = "worker"
+STAFF_ROLE = "staff"
 MIN_RADIUS_KM = 1
 MIN_PHOTOS = 3
 MAX_TITLE_LENGTH = 120
@@ -20,6 +22,11 @@ MAX_DESCRIPTION_LENGTH = 2000
 def _ensure_worker(*, user_id: int) -> None:
     if not account_selectors.user_has_role(user_id=user_id, role=WORKER_ROLE):
         raise Forbidden("Only workers can have a worker profile.")
+
+
+def _ensure_staff(*, user_id: int) -> None:
+    if not account_selectors.user_has_role(user_id=user_id, role=STAFF_ROLE):
+        raise Forbidden("Only staff can review portfolio posts.")
 
 
 def _validate_location(*, latitude: Decimal, longitude: Decimal) -> None:
@@ -82,6 +89,39 @@ def _replace_photos(*, post: PortfolioPost, photos: Iterable[UploadedFile]) -> N
             photo.image.delete(save=False)
 
     transaction.on_commit(delete_old_files)
+
+
+def _mark_post_pending(*, post: PortfolioPost) -> PortfolioPost:
+    post.moderation_status = PortfolioPost.ModerationStatus.PENDING
+    post.rejection_reason = ""
+    post.reviewed_at = None
+    post.reviewed_by_user_id = None
+    post.save(
+        update_fields=[
+            "moderation_status",
+            "rejection_reason",
+            "reviewed_at",
+            "reviewed_by_user_id",
+            "updated_at",
+        ]
+    )
+    return post
+
+
+def _get_post_for_review(*, post_id: int) -> PortfolioPost:
+    post = selectors.get_post(post_id=post_id, for_update=True)
+    if post is None:
+        raise NotFound("Portfolio post not found.")
+    if post.moderation_status != PortfolioPost.ModerationStatus.PENDING:
+        raise Conflict("Only pending posts can be reviewed.")
+    return post
+
+
+def _clean_rejection_reason(*, rejection_reason: str) -> str:
+    reason = rejection_reason.strip()
+    if not reason:
+        raise ApplicationError("A rejection reason is required.")
+    return reason
 
 
 @transaction.atomic
@@ -222,13 +262,61 @@ def update_post(
     if photos is not None:
         _replace_photos(post=post, photos=_validate_photos(photos=photos))
 
+    if fields:
+        fields.append("updated_at")
+        post.save(update_fields=list(dict.fromkeys(fields)))
+
     if not fields and photos is None:
         return post
 
-    post.moderation_status = PortfolioPost.ModerationStatus.PENDING
+    return _mark_post_pending(post=post)
+
+
+@transaction.atomic
+def resubmit_post(*, user_id: int, post_id: int) -> PortfolioPost:
+    _get_profile_for_user(user_id=user_id)
+    post = selectors.get_post_for_user(post_id=post_id, user_id=user_id, for_update=True)
+    if post is None:
+        raise NotFound("Portfolio post not found.")
+    return _mark_post_pending(post=post)
+
+
+@transaction.atomic
+def approve_post(*, post_id: int, staff_user_id: int) -> PortfolioPost:
+    _ensure_staff(user_id=staff_user_id)
+    post = _get_post_for_review(post_id=post_id)
+    post.moderation_status = PortfolioPost.ModerationStatus.APPROVED
     post.rejection_reason = ""
-    post.reviewed_at = None
-    post.reviewed_by_user_id = None
-    fields.extend(["moderation_status", "rejection_reason", "reviewed_at", "reviewed_by_user_id"])
-    post.save(update_fields=list(dict.fromkeys(fields)))
+    post.reviewed_at = timezone.now()
+    post.reviewed_by_user_id = staff_user_id
+    post.save(
+        update_fields=[
+            "moderation_status",
+            "rejection_reason",
+            "reviewed_at",
+            "reviewed_by_user_id",
+            "updated_at",
+        ]
+    )
+    return post
+
+
+@transaction.atomic
+def reject_post(*, post_id: int, staff_user_id: int, rejection_reason: str) -> PortfolioPost:
+    _ensure_staff(user_id=staff_user_id)
+    reason = _clean_rejection_reason(rejection_reason=rejection_reason)
+    post = _get_post_for_review(post_id=post_id)
+    post.moderation_status = PortfolioPost.ModerationStatus.REJECTED
+    post.rejection_reason = reason
+    post.reviewed_at = timezone.now()
+    post.reviewed_by_user_id = staff_user_id
+    post.save(
+        update_fields=[
+            "moderation_status",
+            "rejection_reason",
+            "reviewed_at",
+            "reviewed_by_user_id",
+            "updated_at",
+        ]
+    )
     return post

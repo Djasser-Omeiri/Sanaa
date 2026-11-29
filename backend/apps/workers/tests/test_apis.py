@@ -1,8 +1,11 @@
+from datetime import timedelta
 from io import BytesIO
 
 import pytest
+from django.apps import apps
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from django.utils import timezone
 from PIL import Image
 
 from apps.accounts import services as account_services
@@ -50,10 +53,31 @@ def profile_payload(**over):
 
 
 def create_profile(api_client):
-    assert (
-        api_client.post(reverse("worker-profile"), profile_payload(), format="json").status_code
-        == 201
-    )
+    response = api_client.post(reverse("worker-profile"), profile_payload(), format="json")
+    assert response.status_code == 201
+    return response
+
+
+def create_post(api_client, **over):
+    data = {
+        "title": "Bathroom pipes",
+        "description": "Fixed a leaking pipe.",
+        "photos": make_photos(),
+    }
+    data.update(over)
+    response = api_client.post(reverse("worker-posts"), data, format="multipart")
+    assert response.status_code == 201
+    return response
+
+
+def authenticate_staff(api_client, *, phone: str = "0555000099"):
+    user = account_services.register_user(
+        full_name="Staff User", password=PASSWORD, role="worker", phone=phone
+    ).user
+    user.roles.add(apps.get_model("accounts", "Role").objects.get(name="staff"))
+    access, _ = account_services.issue_tokens(user=user)
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+    return user
 
 
 def test_trades_requires_authentication(api_client):
@@ -247,3 +271,75 @@ def test_post_list_is_paginated(api_client, media_root):
     assert page.data["count"] == 3
     assert len(page.data["results"]) == 2
     assert page.data["next"] is not None
+
+
+def test_staff_queue_is_oldest_first_and_filters_by_status(api_client, media_root):
+    authenticate(api_client)
+    create_profile(api_client)
+    first = create_post(api_client, title="First post")
+    second = create_post(api_client, title="Second post")
+    PortfolioPost.objects.filter(id=first.data["id"]).update(
+        created_at=timezone.now() - timedelta(days=1)
+    )
+
+    authenticate_staff(api_client)
+    pending = api_client.get(reverse("staff-posts"))
+    assert pending.status_code == 200
+    assert [post["title"] for post in pending.data] == ["First post", "Second post"]
+
+    approved = api_client.post(reverse("staff-post-approve", args=[second.data["id"]]))
+    assert approved.status_code == 200
+    assert approved.data["moderation_status"] == "approved"
+    assert [post["title"] for post in api_client.get(reverse("staff-posts")).data] == ["First post"]
+    assert [
+        post["title"]
+        for post in api_client.get(reverse("staff-posts"), {"status": "approved"}).data
+    ] == ["Second post"]
+
+
+def test_staff_can_reject_with_a_reason(api_client, media_root):
+    authenticate(api_client)
+    create_profile(api_client)
+    post = create_post(api_client)
+
+    authenticate_staff(api_client)
+    rejected = api_client.post(
+        reverse("staff-post-reject", args=[post.data["id"]]),
+        {"rejection_reason": "Photos are too dark."},
+        format="json",
+    )
+    assert rejected.status_code == 200
+    assert rejected.data["moderation_status"] == "rejected"
+    assert rejected.data["rejection_reason"] == "Photos are too dark."
+
+
+def test_only_staff_can_use_moderation_endpoints(api_client, media_root):
+    authenticate(api_client)
+    create_profile(api_client)
+    post = create_post(api_client)
+
+    assert api_client.get(reverse("staff-posts")).status_code == 403
+    assert api_client.post(reverse("staff-post-approve", args=[post.data["id"]])).status_code == 403
+    assert (
+        api_client.post(reverse("staff-post-reject", args=[post.data["id"]]), {}, format="json")
+    ).status_code == 403
+
+
+def test_public_posts_show_only_approved_posts(api_client, media_root):
+    authenticate(api_client)
+    profile = create_profile(api_client)
+    approved = create_post(api_client, title="Approved post")
+    create_post(api_client, title="Pending post")
+
+    authenticate_staff(api_client)
+    assert (
+        api_client.post(reverse("staff-post-approve", args=[approved.data["id"]])).status_code
+        == 200
+    )
+
+    authenticate(api_client, role="client", phone="0555000003")
+    url = reverse("public-worker-posts", args=[profile.data["id"]])
+    public = api_client.get(url)
+    assert public.status_code == 200
+    assert [post["title"] for post in public.data] == ["Approved post"]
+    assert api_client.get(reverse("public-worker-posts", args=[999999])).status_code == 404

@@ -59,3 +59,22 @@ def apply_to_request(*, request_id: int, worker_user_id: int) -> Application:
     if selectors.application_exists(request_id=request_id, worker_user_id=worker_user_id):
         raise Conflict("You already applied to this request.")
     return Application.objects.create(request=job_request, worker_user_id=worker_user_id)
+
+
+def list_nearby_requests_for_worker(
+    *, worker_user_id: int, radius_km: int | None = None
+) -> list[JobRequest]:
+    """The open requests a worker can see: their trades, inside their search radius (FP6).
+
+    radius_km replaces the radius saved on the worker profile for this one search.
+    """
+    # Trades, base location and radius come from the workers module (task B1.1).
+    search_area = worker_selectors.get_search_area(user_id=worker_user_id)
+    if search_area is None:
+        raise NotFound("Create your worker profile first.")
+    return selectors.list_nearby_requests(
+        trade_ids=list(search_area["trade_ids"]),
+        latitude=float(search_area["latitude"]),
+        longitude=float(search_area["longitude"]),
+        radius_km=radius_km or search_area["radius_km"],
+    )

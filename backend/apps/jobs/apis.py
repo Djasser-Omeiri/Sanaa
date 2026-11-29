@@ -147,3 +147,66 @@ class ApplyApi(APIView):
             request_id=request_id, worker_user_id=request.user.id
         )
         return Response(self.OutputSerializer(application).data, status=status.HTTP_201_CREATED)
+
+
+class NearbyRequestOutputSerializer(serializers.Serializer):
+    """A request as a worker sees it: the general area only, never the exact location (FC2)."""
+
+    id = serializers.IntegerField()
+    trade_id = serializers.IntegerField()
+    description = serializers.CharField()
+    general_area = serializers.CharField()
+    status = serializers.CharField()  # always "open" in this list
+    created_at = serializers.DateTimeField()
+    # no latitude / longitude here, on purpose
+
+    class Meta:
+        ref_name = "NearbyJobRequest"
+
+
+class NearbyRequestPageSerializer(serializers.Serializer):
+    """Only used to describe the paginated answer in the API docs."""
+
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = NearbyRequestOutputSerializer(many=True)
+
+    class Meta:
+        ref_name = "NearbyJobRequestPage"
+
+
+class NearbyRequestListApi(APIView):
+    """GET requests/nearby: open requests of the worker's trades in their radius (FP6)."""
+
+    permission_classes = [IsWorker]
+
+    class FilterSerializer(serializers.Serializer):
+        radius_km = serializers.IntegerField(required=False, min_value=1)
+
+        class Meta:
+            ref_name = "NearbyRequestFilter"
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "radius_km", int, description="Search radius in km (default: the profile's)"
+            ),
+            OpenApiParameter("limit", int, description="How many requests (default 20, max 100)"),
+            OpenApiParameter("offset", int, description="How many requests to skip"),
+        ],
+        responses={200: NearbyRequestPageSerializer},
+    )
+    def get(self, request):
+        filters = self.FilterSerializer(data=request.query_params)
+        filters.is_valid(raise_exception=True)  # radius_km=0 or "abc" -> 400
+        requests_ = services.list_nearby_requests_for_worker(
+            worker_user_id=request.user.id, **filters.validated_data
+        )
+        # The list is complete and already sorted, so page 2 continues where page 1 stopped.
+        return paginated_response(
+            request=request,
+            view=self,
+            queryset=requests_,
+            serializer_class=NearbyRequestOutputSerializer,
+        )

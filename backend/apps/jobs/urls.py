@@ -5,5 +5,6 @@ from . import apis
 urlpatterns = [
     path("requests", apis.CreateRequestApi.as_view(), name="request-create"),
     path("requests/mine", apis.MyRequestListApi.as_view(), name="request-mine"),
+    path("requests/nearby", apis.NearbyRequestListApi.as_view(), name="request-nearby"),
     path("requests/<int:request_id>/apply", apis.ApplyApi.as_view(), name="request-apply"),
 ]

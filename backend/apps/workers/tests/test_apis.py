@@ -144,8 +144,9 @@ def test_worker_can_create_read_and_update_posts(api_client, media_root):
 
     listed = api_client.get(url)
     assert listed.status_code == 200
-    assert len(listed.data) == 1
-    assert listed.data[0]["title"] == "Bathroom pipes"
+    assert listed.data["count"] == 1
+    assert len(listed.data["results"]) == 1
+    assert listed.data["results"][0]["title"] == "Bathroom pipes"
 
     PortfolioPost.objects.filter(id=created.data["id"]).update(moderation_status="approved")
     updated = api_client.patch(
@@ -210,4 +211,39 @@ def test_worker_cannot_update_another_workers_post(api_client, media_root):
         {"post_id": created.data["id"], "title": "Stolen"},
         format="multipart",
     )
-    assert updated.status_code == 403
+    assert updated.status_code == 404
+
+
+def test_update_missing_post_is_404(api_client, media_root):
+    authenticate(api_client)
+    create_profile(api_client)
+
+    updated = api_client.patch(
+        reverse("worker-posts"),
+        {"post_id": 999999, "title": "Missing"},
+        format="multipart",
+    )
+    assert updated.status_code == 404
+
+
+def test_post_list_is_paginated(api_client, media_root):
+    authenticate(api_client)
+    create_profile(api_client)
+    url = reverse("worker-posts")
+    for index in range(3):
+        created = api_client.post(
+            url,
+            {
+                "title": f"Post {index}",
+                "description": "Paginated post.",
+                "photos": make_photos(),
+            },
+            format="multipart",
+        )
+        assert created.status_code == 201
+
+    page = api_client.get(url, {"limit": 2})
+    assert page.status_code == 200
+    assert page.data["count"] == 3
+    assert len(page.data["results"]) == 2
+    assert page.data["next"] is not None

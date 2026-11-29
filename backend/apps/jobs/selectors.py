@@ -14,6 +14,21 @@ def list_requests_for_client(*, client_user_id: int) -> QuerySet[JobRequest]:
     )
 
 
+def get_request_with_photos(*, request_id: int) -> JobRequest | None:
+    return JobRequest.objects.filter(id=request_id).prefetch_related("photos").first()
+
+
+def get_application(*, request_id: int, worker_user_id: int) -> Application | None:
+    return Application.objects.filter(request_id=request_id, worker_user_id=worker_user_id).first()
+
+
+def get_confirmed_application(*, request_id: int) -> Application | None:
+    """The application the client confirmed (task C3.1), or None. There is at most one."""
+    return Application.objects.filter(
+        request_id=request_id, status=Application.Status.CONFIRMED
+    ).first()
+
+
 def get_request(*, request_id: int, for_update: bool = False) -> JobRequest | None:
     """One request, or None. for_update=True locks the row until the transaction ends, so two
     actions on the same request (two applies, apply and confirm...) cannot run at the same time.

@@ -55,3 +55,8 @@ def list_nearby_requests(
             found.append((distance, job_request.id, job_request))
     found.sort(key=lambda item: (item[0], item[1]))  # by distance, then by id when equal
     return [job_request for _, _, job_request in found]
+
+
+def list_applications_for_request(*, request_id: int) -> QuerySet[Application]:
+    """All the applications of one request, first applied first."""
+    return Application.objects.filter(request_id=request_id).order_by("created_at", "id")

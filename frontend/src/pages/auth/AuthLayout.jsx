@@ -8,7 +8,7 @@ const PERKS = [
   [Star, 'Honest ratings after every job'],
 ]
 
-// The Figma hero (src/assets/auth-hero.png) is the page background; the form sits on its empty side.
+// The construction illustration (src/assets/construction_*.png) is the page background; see styles/auth.css.
 export function AuthLayout({ title, subtitle, children }) {
   return (
     <div className="auth-page">

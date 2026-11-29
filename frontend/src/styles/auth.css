@@ -1,14 +1,16 @@
-/* Login and register (task D1.1): the Figma hero is the page background, the form card sits on its empty side. */
+/* Login and register (task D1.1): the construction illustration is the page background and the form card sits
+   on its empty side. Landscape screens use the horizontal image (illustration left, card right); phones and
+   portrait tablets use the vertical one (card on top, illustration below). */
 .auth-page {
   display: flex;
   min-height: 100dvh;
   flex-direction: column;
   padding: 28px clamp(20px, 5vw, 72px) 32px;
-  background: #e8f1fd url('../assets/auth-hero.png') right center / cover no-repeat;
+  background: #cde3fe url('../assets/construction_horizontal_1920x1080.png') left center / cover no-repeat;
 }
 
 .auth-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.auth-main { display: flex; width: min(100%, 500px); flex: 1; flex-direction: column; justify-content: center; gap: 18px; padding: 28px 0 0; }
+.auth-main { display: flex; width: min(100%, 500px); flex: 1; margin-inline: auto clamp(0px, calc(14vw - 120px), 110px); flex-direction: column; justify-content: center; gap: 18px; padding: 28px 0 0; }
 
 .auth-card {
   padding: 36px 40px;
@@ -94,20 +96,27 @@
   .auth-perks { display: none; }
 }
 
+/* Portrait: vertical image anchored to the bottom, content above the illustration. The image sits on a
+   pseudo-element whose top edge fades into the sky gradient, so taller pages never show a seam.
+   The bottom padding keeps the card clear of the house (it starts about 72% of the width up). */
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .auth-page { position: relative; isolation: isolate; padding-bottom: 72vw; background: linear-gradient(90deg, #c5dffd, #cde3fe 50%, #d9e9fd); }
+  .auth-page::before { position: absolute; z-index: -1; inset: 0; background: url('../assets/construction_vertical_1080x1920.png') center bottom / 100% auto no-repeat; content: ''; pointer-events: none; -webkit-mask: linear-gradient(to bottom, transparent, #000 18%) center bottom / 100% calc(100vw * 1.7778) no-repeat; mask: linear-gradient(to bottom, transparent, #000 18%) center bottom / 100% calc(100vw * 1.7778) no-repeat; }
+  .auth-main { justify-content: flex-start; margin-inline: auto; padding-top: 32px; }
+  .auth-perks { display: none; }
+}
+
 @media (max-width: 760px) {
-  .auth-page { padding: 18px 0 0; background-position: 88% 20px; background-size: 150% auto; }
-  .auth-top { padding: 0 18px; }
+  .auth-page { padding-top: 18px; padding-inline: 16px; }
   .auth-top .logo { height: 46px; }
-  .auth-main { width: 100%; justify-content: flex-start; margin-top: 250px; padding: 0; }
-  .auth-card { flex: 1; padding: 26px 20px 32px; border-radius: 28px 28px 0 0; box-shadow: 0 -8px 30px rgb(11 40 88 / 10%); }
+  .auth-main { width: 100%; padding-top: 22px; }
+  .auth-card { padding: 26px 20px 28px; border-radius: 24px; }
   .auth-card h1 { font-size: 26px; }
   .auth-form { gap: 16px; margin-top: 22px; }
-  .auth-perks { display: none; }
   .role-choice { gap: 10px; }
   .role-choice label { gap: 10px; padding: 12px; }
 }
 
 @media (max-width: 360px) {
-  .auth-main { margin-top: 200px; }
   .role-choice { grid-template-columns: 1fr; }
 }

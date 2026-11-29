@@ -1,8 +1,10 @@
 from collections.abc import Iterable
 from decimal import Decimal
-from typing import TypedDict
+from typing import NamedTuple, TypedDict
 
 from django.db.models import QuerySet
+
+from common.geo import bounding_box, haversine_km
 
 from .models import PortfolioPost, Trade, WorkerProfile
 
@@ -12,6 +14,11 @@ class SearchArea(TypedDict):
     latitude: Decimal
     longitude: Decimal
     radius_km: int
+
+
+class WorkerSearchResult(NamedTuple):
+    profile: WorkerProfile
+    distance_km: float
 
 
 def list_trades() -> QuerySet[Trade]:
@@ -88,3 +95,29 @@ def list_approved_posts_for_profile(*, profile_id: int) -> QuerySet[PortfolioPos
         .prefetch_related("photos")
         .order_by("-created_at", "-id")
     )
+
+
+def search_workers(
+    *, trade_id: int, latitude: float, longitude: float, radius_km: float
+) -> list[WorkerSearchResult]:
+    """Workers of trade_id inside radius_km with an approved post, closest first (FP5)."""
+    lat_min, lat_max, lng_min, lng_max = bounding_box(latitude, longitude, radius_km)
+    candidates = (
+        WorkerProfile.objects.filter(
+            trades__id=trade_id,
+            posts__moderation_status=PortfolioPost.ModerationStatus.APPROVED,
+            base_latitude__range=(lat_min, lat_max),
+            base_longitude__range=(lng_min, lng_max),
+        )
+        .distinct()
+        .prefetch_related("trades")
+    )
+    found = []
+    for profile in candidates:
+        distance = haversine_km(
+            latitude, longitude, float(profile.base_latitude), float(profile.base_longitude)
+        )
+        if distance <= radius_km:
+            found.append((distance, profile.id, WorkerSearchResult(profile, distance)))
+    found.sort(key=lambda item: (item[0], item[1]))
+    return [result for _, _, result in found]

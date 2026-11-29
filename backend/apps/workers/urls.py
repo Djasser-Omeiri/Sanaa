@@ -4,6 +4,7 @@ from . import apis
 
 urlpatterns = [
     path("trades", apis.TradesApi.as_view(), name="trades"),
+    path("workers", apis.WorkerSearchApi.as_view(), name="worker-search"),
     path("workers/me/profile", apis.WorkerProfileApi.as_view(), name="worker-profile"),
     path("workers/me/posts", apis.WorkerPostApi.as_view(), name="worker-posts"),
     path("staff/posts", apis.StaffPostApi.as_view(), name="staff-posts"),

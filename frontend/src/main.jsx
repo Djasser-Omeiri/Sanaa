@@ -9,6 +9,7 @@ import './styles/global.css'
 import './styles/auth.css'
 import './styles/worker.css'
 import App from './App.jsx'
+import './i18n'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

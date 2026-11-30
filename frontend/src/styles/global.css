@@ -210,3 +210,46 @@ td { padding: 12px 8px; border-top: 1px solid #e9edf5; }
   .profile-banner { flex-direction: column; text-align: center; }
   .profile-banner p { justify-content: center; }
 }
+.language-pill button { background: none; border: 0; cursor: pointer; font: inherit; color: inherit; }
+.language-pill button.active { font-weight: 700; text-decoration: underline; }
+
+/* RTL support for Arabic */
+html[dir="rtl"] body {
+  direction: rtl;
+}
+
+html[dir="rtl"] .auth {
+  background-position: left center;
+}
+
+html[dir="rtl"] .home-copy {
+  text-align: right;
+}
+
+html[dir="rtl"] .home-copy > div {
+  direction: rtl;
+  justify-content: flex-start;
+}
+
+html[dir="rtl"] .auth-form {
+  direction: rtl;
+  text-align: right;
+}
+
+html[dir="rtl"] .auth-form input {
+  direction: rtl;
+  text-align: right;
+}
+
+/* Post a job request (task E1.2) */
+.location-map { height: 300px; overflow: hidden; border-radius: 14px; }
+.location-map .leaflet-container { width: 100%; height: 100%; z-index: 0; }
+.field-error { color: var(--red); font-size: 12px; }
+.hint { color: var(--muted, #64748b); font-size: 12px; }
+.photo-preview { position: relative; overflow: hidden; padding: 0; }
+.photo-preview img { width: 100%; height: 110px; object-fit: cover; }
+.photo-remove { position: absolute; inset-block-start: 6px; inset-inline-end: 6px; display: grid; width: 26px; height: 26px; place-items: center; border: 0; border-radius: 50%; background: rgb(0 0 0 / 55%); color: #fff; cursor: pointer; }
+.photo-add { cursor: pointer; }
+.center-card { align-items: center; text-align: center; }
+.success-icon { color: var(--green); }
+[aria-invalid="true"] { border-color: var(--red) !important; }

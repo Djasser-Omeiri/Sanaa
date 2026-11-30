@@ -1,9 +1,16 @@
-import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowDown, Bell, ChevronDown, Clipboard, FilePlus, HelpCircle, House, LocateFixed, MapPin, MessageSquare, Phone, Plus, Search, Settings, ShieldCheck, Star, User, Wrench } from 'lucide-react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { ArrowDown, Bell, ChevronDown, CircleCheck, Clipboard, FilePlus, HelpCircle, House, ImagePlus, LocateFixed, MapPin, MessageSquare, Phone, Plus, Search, Settings, ShieldCheck, Star, User, Wrench, X } from 'lucide-react'
 import { Page } from '../components/AppLayout.jsx'
 import { Avatar, Badge, Button, Field, LanguagePill, Logo, MapPreview, PhotoSlot, Stars, StatusBadge, Tabs } from '../components/ui.jsx'
+import { createRequest, getTrades } from '../api/requests.js'
+import { USE_MOCK_AUTH } from '../api/auth.js'
 import { portfolio, requests, reviews, trades, workers } from '../data/mock.js'
+import { buildRequestFormData, checkPhotos, MAX_PHOTOS, mapServerErrors, validateRequestForm } from '../utils/requestForm.js'
+
+// The map library is big, so it is loaded only when the "Post a request" page opens.
+const LocationMap = lazy(() => import('../components/LocationMap.jsx'))
 
 const findById = (list, id) => list.find((item) => item.id === Number(id)) ?? list[0]
 
@@ -79,22 +86,194 @@ export function WorkerPublicProfile() {
   )
 }
 
+// Task E1.2: post a job request (FP2) with trade, description, 0 to 3 photos and the location,
+// detected automatically after consent or chosen on the map (FC2). Calls POST /requests (C1.2).
 export function PostRequest() {
+  const { t } = useTranslation()
+  const [tradeOptions, setTradeOptions] = useState([]) // real trades from GET /trades
+  const [tradesFailed, setTradesFailed] = useState(false)
+  const [form, setForm] = useState({ tradeId: '', description: '', generalArea: '' })
+  const [photos, setPhotos] = useState([]) // [{ file, url }]
+  const [position, setPosition] = useState(null) // { lat, lng } chosen on the map
+  const [focus, setFocus] = useState(null) // where the map should jump after "use my location"
+  const [geo, setGeo] = useState('ask') // ask | locating | located | denied | unavailable | manual
+  const [errors, setErrors] = useState({})
+  const [formError, setFormError] = useState('')
+  const [sending, setSending] = useState(false)
+  const [created, setCreated] = useState(null)
+  const previews = useRef([])
+
+  useEffect(() => {
+    let active = true
+    getTrades()
+      .then((data) => active && setTradeOptions(data))
+      .catch(() => active && setTradesFailed(true))
+    return () => { active = false }
+  }, [])
+
+  // Free the photo previews when the page closes.
+  useEffect(() => () => previews.current.forEach((url) => URL.revokeObjectURL(url)), [])
+
+  const update = (field) => (event) => {
+    setForm((current) => ({ ...current, [field]: event.target.value }))
+    setErrors((current) => ({ ...current, [field]: undefined }))
+  }
+
+  const choosePosition = (latlng) => {
+    setPosition({ lat: latlng.lat, lng: latlng.lng })
+    setErrors((current) => ({ ...current, location: undefined }))
+  }
+
+  // Asked only after the client clicks "Allow" (consent, FC2).
+  const detectLocation = () => {
+    if (!navigator.geolocation) return setGeo('unavailable')
+    setGeo('locating')
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const found = { lat: coords.latitude, lng: coords.longitude }
+        choosePosition(found)
+        setFocus(found)
+        setGeo('located')
+      },
+      (error) => setGeo(error.code === error.PERMISSION_DENIED ? 'denied' : 'unavailable'),
+      { enableHighAccuracy: true, timeout: 10000 },
+    )
+  }
+
+  const addPhotos = (event) => {
+    const { accepted, error } = checkPhotos(photos, Array.from(event.target.files))
+    event.target.value = '' // so the same file can be chosen again after removing it
+    const added = accepted.map((file) => ({ file, url: URL.createObjectURL(file) }))
+    previews.current.push(...added.map((photo) => photo.url))
+    setPhotos((current) => [...current, ...added])
+    setErrors((current) => ({ ...current, photos: error ? t(error.key, { name: error.name }) : undefined }))
+  }
+
+  const removePhoto = (url) => {
+    URL.revokeObjectURL(url)
+    setPhotos((current) => current.filter((photo) => photo.url !== url))
+  }
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setFormError('')
+    const values = { ...form, position, photos: photos.map((photo) => photo.file) }
+    const problems = validateRequestForm(values)
+    if (Object.keys(problems).length) {
+      setErrors(Object.fromEntries(Object.entries(problems).map(([field, key]) => [field, t(key)])))
+      return
+    }
+    setSending(true)
+    try {
+      setCreated(await createRequest(buildRequestFormData(values)))
+    } catch (error) {
+      setErrors(mapServerErrors(error.fields))
+      setFormError(error.message)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const reset = () => {
+    photos.forEach((photo) => URL.revokeObjectURL(photo.url))
+    setForm({ tradeId: '', description: '', generalArea: '' })
+    setPhotos([])
+    setPosition(null)
+    setGeo('ask')
+    setErrors({})
+    setCreated(null)
+  }
+
+  if (created) {
+    return (
+      <Page title={t('postRequest.title')}>
+        <section className="card stack center-card">
+          <CircleCheck size={48} className="success-icon" />
+          <h2>{t('postRequest.successTitle')}</h2>
+          <p>{t('postRequest.successText', { area: created.general_area })}</p>
+          <div className="form-actions">
+            <Button variant="outline" onClick={reset}>{t('postRequest.postAnother')}</Button>
+            <Button to="/client/requests">{t('postRequest.viewRequests')}</Button>
+          </div>
+        </section>
+      </Page>
+    )
+  }
+
+  const error = (field) => errors[field] && <small className="field-error" role="alert">{errors[field]}</small>
+
   return (
-    <Page title="Post a Job Request" subtitle="Describe your need and workers of the matching trade will apply.">
-      <form className="card form-grid" onSubmit={(event) => event.preventDefault()}>
+    <Page title={t('postRequest.title')} subtitle={t('postRequest.subtitle')}>
+      <form className="card form-grid" onSubmit={submit} noValidate>
         <div className="stack">
-          <Field label="Trade"><select defaultValue=""><option value="" disabled>Select a trade</option>{trades.map((trade) => <option key={trade}>{trade}</option>)}</select></Field>
-          <Field label="Description"><textarea rows="5" placeholder="Describe the job you need done..." /></Field>
-          <div className="field"><span>Photos (optional)</span><div className="photo-row"><PhotoSlot label="Add photo" add /><PhotoSlot label="Add photo" add /><PhotoSlot label="Add photo" add /></div></div>
+          {USE_MOCK_AUTH && <p className="note"><ShieldCheck size={18} />{t('postRequest.mockNote')}</p>}
+          <Field label={t('postRequest.trade')}>
+            <select value={form.tradeId} onChange={update('tradeId')} aria-invalid={Boolean(errors.tradeId)}>
+              <option value="" disabled>{t('postRequest.selectTrade')}</option>
+              {tradeOptions.map((trade) => <option key={trade.id} value={trade.id}>{trade.name}</option>)}
+            </select>
+            {tradesFailed && <small className="field-error">{t('postRequest.tradesError')}</small>}
+            {error('tradeId')}
+          </Field>
+          <Field label={t('postRequest.description')}>
+            <textarea rows="5" maxLength={2000} value={form.description} onChange={update('description')} placeholder={t('postRequest.descriptionPlaceholder')} aria-invalid={Boolean(errors.description)} />
+            {error('description')}
+          </Field>
+          <div className="field">
+            <span>{t('postRequest.photos')}</span>
+            <small className="hint">{t('postRequest.photosHint')}</small>
+            <div className="photo-row">
+              {photos.map((photo) => (
+                <div className="photo-slot photo-preview" key={photo.url}>
+                  <img src={photo.url} alt={photo.file.name} />
+                  <button type="button" className="photo-remove" onClick={() => removePhoto(photo.url)} aria-label={t('postRequest.removePhoto')}><X size={16} /></button>
+                </div>
+              ))}
+              {photos.length < MAX_PHOTOS && (
+                <label className="photo-slot photo-add">
+                  <ImagePlus size={24} /><span>{t('postRequest.addPhoto')}</span>
+                  <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={addPhotos} />
+                </label>
+              )}
+            </div>
+            {error('photos')}
+          </div>
         </div>
+
         <div className="stack">
-          <div className="field"><span>Location</span><MapPreview /></div>
-          <Button variant="soft" to="/client/requests/new/location"><LocateFixed size={18} />Detected automatically · Adjust pin manually</Button>
-          <Field label="General area"><input placeholder="Example: Bab Ezzouar, Algiers" /></Field>
-          <p className="note"><ShieldCheck size={18} />Workers see only your general area, never your exact location.</p>
+          <div className="field">
+            <span>{t('postRequest.location')}</span>
+            {geo === 'ask' && (
+              <div className="consent">
+                <ShieldCheck size={22} /><p>{t('postRequest.consentText')}</p>
+                <Button onClick={detectLocation}>{t('postRequest.allow')}</Button>
+                <Button variant="outline" onClick={() => setGeo('manual')}>{t('postRequest.notNow')}</Button>
+              </div>
+            )}
+            {geo === 'locating' && <p className="note"><LocateFixed size={18} />{t('postRequest.locating')}</p>}
+            {geo === 'denied' && <p className="note">{t('postRequest.locationDenied')}</p>}
+            {geo === 'unavailable' && <p className="note">{t('postRequest.locationUnavailable')}</p>}
+            <Suspense fallback={<div className="location-map map">{t('common.loading')}</div>}>
+              <LocationMap position={position} focus={focus} onChange={choosePosition} label={t('postRequest.mapHint')} />
+            </Suspense>
+            <small className="hint">{position ? t('postRequest.locationChosen') : t('postRequest.mapHint')}</small>
+            {geo !== 'ask' && geo !== 'locating' && (
+              <Button variant="soft" onClick={detectLocation}><LocateFixed size={18} />{t('postRequest.useMyLocation')}</Button>
+            )}
+            {error('location')}
+          </div>
+          <Field label={t('postRequest.generalArea')}>
+            <input maxLength={120} value={form.generalArea} onChange={update('generalArea')} placeholder={t('postRequest.generalAreaPlaceholder')} aria-invalid={Boolean(errors.generalArea)} />
+            {error('generalArea')}
+          </Field>
+          <p className="note"><ShieldCheck size={18} />{t('postRequest.privacyNote')}</p>
         </div>
-        <div className="form-actions"><Button variant="outline" to="/client/requests">Cancel</Button><Button type="submit">Publish request</Button></div>
+
+        {formError && <p className="alert" role="alert">{formError}</p>}
+        <div className="form-actions">
+          <Button variant="outline" to="/client/requests">{t('postRequest.cancel')}</Button>
+          <Button type="submit" disabled={sending}>{sending ? t('postRequest.publishing') : t('postRequest.publish')}</Button>
+        </div>
       </form>
     </Page>
   )
@@ -159,20 +338,9 @@ export function ApplicantProfile() {
   )
 }
 
+// The location is now chosen inside the "Post a job request" form (task E1.2).
 export function LocationPicker() {
-  const navigate = useNavigate()
-  const done = () => navigate('/client/requests/new')
-  return (
-    <div className="overlay">
-      <section className="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="location-title">
-        <h2 id="location-title">Choose your location</h2>
-        <div className="consent"><ShieldCheck size={22} /><p>Allow SANAA to detect your location? Workers only ever see your general area.</p><Button onClick={done}>Allow</Button><Button variant="outline" onClick={done}>Not now</Button></div>
-        <MapPreview tall radius label="Drag the pin to your location" />
-        <Field label="General area"><input defaultValue="Bab Ezzouar, Algiers" /></Field>
-        <div className="form-actions"><Button variant="soft"><LocateFixed size={18} />Use my location</Button><Button variant="outline" onClick={done}>Cancel</Button><Button onClick={done}>Confirm location</Button></div>
-      </section>
-    </div>
-  )
+  return <Navigate to="/client/requests/new" replace />
 }
 
 export function RateReview() {

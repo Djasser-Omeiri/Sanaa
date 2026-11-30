@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import { Globe, ImagePlus, MapPin, Star } from 'lucide-react'
 import logoUrl from '../assets/sanaa-logo.png'
+import { useTranslation } from 'react-i18next'
+
 
 const STATUS = {
   open: ['Open', 'blue'],
@@ -57,8 +59,44 @@ export function Tabs({ options, value, onChange }) {
   )
 }
 
+const LANGS = [['fr', 'FR'], ['ar', 'AR'], ['en', 'EN']]
+
 export function LanguagePill({ compact = false }) {
-  return <span className="language-pill"><Globe size={18} />{compact ? 'EN' : 'FR | AR | EN'}</span>
+  const { i18n, t } = useTranslation()
+  const current = (i18n.resolvedLanguage || i18n.language ||'fr').slice(0,2)
+
+  if (compact) {
+    return (
+      <span className="language-pill">
+        <Globe size={18} />
+        <select
+          value={current}
+          onChange={(e) => i18n.changeLanguage(e.target.value)}
+          aria-label={t('lang.label')}
+        >
+          {LANGS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+        </select>
+      </span>
+    )
+  }
+
+  return (
+    <span className="language-pill" role="group" aria-label={t('lang.label')}>
+      <Globe size={18} />
+      {LANGS.map(([code, label], i) => (
+        <span key={code}>
+          {i > 0 && ' | '}
+          <button
+            type="button"
+            className={current === code ? 'active' : ''}
+            onClick={() => i18n.changeLanguage(code)}
+          >
+            {label}
+          </button>
+        </span>
+      ))}
+    </span>
+  )
 }
 
 // SANAA logo exported from Figma.

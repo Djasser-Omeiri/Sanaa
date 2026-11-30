@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
+from typing import NamedTuple
 
 from django.db import transaction
 
@@ -43,6 +44,75 @@ def create_request(
     for image in photos:
         RequestPhoto.objects.create(request=job_request, image=image)
     return job_request
+
+
+# ---------------------------------------------------------------------------------------------
+# C2.5: one request, seen differently by its owner and by a worker (FP2, FP6, FC2)
+# ---------------------------------------------------------------------------------------------
+
+OWNER_VIEW = "owner"
+WORKER_VIEW = "worker"
+
+
+class ConfirmedWorker(NamedTuple):
+    worker_user_id: int
+    full_name: str
+    phone: str | None
+
+
+class RequestDetail(NamedTuple):
+    view: str  # OWNER_VIEW or WORKER_VIEW: decides which fields the API shows
+    request: JobRequest
+    show_photos: bool
+    confirmed_worker: ConfirmedWorker | None = None  # owner view only
+    my_application: Application | None = None  # worker view only
+
+
+def get_request_detail(*, request_id: int, user_id: int, roles: list[str]) -> RequestDetail:
+    """Who may see a request, and how much of it.
+
+    - The client who created it: everything, with the confirmed worker and their phone.
+    - A worker who applied to it, or who has its trade while it is open: the general area
+      only, never the exact location. Photos only while the request is open.
+    - Anyone else: Forbidden.
+    """
+    job_request = selectors.get_request_with_photos(request_id=request_id)
+    if job_request is None:
+        raise NotFound("Job request not found.")
+
+    if job_request.client_user_id == user_id:
+        return RequestDetail(
+            view=OWNER_VIEW,
+            request=job_request,
+            show_photos=True,
+            confirmed_worker=_confirmed_worker(request_id=request_id),
+        )
+
+    if "worker" in roles:
+        is_open = job_request.status == JobRequest.Status.OPEN
+        my_application = selectors.get_application(request_id=request_id, worker_user_id=user_id)
+        can_apply = is_open and worker_selectors.can_apply_to_trade(
+            user_id=user_id, trade_id=job_request.trade_id
+        )
+        if my_application is not None or can_apply:
+            return RequestDetail(
+                view=WORKER_VIEW,
+                request=job_request,
+                show_photos=is_open,
+                my_application=my_application,
+            )
+
+    raise Forbidden("You cannot see this request.")
+
+
+def _confirmed_worker(*, request_id: int) -> ConfirmedWorker | None:
+    application = selectors.get_confirmed_application(request_id=request_id)
+    if application is None:
+        return None
+    user = account_selectors.get_user(user_id=application.worker_user_id)
+    return ConfirmedWorker(
+        worker_user_id=application.worker_user_id, full_name=user.full_name, phone=user.phone
+    )
 
 
 @transaction.atomic  # needed: the lock taken by for_update lasts until the end of the transaction

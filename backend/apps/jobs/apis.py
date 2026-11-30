@@ -1,4 +1,9 @@
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    PolymorphicProxySerializer,
+    extend_schema,
+    extend_schema_field,
+)
 from rest_framework import serializers, status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
@@ -123,6 +128,97 @@ class MyRequestListApi(APIView):
             queryset=requests_,
             serializer_class=OwnRequestOutputSerializer,
         )
+
+
+class ConfirmedWorkerSerializer(serializers.Serializer):
+    worker_user_id = serializers.IntegerField()
+    full_name = serializers.CharField()
+    phone = serializers.CharField(allow_null=True)
+
+    class Meta:
+        ref_name = "ConfirmedWorker"
+
+
+class OwnerRequestDetailSerializer(serializers.Serializer):
+    """GET requests/{id} for the client who created it: everything."""
+
+    view = serializers.CharField(help_text='"owner"')
+    id = serializers.IntegerField(source="request.id")
+    trade_id = serializers.IntegerField(source="request.trade_id")
+    description = serializers.CharField(source="request.description")
+    latitude = serializers.DecimalField(source="request.latitude", max_digits=9, decimal_places=6)
+    longitude = serializers.DecimalField(source="request.longitude", max_digits=9, decimal_places=6)
+    general_area = serializers.CharField(source="request.general_area")
+    status = serializers.CharField(
+        source="request.status", help_text="open, worker_confirmed or completed"
+    )
+    photos = RequestPhotoOutputSerializer(source="request.photos", many=True)
+    confirmed_worker = ConfirmedWorkerSerializer(allow_null=True)
+    created_at = serializers.DateTimeField(source="request.created_at")
+    confirmed_at = serializers.DateTimeField(source="request.confirmed_at", allow_null=True)
+    completed_at = serializers.DateTimeField(source="request.completed_at", allow_null=True)
+
+    class Meta:
+        ref_name = "OwnerJobRequestDetail"
+
+
+class MyApplicationShortSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    status = serializers.CharField(help_text="applied, confirmed or not_selected")
+
+    class Meta:
+        ref_name = "MyApplicationShort"
+
+
+class WorkerRequestDetailSerializer(serializers.Serializer):
+    """GET requests/{id} for a worker: the general area only, never the exact location (FC2)."""
+
+    view = serializers.CharField(help_text='"worker"')
+    id = serializers.IntegerField(source="request.id")
+    trade_id = serializers.IntegerField(source="request.trade_id")
+    description = serializers.CharField(source="request.description")
+    general_area = serializers.CharField(source="request.general_area")
+    status = serializers.CharField(
+        source="request.status", help_text="open, worker_confirmed or completed"
+    )
+    photos = serializers.SerializerMethodField()
+    my_application = MyApplicationShortSerializer(
+        allow_null=True, help_text="null if this worker has not applied"
+    )
+    created_at = serializers.DateTimeField(source="request.created_at")
+
+    class Meta:
+        ref_name = "WorkerJobRequestDetail"
+
+    @extend_schema_field(RequestPhotoOutputSerializer(many=True))
+    def get_photos(self, detail):
+        if not detail.show_photos:
+            return []  # photos are only shared with workers while the request is open
+        return RequestPhotoOutputSerializer(detail.request.photos.all(), many=True).data
+
+
+class RequestDetailApi(APIView):
+    """GET requests/{request_id}: the owner sees everything, a worker sees the general area."""
+
+    # any logged-in user; who may see what is decided in services.get_request_detail
+
+    @extend_schema(
+        responses={
+            200: PolymorphicProxySerializer(
+                component_name="JobRequestDetail",
+                serializers=[OwnerRequestDetailSerializer, WorkerRequestDetailSerializer],
+                resource_type_field_name=None,
+            )
+        }
+    )
+    def get(self, request, request_id: int):
+        roles = list(request.auth.get("roles", [])) if request.auth else []
+        detail = services.get_request_detail(
+            request_id=request_id, user_id=request.user.id, roles=roles
+        )
+        if detail.view == services.OWNER_VIEW:
+            return Response(OwnerRequestDetailSerializer(detail).data)
+        return Response(WorkerRequestDetailSerializer(detail).data)
 
 
 class ApplyApi(APIView):

@@ -44,7 +44,7 @@ export default function Register() {
   async function submit(event) {
     event.preventDefault()
 
-    const found = validateRegister(values)
+    const found = validateRegister(values, t)
     setErrors(found)
     setFormError('')
 

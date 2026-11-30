@@ -32,7 +32,7 @@ export default function Login() {
   async function submit(event) {
     event.preventDefault()
 
-    const found = validateLogin(values)
+    const found = validateLogin(values, t)
     setErrors(found)
     setFormError('')
 

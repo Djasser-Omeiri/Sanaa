@@ -89,3 +89,17 @@ def list_applications_for_request(*, request_id: int) -> QuerySet[Application]:
 def get_application_of_request(*, request_id: int, application_id: int) -> Application | None:
     """One application, only if it belongs to this request."""
     return Application.objects.filter(id=application_id, request_id=request_id).first()
+
+
+def get_confirmed_worker(*, request_id: int) -> int | None:
+    """The user id of the confirmed worker of a request, or None.
+
+    Listed in the architecture document (section 8) as a function other modules may call:
+    the reviews module (task B3.3) needs it to know which worker a review is about.
+    Returns a plain id, never a model object.
+    """
+    return (
+        Application.objects.filter(request_id=request_id, status=Application.Status.CONFIRMED)
+        .values_list("worker_user_id", flat=True)
+        .first()
+    )

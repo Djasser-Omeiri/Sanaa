@@ -458,3 +458,26 @@ class ConfirmWorkerApi(APIView):
             request_id=request_id, application_id=application_id, client_user_id=request.user.id
         )
         return Response(self.OutputSerializer(application).data)
+
+
+class CompleteRequestApi(APIView):
+    """POST requests/{request_id}/complete: the owner marks the job as done (FP10)."""
+
+    permission_classes = [IsClient]
+
+    class OutputSerializer(serializers.Serializer):
+        id = serializers.IntegerField()
+        status = serializers.CharField(help_text='"completed"')
+        confirmed_at = serializers.DateTimeField()
+        completed_at = serializers.DateTimeField()
+
+        class Meta:
+            ref_name = "CompleteRequestResult"
+
+    @extend_schema(request=None, responses={200: OutputSerializer})
+    def post(self, request, request_id: int):
+        # NotFound, Forbidden and Conflict become 404, 403 and 409 (common/exception_handler.py)
+        job_request = services.complete_request(
+            request_id=request_id, client_user_id=request.user.id
+        )
+        return Response(self.OutputSerializer(job_request).data)

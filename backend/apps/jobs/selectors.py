@@ -84,3 +84,8 @@ def list_nearby_requests(
 def list_applications_for_request(*, request_id: int) -> QuerySet[Application]:
     """All the applications of one request, first applied first."""
     return Application.objects.filter(request_id=request_id).order_by("created_at", "id")
+
+
+def get_application_of_request(*, request_id: int, application_id: int) -> Application | None:
+    """One application, only if it belongs to this request."""
+    return Application.objects.filter(id=application_id, request_id=request_id).first()

@@ -14,4 +14,9 @@ urlpatterns = [
         apis.ApplicantListApi.as_view(),
         name="request-applicants",
     ),
+    path(
+        "requests/<int:request_id>/confirm/<int:application_id>",
+        apis.ConfirmWorkerApi.as_view(),
+        name="request-confirm",
+    ),
 ]

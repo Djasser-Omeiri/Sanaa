@@ -4,6 +4,7 @@ from decimal import Decimal
 from typing import NamedTuple
 
 from django.db import transaction
+from django.utils import timezone
 
 from apps.accounts import selectors as account_selectors  # allowed: accounts comes before jobs
 from apps.workers import selectors as worker_selectors  # allowed: workers comes before jobs
@@ -234,3 +235,44 @@ def list_applicants(*, request_id: int, client_user_id: int) -> list[Applicant]:
             )
         )
     return applicants
+
+
+# ---------------------------------------------------------------------------------------------
+# C3.1: the client confirms one worker (FP9)
+# ---------------------------------------------------------------------------------------------
+
+
+@transaction.atomic  # all the changes below are saved together, or none of them
+def confirm_worker(*, request_id: int, application_id: int, client_user_id: int) -> Application:
+    """The client who owns an open request chooses one applicant.
+
+    The chosen application becomes "confirmed", every other application of the request becomes
+    "not_selected", and the request becomes "worker_confirmed" (so nobody can apply any more).
+    """
+    # Lock the request first: an apply (C2.1) or a second confirm on the same request waits
+    # until this transaction ends, then sees the new status.
+    job_request = selectors.get_request(request_id=request_id, for_update=True)
+    if job_request is None:
+        raise NotFound("Job request not found.")
+    if job_request.client_user_id != client_user_id:
+        raise Forbidden("Only the client who created this request can confirm a worker.")
+    if job_request.status != JobRequest.Status.OPEN:
+        raise Conflict("A worker is already confirmed for this request.")
+
+    application = selectors.get_application_of_request(
+        request_id=request_id, application_id=application_id
+    )
+    if application is None:
+        raise NotFound("Application not found for this request.")
+
+    application.status = Application.Status.CONFIRMED
+    application.save(update_fields=["status", "updated_at"])
+    # .update() writes all the other applications in one query (it does not call save(),
+    # so updated_at is set here by hand).
+    job_request.applications.exclude(id=application.id).update(
+        status=Application.Status.NOT_SELECTED, updated_at=timezone.now()
+    )
+    job_request.status = JobRequest.Status.WORKER_CONFIRMED
+    job_request.confirmed_at = timezone.now()
+    job_request.save(update_fields=["status", "confirmed_at", "updated_at"])
+    return application

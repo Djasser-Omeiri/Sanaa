@@ -431,3 +431,30 @@ class ApplicantListApi(APIView):
             queryset=applicants,
             serializer_class=ApplicantOutputSerializer,
         )
+
+
+class ConfirmWorkerApi(APIView):
+    """POST requests/{request_id}/confirm/{application_id}: the owner chooses a worker (FP9)."""
+
+    permission_classes = [IsClient]
+
+    class OutputSerializer(serializers.Serializer):
+        application_id = serializers.IntegerField(source="id")
+        application_status = serializers.CharField(source="status", help_text='"confirmed"')
+        worker_user_id = serializers.IntegerField()
+        request_id = serializers.IntegerField()
+        request_status = serializers.CharField(
+            source="request.status", help_text='"worker_confirmed"'
+        )
+        confirmed_at = serializers.DateTimeField(source="request.confirmed_at")
+
+        class Meta:
+            ref_name = "ConfirmWorkerResult"
+
+    @extend_schema(request=None, responses={200: OutputSerializer})
+    def post(self, request, request_id: int, application_id: int):
+        # NotFound, Forbidden and Conflict become 404, 403 and 409 (common/exception_handler.py)
+        application = services.confirm_worker(
+            request_id=request_id, application_id=application_id, client_user_id=request.user.id
+        )
+        return Response(self.OutputSerializer(application).data)

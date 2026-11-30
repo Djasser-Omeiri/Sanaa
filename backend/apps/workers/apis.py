@@ -6,7 +6,7 @@ from rest_framework.views import APIView
 
 from common.exceptions import NotFound
 from common.pagination import paginated_response
-from common.permissions import IsStaff, IsWorker
+from common.permissions import IsClient, IsStaff, IsWorker
 
 from . import selectors, services
 from .models import PortfolioPost, PostPhoto, Trade, WorkerProfile
@@ -168,11 +168,73 @@ class RejectPostSerializer(serializers.Serializer):
         ref_name = "RejectPostInput"
 
 
+class WorkerSearchFilterSerializer(serializers.Serializer):
+    trade = serializers.IntegerField(min_value=1)
+    lat = serializers.DecimalField(max_digits=9, decimal_places=6, min_value=-90, max_value=90)
+    lng = serializers.DecimalField(max_digits=9, decimal_places=6, min_value=-180, max_value=180)
+    radius_km = serializers.IntegerField(min_value=1)
+
+    class Meta:
+        ref_name = "WorkerSearchFilter"
+
+
+class WorkerSearchOutputSerializer(serializers.Serializer):
+    id = serializers.IntegerField(source="profile.id")
+    user_id = serializers.IntegerField(source="profile.user_id")
+    bio = serializers.CharField(source="profile.bio")
+    trades = TradeOutputSerializer(source="profile.trades", many=True)
+    distance_km = serializers.FloatField()
+
+    class Meta:
+        ref_name = "WorkerSearchResult"
+
+
+class WorkerSearchPageSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = WorkerSearchOutputSerializer(many=True)
+
+    class Meta:
+        ref_name = "WorkerSearchPage"
+
+
 class TradesApi(APIView):
     @extend_schema(responses={200: TradeOutputSerializer(many=True)})
     def get(self, request):
         trades = selectors.list_trades()
         return Response(TradeOutputSerializer(trades, many=True).data)
+
+
+class WorkerSearchApi(APIView):
+    permission_classes = [IsClient]
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("trade", int, description="Trade id to filter by"),
+            OpenApiParameter("lat", float, description="Client latitude"),
+            OpenApiParameter("lng", float, description="Client longitude"),
+            OpenApiParameter("radius_km", int, description="Search radius in km"),
+            OpenApiParameter("limit", int, description="How many workers (default 20, max 100)"),
+            OpenApiParameter("offset", int, description="How many workers to skip"),
+        ],
+        responses={200: WorkerSearchPageSerializer},
+    )
+    def get(self, request):
+        filters = WorkerSearchFilterSerializer(data=request.query_params)
+        filters.is_valid(raise_exception=True)
+        results = services.search_workers(
+            trade_id=filters.validated_data["trade"],
+            latitude=filters.validated_data["lat"],
+            longitude=filters.validated_data["lng"],
+            radius_km=filters.validated_data["radius_km"],
+        )
+        return paginated_response(
+            request=request,
+            view=self,
+            queryset=results,
+            serializer_class=WorkerSearchOutputSerializer,
+        )
 
 
 class WorkerProfileApi(APIView):

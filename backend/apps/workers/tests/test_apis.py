@@ -343,3 +343,128 @@ def test_public_posts_show_only_approved_posts(api_client, media_root):
     assert public.status_code == 200
     assert [post["title"] for post in public.data] == ["Approved post"]
     assert api_client.get(reverse("public-worker-posts", args=[999999])).status_code == 404
+
+
+SEARCH_PARAMS = {"lat": "36.700000", "lng": "3.200000", "radius_km": 20}
+
+
+def make_search_worker(api_client, *, phone, latitude, longitude, trade_id, staff_phone):
+    authenticate(api_client, phone=phone)
+    profile = api_client.post(
+        reverse("worker-profile"),
+        profile_payload(base_latitude=latitude, base_longitude=longitude, trade_ids=[trade_id]),
+        format="json",
+    )
+    assert profile.status_code == 201
+    post = create_post(api_client, title="Approved post")
+    authenticate_staff(api_client, phone=staff_phone)
+    assert api_client.post(reverse("staff-post-approve", args=[post.data["id"]])).status_code == 200
+    return profile.data["id"]
+
+
+def test_client_finds_approved_workers_closest_first(api_client, media_root):
+    trade = Trade.objects.get(name="Plumber")
+    far = make_search_worker(
+        api_client,
+        phone="0555000021",
+        latitude="36.800000",
+        longitude="3.200000",
+        trade_id=trade.id,
+        staff_phone="0555000091",
+    )
+    close = make_search_worker(
+        api_client,
+        phone="0555000022",
+        latitude="36.710000",
+        longitude="3.200000",
+        trade_id=trade.id,
+        staff_phone="0555000092",
+    )
+
+    authenticate(api_client, role="client", phone="0555000001")
+    response = api_client.get(reverse("worker-search"), {**SEARCH_PARAMS, "trade": trade.id})
+
+    assert response.status_code == 200
+    assert response.data["count"] == 2
+    results = response.data["results"]
+    assert [worker["id"] for worker in results] == [close, far]
+    assert results[0]["distance_km"] < results[1]["distance_km"]
+    assert results[0]["trades"][0]["id"] == trade.id
+    assert "latitude" not in results[0] and "longitude" not in results[0]
+
+
+def test_worker_search_pagination_continues_in_distance_order(api_client, media_root):
+    trade = Trade.objects.get(name="Plumber")
+    close = make_search_worker(
+        api_client,
+        phone="0555000023",
+        latitude="36.710000",
+        longitude="3.200000",
+        trade_id=trade.id,
+        staff_phone="0555000093",
+    )
+    middle = make_search_worker(
+        api_client,
+        phone="0555000024",
+        latitude="36.750000",
+        longitude="3.200000",
+        trade_id=trade.id,
+        staff_phone="0555000094",
+    )
+    far = make_search_worker(
+        api_client,
+        phone="0555000025",
+        latitude="36.790000",
+        longitude="3.200000",
+        trade_id=trade.id,
+        staff_phone="0555000095",
+    )
+
+    authenticate(api_client, role="client", phone="0555000001")
+    params = {**SEARCH_PARAMS, "trade": trade.id, "limit": 2}
+    page1 = api_client.get(reverse("worker-search"), params).data
+    page2 = api_client.get(reverse("worker-search"), {**params, "offset": 2}).data
+
+    assert [worker["id"] for worker in page1["results"] + page2["results"]] == [
+        close,
+        middle,
+        far,
+    ]
+
+
+def test_worker_search_validates_query_params(api_client):
+    trade = Trade.objects.get(name="Plumber")
+    authenticate(api_client, role="client")
+
+    assert api_client.get(reverse("worker-search")).status_code == 400
+    assert (
+        api_client.get(reverse("worker-search"), {**SEARCH_PARAMS, "trade": 999999}).status_code
+        == 404
+    )
+    assert (
+        api_client.get(
+            reverse("worker-search"), {**SEARCH_PARAMS, "trade": trade.id, "radius_km": 0}
+        ).status_code
+        == 400
+    )
+    assert (
+        api_client.get(
+            reverse("worker-search"), {**SEARCH_PARAMS, "trade": trade.id, "lat": 100}
+        ).status_code
+        == 400
+    )
+
+
+def test_worker_search_is_client_only(api_client):
+    trade = Trade.objects.get(name="Plumber")
+    authenticate(api_client, phone="0555000026")
+    assert (
+        api_client.get(reverse("worker-search"), {**SEARCH_PARAMS, "trade": trade.id}).status_code
+        == 403
+    )
+
+    api_client.credentials()
+    assert (
+        api_client.get(reverse("worker-search"), {**SEARCH_PARAMS, "trade": trade.id}).status_code
+        == 401
+    )

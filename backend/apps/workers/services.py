@@ -322,3 +322,19 @@ def reject_post(*, post_id: int, staff_user_id: int, rejection_reason: str) -> P
         ]
     )
     return post
+
+
+def search_workers(
+    *, trade_id: int, latitude: Decimal, longitude: Decimal, radius_km: int
+) -> list[selectors.WorkerSearchResult]:
+    """Clients search workers by trade and distance; only approved portfolios are visible (FP5)."""
+    _validate_location(latitude=latitude, longitude=longitude)
+    _validate_radius(radius_km=radius_km)
+    if trade_id not in selectors.existing_trade_ids(trade_ids=[trade_id]):
+        raise NotFound("Trade not found.")
+    return selectors.search_workers(
+        trade_id=trade_id,
+        latitude=float(latitude),
+        longitude=float(longitude),
+        radius_km=radius_km,
+    )

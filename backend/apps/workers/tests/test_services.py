@@ -376,3 +376,91 @@ def test_public_selector_returns_only_approved_posts(media_root):
     create_post_for(worker, title="Pending")
 
     assert list(selectors.list_approved_posts_for_profile(profile_id=profile.id)) == [approved]
+
+
+def make_search_worker(phone, latitude, longitude, trade_id, staff=None, status="approved"):
+    user = make_user(phone=phone)
+    services.create_profile(
+        user_id=user.id,
+        base_latitude=Decimal(latitude),
+        base_longitude=Decimal(longitude),
+        search_radius_km=20,
+        trade_ids=[trade_id],
+    )
+    post = services.create_post(
+        user_id=user.id,
+        title="Portfolio post",
+        description="Work done.",
+        photos=make_photos(),
+    )
+    if status == "approved":
+        services.approve_post(post_id=post.id, staff_user_id=staff.id)
+    elif status == "rejected":
+        services.reject_post(
+            post_id=post.id, staff_user_id=staff.id, rejection_reason="Not good enough."
+        )
+    return user
+
+
+SEARCH_POINT = {"latitude": Decimal("36.700000"), "longitude": Decimal("3.200000")}
+
+
+def search(trade_id, radius_km=20):
+    return services.search_workers(trade_id=trade_id, radius_km=radius_km, **SEARCH_POINT)
+
+
+def test_search_workers_returns_approved_workers_closest_first(media_root):
+    trade = Trade.objects.get(name="Plumber")
+    staff = make_staff()
+    far = make_search_worker("0555000011", "36.800000", "3.200000", trade.id, staff)
+    close = make_search_worker("0555000012", "36.710000", "3.200000", trade.id, staff)
+
+    found = search(trade.id)
+
+    assert [result.profile.user_id for result in found] == [close.id, far.id]
+    assert found[0].distance_km < found[1].distance_km
+
+
+def test_search_workers_requires_an_approved_post(media_root):
+    trade = Trade.objects.get(name="Plumber")
+    staff = make_staff()
+    approved = make_search_worker("0555000013", "36.710000", "3.200000", trade.id, staff)
+    make_search_worker("0555000014", "36.710000", "3.200000", trade.id, staff, "pending")
+    make_search_worker("0555000015", "36.710000", "3.200000", trade.id, staff, "rejected")
+
+    assert [result.profile.user_id for result in search(trade.id)] == [approved.id]
+
+
+def test_search_workers_filters_by_trade_and_radius(media_root):
+    trade = Trade.objects.get(name="Plumber")
+    other_trade = Trade.objects.get(name="Electrician")
+    staff = make_staff()
+    inside = make_search_worker("0555000016", "36.710000", "3.200000", trade.id, staff)
+    make_search_worker("0555000017", "37.000000", "3.200000", trade.id, staff)
+    make_search_worker("0555000018", "36.710000", "3.200000", other_trade.id, staff)
+
+    assert [result.profile.user_id for result in search(trade.id, radius_km=2)] == [inside.id]
+
+
+def test_search_workers_uses_the_circle_not_only_the_bounding_box(media_root):
+    trade = Trade.objects.get(name="Plumber")
+    staff = make_staff()
+    make_search_worker("0555000019", "36.870000", "3.410000", trade.id, staff)
+
+    assert search(trade.id) == []
+
+
+def test_search_workers_validates_filters():
+    trade = Trade.objects.get(name="Plumber")
+
+    with pytest.raises(NotFound):
+        search(999999)
+    with pytest.raises(ApplicationError):
+        services.search_workers(
+            trade_id=trade.id,
+            latitude=Decimal("91.000000"),
+            longitude=SEARCH_POINT["longitude"],
+            radius_km=20,
+        )
+    with pytest.raises(ApplicationError):
+        search(trade.id, radius_km=0)

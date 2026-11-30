@@ -1,3 +1,4 @@
+
 import { clearTokens, getTokens, setTokens } from '../auth/tokenStorage.js'
 import { refreshAccessToken } from './auth.js'
 
@@ -30,13 +31,33 @@ function flattenErrors(value) {
 function toApiError(status, data) {
   if (data?.message) return new ApiError(data.message, status)
   if (data?.detail) return new ApiError(data.detail, status)
-  const fields = Object.fromEntries(Object.entries(data ?? {}).map(([field, value]) => [field, flattenErrors(value)]))
-  return new ApiError(fields.non_field_errors ?? 'Something went wrong. Please try again.', status, fields)
+
+  const flatten = (value) =>
+    Array.isArray(value)
+      ? value.flatMap(flatten)
+      : value && typeof value === 'object'
+        ? Object.values(value).flatMap(flatten)
+        : [String(value)]
+
+  const fields = Object.fromEntries(
+    Object.entries(data ?? {}).map(([field, value]) => [
+      field,
+      flatten(value).join(' '),
+    ])
+  )
+
+  return new ApiError(
+    fields.non_field_errors ?? `Something went wrong (error ${status}). Please try again.`,
+    status,
+    fields
+  )
 }
 
 // Uploaded files (FormData) go as multipart; the browser sets that Content-Type itself.
 async function send(path, { body, auth, headers, ...options }) {
   const { access } = getTokens()
+
+  // FormData (file uploads) is sent as it is: the browser sets the multipart Content-Type itself.
   const isForm = body instanceof FormData
   let response
   try {

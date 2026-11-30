@@ -1,4 +1,5 @@
 
+
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Info, Mail } from 'lucide-react'
@@ -32,7 +33,7 @@ export default function Login() {
   async function submit(event) {
     event.preventDefault()
 
-    const found = validateLogin(values)
+    const found = validateLogin(values, t)
     setErrors(found)
     setFormError('')
 

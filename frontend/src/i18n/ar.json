@@ -37,11 +37,11 @@
   },
   "auth": {
     "loginTitle": "مرحبًا بعودتك!",
-    "loginSubtitle": "سجّلي الدخول إلى حسابك في صنعة.",
+    "loginSubtitle": "سجّل الدخول إلى حسابك في صنعة.",
     "emailOrPhone": "البريد الإلكتروني أو رقم الهاتف",
     "emailPlaceholder": "example@email.com أو 0550...",
     "password": "كلمة المرور",
-    "passwordPlaceholder": "أدخلي كلمة المرور",
+    "passwordPlaceholder": "أدخل كلمة المرور",
     "loggingIn": "جارٍ تسجيل الدخول...",
     "loginButton": "تسجيل الدخول",
     "noAccount": "ليس لديك حساب؟",
@@ -52,14 +52,14 @@
 
 "register": {
   "title": "إنشاء حساب",
-  "subtitle": "انضمي إلى صنعة في أقل من دقيقة.",
+  "subtitle": "انضم إلى صنعة في أقل من دقيقة.",
   "joinAs": "أريد الانضمام بصفتي",
   "client": "زبون",
   "clientHint": "أحتاج إلى إنجاز عمل",
   "worker": "حرفي",
   "workerHint": "أقدم مهاراتي",
   "fullName": "الاسم الكامل",
-  "fullNamePlaceholder": "أدخلي اسمك الكامل",
+  "fullNamePlaceholder": "أدخل اسمك الكامل",
   "emailOrPhone": "البريد الإلكتروني أو رقم الهاتف",
   "emailPlaceholder": "example@email.com أو 0550...",
   "passwordPlaceholder": "8 أحرف على الأقل",
@@ -68,13 +68,13 @@
   "haveAccount": "لديك حساب بالفعل؟"
 },
 "validation": {
-  "identifierRequired": "أدخلي البريد الإلكتروني أو رقم الهاتف.",
-  "identifierInvalid": "أدخلي بريدًا إلكترونيًا أو رقم هاتف صحيحًا.",
-  "passwordRequired": "أدخلي كلمة المرور.",
-  "fullNameRequired": "أدخلي اسمك الكامل.",
+  "identifierRequired": "أدخل البريد الإلكتروني أو رقم الهاتف.",
+  "identifierInvalid": "أدخل بريدًا إلكترونيًا أو رقم هاتف صحيحًا.",
+  "passwordRequired": "أدخل كلمة المرور.",
+  "fullNameRequired": "أدخل اسمك الكامل.",
   "passwordMinLength": "يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.",
   "passwordOnlyNumbers": "لا يمكن أن تتكون كلمة المرور من أرقام فقط.",
-  "roleRequired": "اختاري كيف ستستخدمين منصة SANAA."
+  "roleRequired": "اختار كيف ستستخدم منصة SANAA."
 },
   "postRequest": {
     "title": "نشر طلب عمل",

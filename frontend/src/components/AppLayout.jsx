@@ -3,6 +3,7 @@ import { ArrowLeft, ClipboardList, Clock, FileCheck, LayoutDashboard, LogOut, Ma
 import { useAuth } from '../auth/AuthContext.js'
 import { Avatar, LanguagePill, Logo } from './ui.jsx'
 import { useTranslation } from 'react-i18next'
+
 const NAV = {
   client: {
     initials: 'YB',

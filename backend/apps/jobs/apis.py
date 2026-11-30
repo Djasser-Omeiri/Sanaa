@@ -210,3 +210,73 @@ class NearbyRequestListApi(APIView):
             queryset=requests_,
             serializer_class=NearbyRequestOutputSerializer,
         )
+
+
+class ApplicantPhotoSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    image = serializers.CharField(source="image_url")  # the URL of the photo
+
+    class Meta:
+        ref_name = "ApplicantPortfolioPhoto"
+
+
+class ApplicantPostSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    title = serializers.CharField()
+    description = serializers.CharField()
+    photos = ApplicantPhotoSerializer(many=True)
+
+    class Meta:
+        ref_name = "ApplicantPortfolioPost"
+
+
+class ApplicantOutputSerializer(serializers.Serializer):
+    application_id = serializers.IntegerField()
+    status = serializers.CharField()  # applied, confirmed or not_selected
+    applied_at = serializers.DateTimeField()
+    worker_user_id = serializers.IntegerField()
+    full_name = serializers.CharField()
+    phone = serializers.CharField(allow_null=True)
+    bio = serializers.CharField(allow_blank=True)
+    trades = serializers.ListField(child=serializers.CharField())
+    portfolio = ApplicantPostSerializer(many=True)  # approved posts only
+    score = serializers.FloatField(allow_null=True, help_text="null until task B3.1")
+    review_count = serializers.IntegerField(allow_null=True, help_text="null until task B3.1")
+
+    class Meta:
+        ref_name = "Applicant"
+
+
+class ApplicantPageSerializer(serializers.Serializer):
+    """Only used to describe the paginated answer in the API docs."""
+
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = ApplicantOutputSerializer(many=True)
+
+    class Meta:
+        ref_name = "ApplicantPage"
+
+
+class ApplicantListApi(APIView):
+    """GET requests/{request_id}/applications: applicants of the client's own request (FP8)."""
+
+    permission_classes = [IsClient]
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("limit", int, description="How many applicants (default 20, max 100)"),
+            OpenApiParameter("offset", int, description="How many applicants to skip"),
+        ],
+        responses={200: ApplicantPageSerializer},
+    )
+    def get(self, request, request_id: int):
+        # NotFound and Forbidden become 404 and 403 automatically (common/exception_handler.py)
+        applicants = services.list_applicants(request_id=request_id, client_user_id=request.user.id)
+        return paginated_response(
+            request=request,
+            view=self,
+            queryset=applicants,
+            serializer_class=ApplicantOutputSerializer,
+        )

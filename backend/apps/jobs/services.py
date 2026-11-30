@@ -1,7 +1,10 @@
+from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 
 from django.db import transaction
 
+from apps.accounts import selectors as account_selectors  # allowed: accounts comes before jobs
 from apps.workers import selectors as worker_selectors  # allowed: workers comes before jobs
 from common.exceptions import ApplicationError, Conflict, Forbidden, NotFound
 
@@ -78,3 +81,86 @@ def list_nearby_requests_for_worker(
         longitude=float(search_area["longitude"]),
         radius_km=radius_km or search_area["radius_km"],
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# C2.3: the applicants of a request, for the client who owns it (FP8)
+# The data comes from three modules (jobs, accounts, workers). It is copied into these small
+# plain classes, so no model object of another module leaves this file.
+# ---------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class PortfolioPhoto:
+    id: int
+    image_url: str
+
+
+@dataclass(frozen=True)
+class PortfolioPostSummary:
+    id: int
+    title: str
+    description: str
+    photos: list[PortfolioPhoto]
+
+
+@dataclass(frozen=True)
+class Applicant:
+    application_id: int
+    status: str
+    applied_at: datetime
+    worker_user_id: int
+    full_name: str
+    phone: str | None  # visible here only because the caller owns the request (FP8)
+    bio: str
+    trades: list[str]
+    portfolio: list[PortfolioPostSummary]  # approved posts only
+    # TODO(B3.1): fill these once Kamel adds the score and the review count to the profile.
+    score: float | None = None
+    review_count: int | None = None
+
+
+def _approved_portfolio(*, profile_id: int) -> list[PortfolioPostSummary]:
+    return [
+        PortfolioPostSummary(
+            id=post.id,
+            title=post.title,
+            description=post.description,
+            photos=[PortfolioPhoto(id=p.id, image_url=p.image.url) for p in post.photos.all()],
+        )
+        for post in worker_selectors.list_approved_posts_for_profile(profile_id=profile_id)
+    ]
+
+
+def list_applicants(*, request_id: int, client_user_id: int) -> list[Applicant]:
+    """The workers who applied to a request, with their portfolio and phone number (FP8).
+
+    Only the client who owns the request may see them.
+    """
+    job_request = selectors.get_request(request_id=request_id)
+    if job_request is None:
+        raise NotFound("Job request not found.")
+    if job_request.client_user_id != client_user_id:
+        raise Forbidden("Only the client who created this request can see its applicants.")
+
+    applicants = []
+    # NOTE: accounts and workers can only return one worker at a time for now, so this asks
+    # them once per applicant. A request has few applicants, so this is fine for the MVP;
+    # it can switch to one call with a list of ids when those modules offer one.
+    for application in selectors.list_applications_for_request(request_id=request_id):
+        user = account_selectors.get_user(user_id=application.worker_user_id)
+        profile = worker_selectors.get_profile(user_id=application.worker_user_id)
+        applicants.append(
+            Applicant(
+                application_id=application.id,
+                status=application.status,
+                applied_at=application.created_at,
+                worker_user_id=application.worker_user_id,
+                full_name=user.full_name,
+                phone=user.phone,
+                bio=profile.bio if profile else "",
+                trades=[trade.name for trade in profile.trades.all()] if profile else [],
+                portfolio=_approved_portfolio(profile_id=profile.id) if profile else [],
+            )
+        )
+    return applicants

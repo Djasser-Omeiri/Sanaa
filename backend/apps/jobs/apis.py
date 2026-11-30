@@ -149,6 +149,61 @@ class ApplyApi(APIView):
         return Response(self.OutputSerializer(application).data, status=status.HTTP_201_CREATED)
 
 
+class MyApplicationOutputSerializer(serializers.Serializer):
+    """One of the worker's applications, with a short view of the request (general area only)."""
+
+    id = serializers.IntegerField()
+    status = serializers.CharField(help_text="applied, confirmed or not_selected")
+    created_at = serializers.DateTimeField()
+    request_id = serializers.IntegerField()
+    request_trade_id = serializers.IntegerField(source="request.trade_id")
+    request_description = serializers.CharField(source="request.description")
+    request_general_area = serializers.CharField(source="request.general_area")
+    request_status = serializers.CharField(
+        source="request.status", help_text="open, worker_confirmed or completed"
+    )
+    # no exact location of the request here (FC2)
+
+    class Meta:
+        ref_name = "MyApplication"
+
+
+class MyApplicationPageSerializer(serializers.Serializer):
+    """Only used to describe the paginated answer in the API docs."""
+
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = MyApplicationOutputSerializer(many=True)
+
+    class Meta:
+        ref_name = "MyApplicationPage"
+
+
+class MyApplicationListApi(APIView):
+    """GET applications/mine: the worker's own applications with their status (FP7)."""
+
+    permission_classes = [IsWorker]
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                "limit", int, description="How many applications (default 20, max 100)"
+            ),
+            OpenApiParameter("offset", int, description="How many applications to skip"),
+        ],
+        responses={200: MyApplicationPageSerializer},
+    )
+    def get(self, request):
+        applications = selectors.list_applications_for_worker(worker_user_id=request.user.id)
+        return paginated_response(
+            request=request,
+            view=self,
+            queryset=applications,
+            serializer_class=MyApplicationOutputSerializer,
+        )
+
+
 class NearbyRequestOutputSerializer(serializers.Serializer):
     """A request as a worker sees it: the general area only, never the exact location (FC2)."""
 

@@ -19,4 +19,9 @@ urlpatterns = [
         apis.ConfirmWorkerApi.as_view(),
         name="request-confirm",
     ),
+    path(
+        "requests/<int:request_id>/complete",
+        apis.CompleteRequestApi.as_view(),
+        name="request-complete",
+    ),
 ]

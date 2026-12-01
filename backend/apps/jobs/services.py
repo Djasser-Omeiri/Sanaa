@@ -276,3 +276,29 @@ def confirm_worker(*, request_id: int, application_id: int, client_user_id: int)
     job_request.confirmed_at = timezone.now()
     job_request.save(update_fields=["status", "confirmed_at", "updated_at"])
     return application
+
+
+# ---------------------------------------------------------------------------------------------
+# C3.3: the client marks the job as done (FP10, added by the team lead, not in the UML)
+# Status flow: open -> worker_confirmed (C3.1) -> completed (here). Only a completed request
+# can be reviewed (task B3.3).
+# ---------------------------------------------------------------------------------------------
+
+
+@transaction.atomic
+def complete_request(*, request_id: int, client_user_id: int) -> JobRequest:
+    """The client who owns the request says the confirmed worker has done the job."""
+    job_request = selectors.get_request(request_id=request_id, for_update=True)
+    if job_request is None:
+        raise NotFound("Job request not found.")
+    if job_request.client_user_id != client_user_id:
+        raise Forbidden("Only the client who created this request can mark it as completed.")
+    if job_request.status == JobRequest.Status.COMPLETED:
+        raise Conflict("This request is already completed.")
+    if job_request.status != JobRequest.Status.WORKER_CONFIRMED:
+        raise Conflict("Confirm a worker before marking the job as completed.")
+
+    job_request.status = JobRequest.Status.COMPLETED
+    job_request.completed_at = timezone.now()
+    job_request.save(update_fields=["status", "completed_at", "updated_at"])
+    return job_request

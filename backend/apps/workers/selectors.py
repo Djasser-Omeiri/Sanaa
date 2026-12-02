@@ -32,8 +32,11 @@ def existing_trade_ids(*, trade_ids: Iterable[int]) -> set[int]:
     return set(Trade.objects.filter(id__in=ids).values_list("id", flat=True))
 
 
-def get_profile(*, user_id: int) -> WorkerProfile | None:
-    return WorkerProfile.objects.prefetch_related("trades").filter(user_id=user_id).first()
+def get_profile(*, user_id: int, for_update: bool = False) -> WorkerProfile | None:
+    queryset = WorkerProfile.objects.prefetch_related("trades")
+    if for_update:
+        queryset = queryset.select_for_update()
+    return queryset.filter(user_id=user_id).first()
 
 
 def can_apply_to_trade(*, user_id: int, trade_id: int) -> bool:

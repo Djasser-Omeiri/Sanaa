@@ -15,6 +15,8 @@ WORKER_ROLE = "worker"
 STAFF_ROLE = "staff"
 MIN_RADIUS_KM = 1
 MIN_PHOTOS = 3
+MIN_RATING = 1
+MAX_RATING = 5
 MAX_TITLE_LENGTH = 120
 MAX_DESCRIPTION_LENGTH = 2000
 
@@ -39,6 +41,11 @@ def _validate_location(*, latitude: Decimal, longitude: Decimal) -> None:
 def _validate_radius(*, radius_km: int) -> None:
     if radius_km < MIN_RADIUS_KM:
         raise ApplicationError(f"Search radius must be at least {MIN_RADIUS_KM} km.")
+
+
+def _validate_rating(*, rating: int) -> None:
+    if not MIN_RATING <= rating <= MAX_RATING:
+        raise ApplicationError(f"Rating must be between {MIN_RATING} and {MAX_RATING}.")
 
 
 def _validate_trade_ids(*, trade_ids: Iterable[int]) -> tuple[int, ...]:
@@ -203,6 +210,20 @@ def update_profile(
     elif trade_ids is not None:
         profile.save(update_fields=["updated_at"])
 
+    return profile
+
+
+@transaction.atomic
+def update_score(*, user_id: int, rating: int) -> WorkerProfile:
+    """Add one rating to the worker score, weighted by the number of reviews (FP11)."""
+    _validate_rating(rating=rating)
+    profile = selectors.get_profile(user_id=user_id, for_update=True)
+    if profile is None:
+        raise NotFound("Worker profile not found.")
+
+    profile.review_count += 1
+    profile.score = (profile.score * (profile.review_count - 1) + rating) / profile.review_count
+    profile.save(update_fields=["score", "review_count", "updated_at"])
     return profile
 
 

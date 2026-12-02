@@ -32,6 +32,8 @@ class WorkerProfile(BaseModel):
         validators=[MinValueValidator(Decimal("-180")), MaxValueValidator(Decimal("180"))],
     )
     search_radius_km = models.PositiveIntegerField(default=10, validators=[MinValueValidator(1)])
+    score = models.FloatField(default=0)
+    review_count = models.PositiveIntegerField(default=0)
     trades = models.ManyToManyField(Trade, related_name="worker_profiles")
 
     def __str__(self) -> str:

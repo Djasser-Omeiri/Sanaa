@@ -186,9 +186,10 @@ class Applicant:
     bio: str
     trades: list[str]
     portfolio: list[PortfolioPostSummary]  # approved posts only
-    # TODO(B3.1): fill these once Kamel adds the score and the review count to the profile.
+    # From the worker profile (task B3.1). score is the average rating from 1 to 5, or None
+    # while the worker has no review yet (a 0 would look like a bad rating).
     score: float | None = None
-    review_count: int | None = None
+    review_count: int = 0
 
 
 def _approved_portfolio(*, profile_id: int) -> list[PortfolioPostSummary]:
@@ -201,6 +202,13 @@ def _approved_portfolio(*, profile_id: int) -> list[PortfolioPostSummary]:
         )
         for post in worker_selectors.list_approved_posts_for_profile(profile_id=profile_id)
     ]
+
+
+def _score(profile) -> float | None:
+    """The worker score rounded to 2 decimals, or None when there is no review yet."""
+    if profile is None or profile.review_count == 0:
+        return None
+    return round(profile.score, 2)
 
 
 def list_applicants(*, request_id: int, client_user_id: int) -> list[Applicant]:
@@ -232,6 +240,8 @@ def list_applicants(*, request_id: int, client_user_id: int) -> list[Applicant]:
                 bio=profile.bio if profile else "",
                 trades=[trade.name for trade in profile.trades.all()] if profile else [],
                 portfolio=_approved_portfolio(profile_id=profile.id) if profile else [],
+                score=_score(profile),
+                review_count=profile.review_count if profile else 0,
             )
         )
     return applicants

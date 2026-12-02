@@ -88,6 +88,8 @@ def test_create_profile():
     assert profile.base_latitude == Decimal("36.753800")
     assert profile.base_longitude == Decimal("3.058900")
     assert profile.search_radius_km == 15
+    assert profile.score == 0
+    assert profile.review_count == 0
     assert list(profile.trades.values_list("name", flat=True)) == ["Plumber"]
 
 
@@ -140,6 +142,58 @@ def test_update_requires_an_existing_profile():
     worker = make_user()
     with pytest.raises(NotFound):
         services.update_profile(user_id=worker.id, bio="Nothing to update.")
+
+
+def test_update_score_starts_from_the_first_rating():
+    worker = make_user()
+    create_profile_for(worker)
+
+    updated = services.update_score(user_id=worker.id, rating=4)
+
+    assert updated.score == 4
+    assert updated.review_count == 1
+
+
+def test_update_score_uses_a_review_count_weighted_average():
+    worker = make_user()
+    create_profile_for(worker)
+
+    services.update_score(user_id=worker.id, rating=5)
+    services.update_score(user_id=worker.id, rating=3)
+    updated = services.update_score(user_id=worker.id, rating=1)
+
+    assert updated.score == pytest.approx(3)
+    assert updated.review_count == 3
+
+
+def test_update_score_only_changes_one_profile():
+    first = make_user()
+    second = make_user(phone="0555000002")
+    create_profile_for(first)
+    create_profile_for(second)
+
+    services.update_score(user_id=first.id, rating=5)
+    second_profile = services.update_score(user_id=second.id, rating=2)
+
+    assert second_profile.score == 2
+    assert second_profile.review_count == 1
+
+
+def test_update_score_rejects_ratings_outside_one_to_five():
+    worker = make_user()
+    create_profile_for(worker)
+
+    with pytest.raises(ApplicationError):
+        services.update_score(user_id=worker.id, rating=0)
+    with pytest.raises(ApplicationError):
+        services.update_score(user_id=worker.id, rating=6)
+
+
+def test_update_score_requires_an_existing_profile():
+    worker = make_user()
+
+    with pytest.raises(NotFound):
+        services.update_score(user_id=worker.id, rating=5)
 
 
 def test_can_apply_to_trade():

@@ -391,8 +391,10 @@ class ApplicantOutputSerializer(serializers.Serializer):
     bio = serializers.CharField(allow_blank=True)
     trades = serializers.ListField(child=serializers.CharField())
     portfolio = ApplicantPostSerializer(many=True)  # approved posts only
-    score = serializers.FloatField(allow_null=True, help_text="null until task B3.1")
-    review_count = serializers.IntegerField(allow_null=True, help_text="null until task B3.1")
+    score = serializers.FloatField(
+        allow_null=True, help_text="average rating from 1 to 5; null while review_count is 0"
+    )
+    review_count = serializers.IntegerField(help_text="number of reviews of the worker")
 
     class Meta:
         ref_name = "Applicant"

@@ -79,7 +79,7 @@ def test_owner_sees_applicants_first_applied_first(
     assert first.phone == "0555000003"  # the phone of the worker_auth fixture
     assert first.full_name == "Test worker"
     assert first.trades  # the trade names of the profile
-    assert first.score is None and first.review_count is None  # until task B3.1
+    assert first.score is None and first.review_count == 0  # no review yet
 
 
 def test_only_approved_posts_are_shown(open_request, client_auth, two_applications, portfolio):
@@ -127,7 +127,7 @@ def test_api_owner_gets_the_applicants(api_client, client_auth, open_request, tw
     assert first["phone"] == "0555000003"
     assert first["portfolio"][0]["title"] == "New bathroom"
     assert first["portfolio"][0]["photos"][0]["image"].startswith("/media/portfolio/")
-    assert first["score"] is None and first["review_count"] is None
+    assert first["score"] is None and first["review_count"] == 0
     second = response.data["results"][1]
     assert second["portfolio"] == []
 
@@ -152,3 +152,22 @@ def test_api_unknown_request_gives_404(api_client, client_auth):
 
 def test_api_needs_login(api_client, open_request):
     assert api_client.get(url(open_request.id)).status_code == 401
+
+
+# ---- score and review count (task B3.1) ----
+def test_applicants_show_the_worker_score(
+    api_client, open_request, client_auth, two_applications, approved_worker
+):
+    for rating in (5, 4, 4):  # what the reviews module (task B3.3) will do after each review
+        worker_services.update_score(user_id=approved_worker.user.id, rating=rating)
+
+    applicants = services.list_applicants(
+        request_id=open_request.id, client_user_id=client_auth.user.id
+    )
+    assert applicants[0].score == 4.33  # (5 + 4 + 4) / 3, rounded to 2 decimals
+    assert applicants[0].review_count == 3
+    assert applicants[1].score is None and applicants[1].review_count == 0  # no review yet
+
+    login(api_client, client_auth)
+    first = api_client.get(url(open_request.id)).data["results"][0]
+    assert first["score"] == 4.33 and first["review_count"] == 3

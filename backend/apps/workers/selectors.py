@@ -90,6 +90,10 @@ def profile_exists(*, profile_id: int) -> bool:
     return WorkerProfile.objects.filter(id=profile_id).exists()
 
 
+def get_user_id_for_profile(*, profile_id: int) -> int | None:
+    return WorkerProfile.objects.filter(id=profile_id).values_list("user_id", flat=True).first()
+
+
 def list_approved_posts_for_profile(*, profile_id: int) -> QuerySet[PortfolioPost]:
     return (
         PortfolioPost.objects.filter(

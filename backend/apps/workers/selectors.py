@@ -2,7 +2,7 @@ from collections.abc import Iterable
 from decimal import Decimal
 from typing import NamedTuple, TypedDict
 
-from django.db.models import QuerySet
+from django.db.models import Prefetch, QuerySet
 
 from common.geo import bounding_box, haversine_km
 
@@ -97,6 +97,17 @@ def list_approved_posts_for_profile(*, profile_id: int) -> QuerySet[PortfolioPos
         )
         .prefetch_related("photos")
         .order_by("-created_at", "-id")
+    )
+
+
+def get_public_profile(*, profile_id: int) -> WorkerProfile | None:
+    approved_posts = list_approved_posts_for_profile(profile_id=profile_id)
+    return (
+        WorkerProfile.objects.prefetch_related(
+            "trades", Prefetch("posts", queryset=approved_posts, to_attr="approved_posts")
+        )
+        .filter(id=profile_id)
+        .first()
     )
 
 

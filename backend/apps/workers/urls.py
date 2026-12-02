@@ -19,6 +19,11 @@ urlpatterns = [
         name="staff-post-reject",
     ),
     path(
+        "workers/<int:worker_id>",
+        apis.PublicWorkerProfileApi.as_view(),
+        name="public-worker-profile",
+    ),
+    path(
         "workers/<int:worker_id>/posts",
         apis.PublicPostsApi.as_view(),
         name="public-worker-posts",

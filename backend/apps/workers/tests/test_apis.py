@@ -9,6 +9,7 @@ from django.utils import timezone
 from PIL import Image
 
 from apps.accounts import services as account_services
+from apps.workers import services
 from apps.workers.models import PortfolioPost, Trade
 
 PASSWORD = "Str0ng-Pass-2026"
@@ -343,6 +344,38 @@ def test_public_posts_show_only_approved_posts(api_client, media_root):
     assert public.status_code == 200
     assert [post["title"] for post in public.data] == ["Approved post"]
     assert api_client.get(reverse("public-worker-posts", args=[999999])).status_code == 404
+
+
+def test_public_worker_profile_has_score_and_approved_portfolio(api_client, media_root):
+    authenticate(api_client)
+    profile = create_profile(api_client)
+    approved = create_post(api_client, title="Approved post")
+    create_post(api_client, title="Pending post")
+
+    authenticate_staff(api_client)
+    assert (
+        api_client.post(reverse("staff-post-approve", args=[approved.data["id"]])).status_code
+        == 200
+    )
+    services.update_score(user_id=profile.data["user_id"], rating=5)
+    services.update_score(user_id=profile.data["user_id"], rating=4)
+
+    authenticate(api_client, role="client", phone="0555000003")
+    url = reverse("public-worker-profile", args=[profile.data["id"]])
+    public = api_client.get(url)
+
+    assert public.status_code == 200
+    assert public.data["score"] == 4.5
+    assert public.data["review_count"] == 2
+    assert [post["title"] for post in public.data["portfolio"]] == ["Approved post"]
+    assert "base_latitude" not in public.data
+    assert "base_longitude" not in public.data
+    assert "phone" not in public.data
+    assert api_client.get(reverse("public-worker-profile", args=[999999])).status_code == 404
+
+
+def test_public_worker_profile_requires_login(api_client):
+    assert api_client.get(reverse("public-worker-profile", args=[1])).status_code == 401
 
 
 SEARCH_PARAMS = {"lat": "36.700000", "lng": "3.200000", "radius_km": 20}

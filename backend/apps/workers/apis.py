@@ -122,6 +122,16 @@ class PortfolioPostPageSerializer(serializers.Serializer):
         ref_name = "PortfolioPostPage"
 
 
+class PublicWorkerProfileOutputSerializer(serializers.ModelSerializer):
+    trades = TradeOutputSerializer(many=True, read_only=True)
+    portfolio = PortfolioPostOutputSerializer(source="approved_posts", many=True)
+
+    class Meta:
+        model = WorkerProfile
+        fields = ["id", "user_id", "bio", "trades", "score", "review_count", "portfolio"]
+        ref_name = "PublicWorkerProfile"
+
+
 class PortfolioPostCreateSerializer(serializers.Serializer):
     title = serializers.CharField(max_length=120)
     description = serializers.CharField(max_length=2000)
@@ -352,6 +362,18 @@ class RejectPostApi(APIView):
             **serializer.validated_data,
         )
         return Response(PortfolioPostOutputSerializer(post).data)
+
+
+class PublicWorkerProfileApi(APIView):
+    @extend_schema(
+        operation_id="public_worker_profile_retrieve",
+        responses={200: PublicWorkerProfileOutputSerializer},
+    )
+    def get(self, request, worker_id: int):
+        profile = selectors.get_public_profile(profile_id=worker_id)
+        if profile is None:
+            raise NotFound("Worker profile not found.")
+        return Response(PublicWorkerProfileOutputSerializer(profile).data)
 
 
 class PublicPostsApi(APIView):

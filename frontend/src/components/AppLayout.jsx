@@ -1,12 +1,14 @@
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useOutletContext } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, ClipboardList, Clock, FileCheck, LayoutDashboard, LogOut, MapPin, Search, Send, User } from 'lucide-react'
+import { getMe } from '../api/auth.js'
 import { useAuth } from '../auth/AuthContext.js'
+import { initialsOf } from '../utils/format.js'
 import { Avatar, LanguagePill, Logo } from './ui.jsx'
 
 const NAV = {
   client: {
-    initials: 'YB',
     items: [
       ['/client', 'menu.dashboard', LayoutDashboard],
       ['/client/workers', 'menu.findWorkers', Search],
@@ -14,7 +16,6 @@ const NAV = {
     ],
   },
   worker: {
-    initials: 'AB',
     items: [
       ['/worker', 'menu.dashboard', LayoutDashboard],
       ['/worker/profile', 'menu.myProfile', User],
@@ -23,7 +24,6 @@ const NAV = {
     ],
   },
   staff: {
-    initials: 'ST',
     items: [
       ['/staff', 'menu.dashboard', LayoutDashboard],
       ['/staff/pending', 'menu.pendingPosts', FileCheck],
@@ -33,9 +33,17 @@ const NAV = {
 }
 
 export function AppLayout({ role }) {
-  const { initials, items } = NAV[role]
+  const { items } = NAV[role]
   const { logout } = useAuth()
-  const { t }= useTranslation()
+  const { t } = useTranslation()
+  // The JWT has no name, so the avatar initials come from GET me.
+  const [me, setMe] = useState(null)
+  useEffect(() => {
+    let active = true
+    getMe().then((data) => active && setMe(data), () => {})
+    return () => { active = false }
+  }, [])
+  const initials = me ? initialsOf(me.full_name) : ''
 
   return (
     <div className="app-shell">
@@ -50,19 +58,18 @@ export function AppLayout({ role }) {
         </nav>
         <button type="button" className="logout" onClick={logout}><LogOut size={22} /><span>{t('nav.logout')}</span></button>
       </aside>
-      <main className="main"><Outlet context={{ initials }} /></main>
+      <main className="main"><Outlet context={{ initials, me }} /></main>
     </div>
   )
 }
 
 export function Page({ title, subtitle, back, actions, children }) {
-  const { initials } = useOutletContext()
+  const { initials, me } = useOutletContext()
   return (
-    
     <>
       <header className="topbar">
         <div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
-        <div className="topbar-actions">{actions}<LanguagePill compact /><Avatar initials={initials} size="sm" /></div>
+        <div className="topbar-actions">{actions}<LanguagePill compact /><span title={me?.full_name}><Avatar initials={initials} size="sm" /></span></div>
       </header>
       {back && <Link className="back-link" to={back.to}><ArrowLeft size={20} />{back.label}</Link>}
       {children}

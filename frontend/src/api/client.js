@@ -20,18 +20,12 @@ export class ApiError extends Error {
   }
 }
 
-// DRF nests errors for list fields, e.g. {"photos": {"0": ["Accepted photo formats: ..."]}}.
-function flattenErrors(value) {
-  if (Array.isArray(value)) return value.map(flattenErrors).join(' ')
-  if (value && typeof value === 'object') return Object.values(value).map(flattenErrors).join(' ')
-  return String(value)
-}
-
 // The backend answers business errors with {"message": ...} and DRF validation errors with {field: [...]}.
 function toApiError(status, data) {
   if (data?.message) return new ApiError(data.message, status)
   if (data?.detail) return new ApiError(data.detail, status)
 
+  // DRF nests errors for list fields, e.g. {"photos": {"0": ["Accepted photo formats: ..."]}}.
   const flatten = (value) =>
     Array.isArray(value)
       ? value.flatMap(flatten)
@@ -91,4 +85,17 @@ export async function apiRequest(path, { auth = true, ...options } = {}) {
   }
   if (!response.ok) throw toApiError(response.status, data)
   return data
+}
+
+const PAGE_SIZE = 100 // the backend's maximum limit (common/pagination.py)
+
+// Reads every page of a limit/offset list and returns all the results.
+export async function listAll(path) {
+  const results = []
+  const separator = path.includes('?') ? '&' : '?'
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const page = await apiRequest(`${path}${separator}limit=${PAGE_SIZE}&offset=${offset}`)
+    results.push(...page.results)
+    if (!page.next) return results
+  }
 }

@@ -1,5 +1,8 @@
 {
-  "app": { "name": "SANAA", "footer": "All rights reserved" },
+  "app": {
+    "name": "SANAA",
+    "footer": "All rights reserved"
+  },
   "nav": {
     "home": "Home",
     "login": "Log in",
@@ -7,71 +10,80 @@
     "register": "Sign up"
   },
   "menu": {
-  "dashboard": "Dashboard",
-  "findWorkers": "Find Workers",
-  "myRequests": "My Requests",
-  "myProfile": "My Profile",
-  "nearby": "Nearby Requests",
-  "myApplications": "My Applications",
-  "pendingPosts": "Pending Posts",
-  "reviewHistory": "Review History"
-},
-  "lang": { "label": "Language", "ar": "العربية", "fr": "Français", "en": "English" },
+    "dashboard": "Dashboard",
+    "findWorkers": "Find Workers",
+    "myRequests": "My Requests",
+    "myProfile": "My Profile",
+    "nearby": "Nearby Requests",
+    "myApplications": "My Applications",
+    "pendingPosts": "Pending Posts",
+    "reviewHistory": "Review History"
+  },
+  "lang": {
+    "label": "Language",
+    "ar": "العربية",
+    "fr": "Français",
+    "en": "English"
+  },
   "common": {
     "loading": "Loading...",
     "error": "Something went wrong, please try again",
     "save": "Save",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "retry": "Try again",
+    "errorTitle": "Something went wrong",
+    "nothingTitle": "Nothing here",
+    "fixFields": "Please fix the highlighted fields.",
+    "saving": "Saving…",
+    "sending": "Sending…",
+    "km_one": "{{count}} km",
+    "km_other": "{{count}} km"
   },
-"home": {
-  "description": "A platform connecting clients with qualified and nearby craftsmen."
-},
-
-"auth": {
-  "loginTitle": "Welcome Back!",
-  "loginSubtitle": "Log in to your SANAA account.",
-  "emailOrPhone": "Email or Phone Number",
-  "emailPlaceholder": "you@example.com or 0550...",
-  "password": "Password",
-  "passwordPlaceholder": "Your password",
-  "loggingIn": "Logging in...",
-  "loginButton": "Log In",
-  "noAccount": "Don't have an account?",
-  "demoMode": "Demo mode until the accounts API is ready:",
-  "or": "or",
-  "withPassword": "with password"
-},
-
-"register": {
-  "title": "Create an Account",
-  "subtitle": "Join SANAA in less than a minute.",
-  "joinAs": "I am joining as",
-  "client": "Client",
-  "clientHint": "I need a job done",
-  "worker": "Worker",
-  "workerHint": "I offer my skills",
-  "fullName": "Full name",
-  "fullNamePlaceholder": "Your full name",
-  "emailOrPhone": "Email or Phone Number",
-  "emailPlaceholder": "you@example.com or 0550...",
-  "passwordPlaceholder": "At least 8 characters",
-  "creating": "Creating account...",
-  "createAccount": "Create Account",
-  "haveAccount": "Already have an account?"
-},
-"validation": {
-  "identifierRequired": "Enter your email or phone number.",
-  "identifierInvalid": "Enter a valid email or phone number.",
-  "passwordRequired": "Enter your password.",
-  "fullNameRequired": "Enter your full name.",
-  "passwordMinLength": "Use at least 8 characters.",
-  "passwordOnlyNumbers": "Your password cannot be only numbers.",
-  "roleRequired": "Choose how you will use SANAA."
-},
+  "home": {
+    "description": "A platform connecting clients with qualified and nearby craftsmen."
+  },
+  "auth": {
+    "loginTitle": "Welcome Back!",
+    "loginSubtitle": "Log in to your SANAA account.",
+    "emailOrPhone": "Email or Phone Number",
+    "emailPlaceholder": "you@example.com or 0550...",
+    "password": "Password",
+    "passwordPlaceholder": "Your password",
+    "loggingIn": "Logging in...",
+    "loginButton": "Log In",
+    "noAccount": "Don't have an account?",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
+  },
+  "register": {
+    "title": "Create an Account",
+    "subtitle": "Join SANAA in less than a minute.",
+    "joinAs": "I am joining as",
+    "client": "Client",
+    "clientHint": "I need a job done",
+    "worker": "Worker",
+    "workerHint": "I offer my skills",
+    "fullName": "Full name",
+    "fullNamePlaceholder": "Your full name",
+    "emailOrPhone": "Email or Phone Number",
+    "emailPlaceholder": "you@example.com or 0550...",
+    "passwordPlaceholder": "At least 8 characters",
+    "creating": "Creating account...",
+    "createAccount": "Create Account",
+    "haveAccount": "Already have an account?"
+  },
+  "validation": {
+    "identifierRequired": "Enter your email or phone number.",
+    "identifierInvalid": "Enter a valid email or phone number.",
+    "passwordRequired": "Enter your password.",
+    "fullNameRequired": "Enter your full name.",
+    "passwordMinLength": "Use at least 8 characters.",
+    "passwordOnlyNumbers": "Your password cannot be only numbers.",
+    "roleRequired": "Choose how you will use SANAA."
+  },
   "postRequest": {
     "title": "Post a Job Request",
     "subtitle": "Describe your need and workers of the matching trade will apply.",
-    "mockNote": "Demo mode: publishing needs a real login. Set VITE_USE_MOCK_AUTH=false in frontend/.env.",
     "trade": "Trade",
     "selectTrade": "Select a trade",
     "tradesError": "Could not load the trades. Refresh the page.",
@@ -111,6 +123,165 @@
       "tooManyPhotos": "A request accepts at most 3 photos.",
       "photoFormat": "{{name}}: only JPEG, PNG or WebP photos are accepted.",
       "photoSize": "{{name}} is larger than 5 MB."
+    }
+  },
+  "perks": {
+    "approved": "Portfolios approved by our staff",
+    "nearby": "Skilled workers close to you",
+    "ratings": "Honest ratings after every job"
+  },
+  "status": {
+    "open": "Open",
+    "worker_confirmed": "Worker confirmed",
+    "completed": "Completed",
+    "applied": "Applied",
+    "confirmed": "Confirmed",
+    "not_selected": "Not selected",
+    "pending": "Pending",
+    "approved": "Approved",
+    "rejected": "Rejected"
+  },
+  "filters": {
+    "all": "All",
+    "approved": "Approved",
+    "pending": "Pending",
+    "rejected": "Rejected"
+  },
+  "profile": {
+    "title": "My profile & portfolio",
+    "subtitle": "Manage what clients see about you.",
+    "addPost": "Add post",
+    "createTitle": "Create your worker profile",
+    "createText": "Add your trades, your base location and how far you travel. You need a profile to see nearby requests and publish your work.",
+    "createButton": "Create profile",
+    "editProfile": "Edit profile",
+    "baseLocation": "Base location",
+    "radius": "Search radius",
+    "approvedPosts": "Approved posts",
+    "waiting": "Waiting for review",
+    "portfolio": "My portfolio",
+    "portfolioHint": "Clients only see approved posts. New and edited posts wait for staff review.",
+    "noPostsTitle": "No posts yet",
+    "noPostsText": "Show clients your best work. Each post needs at least 3 photos.",
+    "addFirst": "Add your first post",
+    "nothingText": "You have no posts with this status.",
+    "coverAlt": "{{title}}, cover photo",
+    "photoCount_one": "{{count}} photo",
+    "photoCount_other": "{{count}} photos",
+    "reason": "Reason:",
+    "editResubmit": "Edit & resubmit",
+    "editPost": "Edit post",
+    "statusInfo": {
+      "approved": "Visible to clients",
+      "pending": "Waiting for staff review",
+      "rejected": "Hidden from clients until you edit and resubmit"
+    },
+    "notices": {
+      "created": "Your profile was created.",
+      "updated": "Your profile was updated.",
+      "postSent": "Your post was sent to staff for review.",
+      "changesSent": "Your changes were sent to staff for review."
+    }
+  },
+  "profileForm": {
+    "createTitle": "Create your profile",
+    "editTitle": "Edit profile",
+    "createSubtitle": "You create your worker profile once, then edit it anytime.",
+    "editSubtitle": "Keep your trades, location and radius up to date.",
+    "back": "Back to my profile",
+    "about": "About you",
+    "trades": "Your trades",
+    "tradesHint": "You will see requests and appear in searches for these trades.",
+    "bio": "Bio",
+    "bioPlaceholder": "Your experience, the jobs you do best, your working hours...",
+    "workArea": "Work area",
+    "consent": "Your base location is used to match you with nearby requests. Clients never see your exact location.",
+    "useLocation": "Use my current location",
+    "detecting": "Detecting…",
+    "noGeo": "Location is not available on this device. Enter it manually below.",
+    "geoFailed": "We could not get your location. Allow location access or enter it manually below.",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "noLocation": "No location yet",
+    "mapLabel_one": "Search area of {{count}} km around your base",
+    "mapLabel_other": "Search area of {{count}} km around your base",
+    "scoreNote": "Your score and reviews are added automatically after clients rate your jobs.",
+    "save": "Save changes",
+    "errors": {
+      "trades": "Choose at least one trade.",
+      "location": "Set your base location.",
+      "locationRange": "Latitude must be between -90 and 90, longitude between -180 and 180.",
+      "radius": "Choose a radius of at least {{min}} km."
+    }
+  },
+  "postForm": {
+    "addTitle": "Add portfolio post",
+    "editTitle": "Edit portfolio post",
+    "subtitle": "Show clients the work you are proud of.",
+    "title": "Title",
+    "titlePlaceholder": "Example: Bathroom pipe installation",
+    "description": "Description",
+    "descriptionPlaceholder": "What was the job, what did you do, how long did it take...",
+    "photos": "Photos",
+    "newPhotos": "New photos",
+    "photosHint": "JPEG, PNG or WebP, up to {{mb}} MB each. The first photo is the cover.",
+    "minimum": "{{count}} / {{min}} minimum",
+    "addPhotos": "Add photos",
+    "remove": "Remove {{name}}",
+    "cover": "Cover",
+    "photoNumber": "Photo {{number}}",
+    "current": "Current photos ({{count}})",
+    "replaceAll": "Replace all photos",
+    "replaceNote": "These photos replace all {{count}} current photos.",
+    "keep": "Keep current photos",
+    "rejectedTitle": "Staff rejected this post.",
+    "rejectedHelp": "Fix it below and resubmit. It stays hidden from clients until it is approved.",
+    "currentStatus": "Current status",
+    "editNote": "Saving sends this post back to staff review. It is hidden from clients until it is approved again.",
+    "newNote": "Staff review every post. It appears on your public profile once approved.",
+    "submit": "Submit for review",
+    "resubmit": "Save & resubmit",
+    "noProfileTitle": "Create your profile first",
+    "noProfileText": "Your portfolio belongs to your worker profile. Create it, then add your first post.",
+    "notFoundTitle": "Post not found",
+    "notFoundText": "This post does not exist or is not yours.",
+    "errors": {
+      "title": "Give your post a title.",
+      "titleLong": "Keep the title under {{max}} characters.",
+      "description": "Describe the work you did.",
+      "descriptionLong": "Keep the description under {{max}} characters.",
+      "photosMin": "Add at least {{min}} photos ({{count}} added).",
+      "fileType": "{{name}}: use a JPEG, PNG or WebP image.",
+      "fileSize": "{{name}}: larger than {{mb}} MB."
+    }
+  },
+  "nearby": {
+    "title": "Nearby job requests",
+    "subtitle": "Open requests of your trades inside your search radius, closest first.",
+    "radius": "Search radius",
+    "search": "Search",
+    "count_one": "{{count}} open request within {{km}} km",
+    "count_other": "{{count}} open requests within {{km}} km",
+    "emptyTitle": "No open requests nearby",
+    "emptyText": "Try a larger radius, or come back later: new requests appear here as clients publish them.",
+    "view": "View request",
+    "mapTitle": "Your search area",
+    "mapLabel_one": "Map of your search area: {{count}} km around your base",
+    "mapLabel_other": "Map of your search area: {{count}} km around your base",
+    "privacy": "Requests show only their general area. The client's exact address is never shared with workers.",
+    "noProfile": "Create your worker profile first: your trades, base location and radius decide which requests you see."
+  },
+  "requestDetail": {
+    "title": "Request detail",
+    "subtitle": "An open request of your trade near you.",
+    "back": "Back to nearby requests",
+    "privacy": "You see the general area only. The exact location stays private.",
+    "closed": "This request is no longer open for applications.",
+    "yourApplication": "Your application",
+    "applicationInfo": {
+      "applied": "The client has not chosen a worker yet.",
+      "confirmed": "The client chose you for this job. They will contact you by phone.",
+      "not_selected": "The client chose another worker for this job."
     }
   }
 }

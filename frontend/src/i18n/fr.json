@@ -1,5 +1,8 @@
 {
-  "app": { "name": "SANAA", "footer": "Tous droits réservés" },
+  "app": {
+    "name": "SANAA",
+    "footer": "Tous droits réservés"
+  },
   "nav": {
     "home": "Accueil",
     "login": "Connexion",
@@ -7,71 +10,80 @@
     "register": "Créer un compte"
   },
   "menu": {
-  "dashboard": "Tableau de bord",
-  "findWorkers": "Trouver des artisans",
-  "myRequests": "Mes demandes",
-  "myProfile": "Mon profil",
-  "nearby": "Demandes proches",
-  "myApplications": "Mes candidatures",
-  "pendingPosts": "Publications en attente",
-  "reviewHistory": "Historique de modération"
-},
-  "lang": { "label": "Langue", "ar": "العربية", "fr": "Français", "en": "English" },
+    "dashboard": "Tableau de bord",
+    "findWorkers": "Trouver des artisans",
+    "myRequests": "Mes demandes",
+    "myProfile": "Mon profil",
+    "nearby": "Demandes proches",
+    "myApplications": "Mes candidatures",
+    "pendingPosts": "Publications en attente",
+    "reviewHistory": "Historique de modération"
+  },
+  "lang": {
+    "label": "Langue",
+    "ar": "العربية",
+    "fr": "Français",
+    "en": "English"
+  },
   "common": {
     "loading": "Chargement...",
     "error": "Une erreur est survenue, réessayez",
     "save": "Enregistrer",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "retry": "Réessayer",
+    "errorTitle": "Une erreur est survenue",
+    "nothingTitle": "Rien ici",
+    "fixFields": "Corrigez les champs en surbrillance.",
+    "saving": "Enregistrement…",
+    "sending": "Envoi…",
+    "km_one": "{{count}} km",
+    "km_other": "{{count}} km"
   },
-"home": {
-  "description": "Une plateforme qui met en relation les clients avec des artisans qualifiés et proches de chez eux."
-},
-
-"auth": {
-  "loginTitle": "Bon retour !",
-  "loginSubtitle": "Connectez-vous à votre compte SANAA.",
-  "emailOrPhone": "E-mail ou numéro de téléphone",
-  "emailPlaceholder": "exemple@email.com ou 0550...",
-  "password": "Mot de passe",
-  "passwordPlaceholder": "Votre mot de passe",
-  "loggingIn": "Connexion en cours...",
-  "loginButton": "Se connecter",
-  "noAccount": "Vous n'avez pas de compte ?",
-  "demoMode": "Mode démo jusqu'à ce que l'API des comptes soit prête :",
-  "or": "ou",
-  "withPassword": "avec le mot de passe"
-},
-
-"register": {
-  "title": "Créer un compte",
-  "subtitle": "Rejoignez SANAA en moins d'une minute.",
-  "joinAs": "Je m'inscris en tant que",
-  "client": "Client",
-  "clientHint": "J'ai besoin d'un service",
-  "worker": "Artisan",
-  "workerHint": "Je propose mes compétences",
-  "fullName": "Nom complet",
-  "fullNamePlaceholder": "Votre nom complet",
-  "emailOrPhone": "E-mail ou numéro de téléphone",
-  "emailPlaceholder": "exemple@email.com ou 0550...",
-  "passwordPlaceholder": "Au moins 8 caractères",
-  "creating": "Création du compte...",
-  "createAccount": "Créer un compte",
-  "haveAccount": "Vous avez déjà un compte ?"
-},
-"validation": {
-  "identifierRequired": "Veuillez saisir votre adresse e-mail ou votre numéro de téléphone.",
-  "identifierInvalid": "Veuillez saisir une adresse e-mail ou un numéro de téléphone valide.",
-  "passwordRequired": "Veuillez saisir votre mot de passe.",
-  "fullNameRequired": "Veuillez saisir votre nom complet.",
-  "passwordMinLength": "Le mot de passe doit contenir au moins 8 caractères.",
-  "passwordOnlyNumbers": "Votre mot de passe ne peut pas contenir uniquement des chiffres.",
-  "roleRequired": "Veuillez choisir comment vous souhaitez utiliser SANAA."
-},
+  "home": {
+    "description": "Une plateforme qui met en relation les clients avec des artisans qualifiés et proches de chez eux."
+  },
+  "auth": {
+    "loginTitle": "Bon retour !",
+    "loginSubtitle": "Connectez-vous à votre compte SANAA.",
+    "emailOrPhone": "E-mail ou numéro de téléphone",
+    "emailPlaceholder": "exemple@email.com ou 0550...",
+    "password": "Mot de passe",
+    "passwordPlaceholder": "Votre mot de passe",
+    "loggingIn": "Connexion en cours...",
+    "loginButton": "Se connecter",
+    "noAccount": "Vous n'avez pas de compte ?",
+    "showPassword": "Afficher le mot de passe",
+    "hidePassword": "Masquer le mot de passe"
+  },
+  "register": {
+    "title": "Créer un compte",
+    "subtitle": "Rejoignez SANAA en moins d'une minute.",
+    "joinAs": "Je m'inscris en tant que",
+    "client": "Client",
+    "clientHint": "J'ai besoin d'un service",
+    "worker": "Artisan",
+    "workerHint": "Je propose mes compétences",
+    "fullName": "Nom complet",
+    "fullNamePlaceholder": "Votre nom complet",
+    "emailOrPhone": "E-mail ou numéro de téléphone",
+    "emailPlaceholder": "exemple@email.com ou 0550...",
+    "passwordPlaceholder": "Au moins 8 caractères",
+    "creating": "Création du compte...",
+    "createAccount": "Créer un compte",
+    "haveAccount": "Vous avez déjà un compte ?"
+  },
+  "validation": {
+    "identifierRequired": "Veuillez saisir votre adresse e-mail ou votre numéro de téléphone.",
+    "identifierInvalid": "Veuillez saisir une adresse e-mail ou un numéro de téléphone valide.",
+    "passwordRequired": "Veuillez saisir votre mot de passe.",
+    "fullNameRequired": "Veuillez saisir votre nom complet.",
+    "passwordMinLength": "Le mot de passe doit contenir au moins 8 caractères.",
+    "passwordOnlyNumbers": "Votre mot de passe ne peut pas contenir uniquement des chiffres.",
+    "roleRequired": "Veuillez choisir comment vous souhaitez utiliser SANAA."
+  },
   "postRequest": {
     "title": "Publier une demande",
     "subtitle": "Décrivez votre besoin et les artisans du métier correspondant postuleront.",
-    "mockNote": "Mode démo : la publication nécessite une vraie connexion. Mettez VITE_USE_MOCK_AUTH=false dans frontend/.env.",
     "trade": "Métier",
     "selectTrade": "Choisir un métier",
     "tradesError": "Impossible de charger les métiers. Actualisez la page.",
@@ -111,6 +123,165 @@
       "tooManyPhotos": "Une demande accepte au maximum 3 photos.",
       "photoFormat": "{{name}} : seules les photos JPEG, PNG ou WebP sont acceptées.",
       "photoSize": "{{name}} dépasse 5 Mo."
+    }
+  },
+  "perks": {
+    "approved": "Portfolios validés par notre équipe",
+    "nearby": "Des artisans qualifiés près de chez vous",
+    "ratings": "Des avis honnêtes après chaque travail"
+  },
+  "status": {
+    "open": "Ouverte",
+    "worker_confirmed": "Artisan confirmé",
+    "completed": "Terminée",
+    "applied": "Candidature envoyée",
+    "confirmed": "Confirmée",
+    "not_selected": "Non retenue",
+    "pending": "En attente",
+    "approved": "Approuvée",
+    "rejected": "Refusée"
+  },
+  "filters": {
+    "all": "Toutes",
+    "approved": "Approuvées",
+    "pending": "En attente",
+    "rejected": "Refusées"
+  },
+  "profile": {
+    "title": "Mon profil et portfolio",
+    "subtitle": "Gérez ce que les clients voient de vous.",
+    "addPost": "Ajouter une publication",
+    "createTitle": "Créez votre profil d'artisan",
+    "createText": "Ajoutez vos métiers, votre position de base et la distance que vous parcourez. Un profil est nécessaire pour voir les demandes proches et publier vos travaux.",
+    "createButton": "Créer le profil",
+    "editProfile": "Modifier le profil",
+    "baseLocation": "Position de base",
+    "radius": "Rayon de recherche",
+    "approvedPosts": "Publications approuvées",
+    "waiting": "En attente de validation",
+    "portfolio": "Mon portfolio",
+    "portfolioHint": "Les clients ne voient que les publications approuvées. Les nouvelles publications et celles modifiées attendent la validation de l'équipe.",
+    "noPostsTitle": "Aucune publication",
+    "noPostsText": "Montrez vos meilleurs travaux aux clients. Chaque publication demande au moins 3 photos.",
+    "addFirst": "Ajouter votre première publication",
+    "nothingText": "Vous n'avez aucune publication avec ce statut.",
+    "coverAlt": "{{title}}, photo de couverture",
+    "photoCount_one": "{{count}} photo",
+    "photoCount_other": "{{count}} photos",
+    "reason": "Motif :",
+    "editResubmit": "Modifier et renvoyer",
+    "editPost": "Modifier",
+    "statusInfo": {
+      "approved": "Visible par les clients",
+      "pending": "En attente de validation par l'équipe",
+      "rejected": "Masquée aux clients jusqu'à modification et nouvel envoi"
+    },
+    "notices": {
+      "created": "Votre profil a été créé.",
+      "updated": "Votre profil a été mis à jour.",
+      "postSent": "Votre publication a été envoyée à l'équipe pour validation.",
+      "changesSent": "Vos modifications ont été envoyées à l'équipe pour validation."
+    }
+  },
+  "profileForm": {
+    "createTitle": "Créer votre profil",
+    "editTitle": "Modifier le profil",
+    "createSubtitle": "Vous créez votre profil d'artisan une seule fois, puis vous pouvez le modifier à tout moment.",
+    "editSubtitle": "Gardez vos métiers, votre position et votre rayon à jour.",
+    "back": "Retour à mon profil",
+    "about": "À propos de vous",
+    "trades": "Vos métiers",
+    "tradesHint": "Vous verrez les demandes et apparaîtrez dans les recherches pour ces métiers.",
+    "bio": "Présentation",
+    "bioPlaceholder": "Votre expérience, les travaux que vous faites le mieux, vos horaires...",
+    "workArea": "Zone de travail",
+    "consent": "Votre position de base sert à vous proposer les demandes proches. Les clients ne voient jamais votre position exacte.",
+    "useLocation": "Utiliser ma position actuelle",
+    "detecting": "Détection…",
+    "noGeo": "La localisation n'est pas disponible sur cet appareil. Saisissez-la ci-dessous.",
+    "geoFailed": "Impossible d'obtenir votre position. Autorisez la localisation ou saisissez-la ci-dessous.",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "noLocation": "Pas encore de position",
+    "mapLabel_one": "Zone de recherche de {{count}} km autour de votre base",
+    "mapLabel_other": "Zone de recherche de {{count}} km autour de votre base",
+    "scoreNote": "Votre note et vos avis s'ajoutent automatiquement quand les clients évaluent vos travaux.",
+    "save": "Enregistrer",
+    "errors": {
+      "trades": "Choisissez au moins un métier.",
+      "location": "Indiquez votre position de base.",
+      "locationRange": "La latitude doit être entre -90 et 90, la longitude entre -180 et 180.",
+      "radius": "Choisissez un rayon d'au moins {{min}} km."
+    }
+  },
+  "postForm": {
+    "addTitle": "Ajouter une publication",
+    "editTitle": "Modifier la publication",
+    "subtitle": "Montrez aux clients les travaux dont vous êtes fier.",
+    "title": "Titre",
+    "titlePlaceholder": "Exemple : Installation de tuyauterie de salle de bain",
+    "description": "Description",
+    "descriptionPlaceholder": "Quel était le travail, qu'avez-vous fait, combien de temps cela a pris...",
+    "photos": "Photos",
+    "newPhotos": "Nouvelles photos",
+    "photosHint": "JPEG, PNG ou WebP, {{mb}} Mo maximum chacune. La première photo sert de couverture.",
+    "minimum": "{{count}} / {{min}} minimum",
+    "addPhotos": "Ajouter des photos",
+    "remove": "Retirer {{name}}",
+    "cover": "Couverture",
+    "photoNumber": "Photo {{number}}",
+    "current": "Photos actuelles ({{count}})",
+    "replaceAll": "Remplacer toutes les photos",
+    "replaceNote": "Ces photos remplacent les {{count}} photos actuelles.",
+    "keep": "Garder les photos actuelles",
+    "rejectedTitle": "L'équipe a refusé cette publication.",
+    "rejectedHelp": "Corrigez-la ci-dessous et renvoyez-la. Elle reste masquée aux clients jusqu'à son approbation.",
+    "currentStatus": "Statut actuel",
+    "editNote": "L'enregistrement renvoie cette publication en validation. Elle est masquée aux clients jusqu'à sa nouvelle approbation.",
+    "newNote": "L'équipe valide chaque publication. Elle apparaît sur votre profil public une fois approuvée.",
+    "submit": "Envoyer pour validation",
+    "resubmit": "Enregistrer et renvoyer",
+    "noProfileTitle": "Créez d'abord votre profil",
+    "noProfileText": "Votre portfolio fait partie de votre profil d'artisan. Créez-le, puis ajoutez votre première publication.",
+    "notFoundTitle": "Publication introuvable",
+    "notFoundText": "Cette publication n'existe pas ou ne vous appartient pas.",
+    "errors": {
+      "title": "Donnez un titre à votre publication.",
+      "titleLong": "Le titre doit faire moins de {{max}} caractères.",
+      "description": "Décrivez le travail réalisé.",
+      "descriptionLong": "La description doit faire moins de {{max}} caractères.",
+      "photosMin": "Ajoutez au moins {{min}} photos ({{count}} ajoutées).",
+      "fileType": "{{name}} : utilisez une image JPEG, PNG ou WebP.",
+      "fileSize": "{{name}} : dépasse {{mb}} Mo."
+    }
+  },
+  "nearby": {
+    "title": "Demandes à proximité",
+    "subtitle": "Les demandes ouvertes de vos métiers dans votre rayon de recherche, les plus proches d'abord.",
+    "radius": "Rayon de recherche",
+    "search": "Rechercher",
+    "count_one": "{{count}} demande ouverte à moins de {{km}} km",
+    "count_other": "{{count}} demandes ouvertes à moins de {{km}} km",
+    "emptyTitle": "Aucune demande ouverte à proximité",
+    "emptyText": "Essayez un rayon plus grand, ou revenez plus tard : les nouvelles demandes apparaissent ici dès que les clients les publient.",
+    "view": "Voir la demande",
+    "mapTitle": "Votre zone de recherche",
+    "mapLabel_one": "Carte de votre zone de recherche : {{count}} km autour de votre base",
+    "mapLabel_other": "Carte de votre zone de recherche : {{count}} km autour de votre base",
+    "privacy": "Les demandes n'indiquent que leur secteur. L'adresse exacte du client n'est jamais communiquée aux artisans.",
+    "noProfile": "Créez d'abord votre profil d'artisan : vos métiers, votre position et votre rayon déterminent les demandes que vous voyez."
+  },
+  "requestDetail": {
+    "title": "Détail de la demande",
+    "subtitle": "Une demande ouverte de votre métier près de chez vous.",
+    "back": "Retour aux demandes à proximité",
+    "privacy": "Vous ne voyez que le secteur. La position exacte reste privée.",
+    "closed": "Cette demande n'accepte plus de candidatures.",
+    "yourApplication": "Votre candidature",
+    "applicationInfo": {
+      "applied": "Le client n'a pas encore choisi d'artisan.",
+      "confirmed": "Le client vous a choisi pour ce travail. Il vous contactera par téléphone.",
+      "not_selected": "Le client a choisi un autre artisan pour ce travail."
     }
   }
 }

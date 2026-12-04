@@ -4,16 +4,17 @@ import logoUrl from '../assets/sanaa-logo.png'
 import { useTranslation } from 'react-i18next'
 
 
-const STATUS = {
-  open: ['Open', 'blue'],
-  worker_confirmed: ['Worker confirmed', 'green'],
-  completed: ['Completed', 'gray'],
-  applied: ['Applied', 'blue'],
-  confirmed: ['Confirmed', 'green'],
-  not_selected: ['Not selected', 'gray'],
-  pending: ['Pending', 'amber'],
-  approved: ['Approved', 'green'],
-  rejected: ['Rejected', 'red'],
+// Colour of each status; the label comes from the translations (status.*).
+const STATUS_TONES = {
+  open: 'blue',
+  worker_confirmed: 'green',
+  completed: 'gray',
+  applied: 'blue',
+  confirmed: 'green',
+  not_selected: 'gray',
+  pending: 'amber',
+  approved: 'green',
+  rejected: 'red',
 }
 
 export function Button({ variant = 'primary', to, className = '', children, ...props }) {
@@ -27,8 +28,8 @@ export function Badge({ tone = 'blue', children }) {
 }
 
 export function StatusBadge({ status }) {
-  const [label, tone] = STATUS[status] ?? [status, 'gray']
-  return <Badge tone={tone}>{label}</Badge>
+  const { t } = useTranslation()
+  return <Badge tone={STATUS_TONES[status] ?? 'gray'}>{t(`status.${status}`, { defaultValue: status })}</Badge>
 }
 
 export function Avatar({ initials, size = 'md' }) {

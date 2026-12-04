@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { Briefcase, Info, LocateFixed, MapPin, Radar, ShieldCheck } from 'lucide-react'
-import { getMyProfile, listTrades, saveMyProfile } from '../../api/workers.js'
+import { getMyProfile, saveMyProfile } from '../../api/workers.js'
 import { Page } from '../../components/AppLayout.jsx'
+import { ErrorState, FormAlert, LoadingState } from '../../components/StatusViews.jsx'
 import { Button } from '../../components/ui.jsx'
-import { formatCoordinates } from './format.js'
-import { ErrorState, FormAlert, LoadingState } from './StatusViews.jsx'
-import { useLoad } from './useLoad.js'
+import { useLoad } from '../../hooks/useLoad.js'
+import { loadTrades } from '../../hooks/useTrades.js'
+import { formatCoordinates } from '../../utils/format.js'
 
 const RADIUS_MIN = 1
 const RADIUS_SCALE_MAX = 100 // the slider's range; the backend only requires at least 1 km
@@ -16,16 +18,17 @@ const DEFAULT_RADIUS = 10 // same default as WorkerProfile.search_radius_km
 const FIELD_NAMES = { bio: 'bio', trade_ids: 'trades', base_latitude: 'location', base_longitude: 'location', search_radius_km: 'radiusKm' }
 
 // Mirrors the WorkerProfile rules (B1.1): at least one trade, a base location and a radius of 1 km or more.
+// Returns { field: translation key }.
 function validateProfile({ tradeIds, latitude, longitude, radiusKm }) {
   const errors = {}
-  if (!tradeIds.length) errors.trades = 'Choose at least one trade.'
+  if (!tradeIds.length) errors.trades = 'profileForm.errors.trades'
   const lat = Number(latitude)
   const lng = Number(longitude)
-  if (String(latitude).trim() === '' || String(longitude).trim() === '') errors.location = 'Set your base location.'
+  if (String(latitude).trim() === '' || String(longitude).trim() === '') errors.location = 'profileForm.errors.location'
   else if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-    errors.location = 'Latitude must be between -90 and 90, longitude between -180 and 180.'
+    errors.location = 'profileForm.errors.locationRange'
   }
-  if (!(radiusKm >= RADIUS_MIN)) errors.radiusKm = `Choose a radius of at least ${RADIUS_MIN} km.`
+  if (!(radiusKm >= RADIUS_MIN)) errors.radiusKm = 'profileForm.errors.radius'
   return errors
 }
 
@@ -41,11 +44,12 @@ function initialValues(profile) {
 }
 
 const loadForm = async () => {
-  const [trades, profile] = await Promise.all([listTrades(), getMyProfile()])
+  const [trades, profile] = await Promise.all([loadTrades(), getMyProfile()])
   return { trades, profile }
 }
 
 function ProfileFormBody({ editing, trades, profile }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [values, setValues] = useState(() => initialValues(profile))
   const [errors, setErrors] = useState({})
@@ -63,7 +67,7 @@ function ProfileFormBody({ editing, trades, profile }) {
 
   function detectLocation() {
     if (!navigator.geolocation) {
-      setLocationNote('Location is not available on this device. Enter it manually below.')
+      setLocationNote('profileForm.noGeo')
       return
     }
     setLocating(true)
@@ -75,7 +79,7 @@ function ProfileFormBody({ editing, trades, profile }) {
         setLocating(false)
       },
       () => {
-        setLocationNote('We could not get your location. Allow location access or enter it manually below.')
+        setLocationNote('profileForm.geoFailed')
         setLocating(false)
       },
       { timeout: 10000 },
@@ -85,25 +89,26 @@ function ProfileFormBody({ editing, trades, profile }) {
   async function submit(event) {
     event.preventDefault()
     const found = validateProfile(values)
-    setErrors(found)
+    setErrors(Object.fromEntries(Object.entries(found).map(([field, key]) => [field, t(key, { min: RADIUS_MIN })])))
     setFormError('')
     if (Object.keys(found).length) return
     setSubmitting(true)
     try {
       await saveMyProfile(values, { create: !editing })
-      navigate('/worker/profile', { state: { notice: editing ? 'Your profile was updated.' : 'Your profile was created.' } })
+      navigate('/worker/profile', { state: { notice: editing ? 'profile.notices.updated' : 'profile.notices.created' } })
     } catch (error) {
       const fieldErrors = {}
       Object.entries(error.fields ?? {}).forEach(([name, message]) => {
         if (FIELD_NAMES[name]) fieldErrors[FIELD_NAMES[name]] = message
       })
       setErrors(fieldErrors)
-      setFormError(Object.keys(fieldErrors).length ? 'Please fix the highlighted fields.' : error.message)
+      setFormError(Object.keys(fieldErrors).length ? t('common.fixFields') : error.message)
       setSubmitting(false)
     }
   }
 
   const hasLocation = String(values.latitude).trim() !== '' && String(values.longitude).trim() !== ''
+  const validLocation = hasLocation && Number.isFinite(Number(values.latitude)) && Number.isFinite(Number(values.longitude))
   const sliderMax = Math.max(RADIUS_SCALE_MAX, values.radiusKm)
   const circle = 70 + (Math.min(values.radiusKm, RADIUS_SCALE_MAX) / RADIUS_SCALE_MAX) * 220
 
@@ -112,11 +117,11 @@ function ProfileFormBody({ editing, trades, profile }) {
       <FormAlert>{formError}</FormAlert>
       <div className="form-layout">
         <section className="card form-card" aria-labelledby="about-title">
-          <h2 id="about-title"><Briefcase size={19} aria-hidden="true" />About you</h2>
+          <h2 id="about-title"><Briefcase size={19} aria-hidden="true" />{t('profileForm.about')}</h2>
 
           <fieldset className="trade-picker">
-            <legend>Your trades <span className="required">*</span></legend>
-            <p className="field-hint">You will see requests and appear in searches for these trades.</p>
+            <legend>{t('profileForm.trades')} <span className="required">*</span></legend>
+            <p className="field-hint">{t('profileForm.tradesHint')}</p>
             <div>
               {trades.map((trade) => (
                 <label key={trade.id} className={values.tradeIds.includes(trade.id) ? 'selected' : ''}>
@@ -129,61 +134,62 @@ function ProfileFormBody({ editing, trades, profile }) {
           </fieldset>
 
           <div className={`field ${errors.bio ? 'invalid' : ''}`}>
-            <label htmlFor="bio">Bio</label>
-            <textarea id="bio" rows="6" placeholder="Your experience, the jobs you do best, your working hours..." value={values.bio} onChange={(event) => set('bio', event.target.value)} aria-invalid={Boolean(errors.bio)} />
+            <label htmlFor="bio">{t('profileForm.bio')}</label>
+            <textarea id="bio" rows="6" placeholder={t('profileForm.bioPlaceholder')} value={values.bio} onChange={(event) => set('bio', event.target.value)} aria-invalid={Boolean(errors.bio)} />
             {errors.bio && <p className="form-error">{errors.bio}</p>}
           </div>
         </section>
 
         <section className="card form-card" aria-labelledby="area-title">
-          <h2 id="area-title"><MapPin size={19} aria-hidden="true" />Work area</h2>
+          <h2 id="area-title"><MapPin size={19} aria-hidden="true" />{t('profileForm.workArea')}</h2>
 
           <div className="consent-note">
             <ShieldCheck size={20} aria-hidden="true" />
-            <p>Your base location is used to match you with nearby requests. Clients never see your exact location.</p>
+            <p>{t('profileForm.consent')}</p>
           </div>
           <Button variant="soft" onClick={detectLocation} disabled={locating}>
-            <LocateFixed size={18} aria-hidden="true" />{locating ? 'Detecting…' : 'Use my current location'}
+            <LocateFixed size={18} aria-hidden="true" />{locating ? t('profileForm.detecting') : t('profileForm.useLocation')}
           </Button>
-          {locationNote && <p className="form-error" role="alert">{locationNote}</p>}
+          {locationNote && <p className="form-error" role="alert">{t(locationNote)}</p>}
 
           <div className="coords">
             <div className="field">
-              <label htmlFor="latitude">Latitude</label>
-              <input id="latitude" inputMode="decimal" placeholder="36.7213" value={values.latitude} onChange={(event) => set('latitude', event.target.value)} aria-invalid={Boolean(errors.location)} />
+              <label htmlFor="latitude">{t('profileForm.latitude')}</label>
+              <input id="latitude" dir="ltr" inputMode="decimal" placeholder="36.7213" value={values.latitude} onChange={(event) => set('latitude', event.target.value)} aria-invalid={Boolean(errors.location)} />
             </div>
             <div className="field">
-              <label htmlFor="longitude">Longitude</label>
-              <input id="longitude" inputMode="decimal" placeholder="3.1876" value={values.longitude} onChange={(event) => set('longitude', event.target.value)} aria-invalid={Boolean(errors.location)} />
+              <label htmlFor="longitude">{t('profileForm.longitude')}</label>
+              <input id="longitude" dir="ltr" inputMode="decimal" placeholder="3.1876" value={values.longitude} onChange={(event) => set('longitude', event.target.value)} aria-invalid={Boolean(errors.location)} />
             </div>
           </div>
           {errors.location && <p className="form-error" role="alert">{errors.location}</p>}
 
-          <div className="map radius-map" role="img" aria-label={`Search area of ${values.radiusKm} km around your base`}>
+          <div className="map radius-map" role="img" aria-label={t('profileForm.mapLabel', { count: values.radiusKm })}>
             <span className="map-radius" style={{ width: circle, height: circle }} />
             <MapPin className="map-pin" size={32} fill="currentColor" stroke="white" aria-hidden="true" />
-            <span className="map-label">{hasLocation && Number.isFinite(Number(values.latitude)) && Number.isFinite(Number(values.longitude)) ? formatCoordinates(values.latitude, values.longitude) : 'No location yet'}</span>
+            <span className="map-label" dir="ltr">{validLocation ? formatCoordinates(values.latitude, values.longitude) : t('profileForm.noLocation')}</span>
           </div>
 
           <div className="radius-control">
-            <label htmlFor="radius"><Radar size={16} aria-hidden="true" />Search radius <b>{values.radiusKm} km</b></label>
+            <label htmlFor="radius"><Radar size={16} aria-hidden="true" />{t('profile.radius')} <b>{t('common.km', { count: values.radiusKm })}</b></label>
             <input id="radius" type="range" min={RADIUS_MIN} max={sliderMax} value={values.radiusKm} onChange={(event) => set('radiusKm', Number(event.target.value))} />
-            <div className="range-scale" aria-hidden="true"><span>{RADIUS_MIN} km</span><span>{sliderMax} km</span></div>
+            <div className="range-scale" aria-hidden="true"><span>{t('common.km', { count: RADIUS_MIN })}</span><span>{t('common.km', { count: sliderMax })}</span></div>
             {errors.radiusKm && <p className="form-error">{errors.radiusKm}</p>}
           </div>
         </section>
       </div>
 
-      <p className="note"><Info size={18} aria-hidden="true" />Your score and reviews are added automatically after clients rate your jobs.</p>
+      <p className="note"><Info size={18} aria-hidden="true" />{t('profileForm.scoreNote')}</p>
       <div className="form-footer">
-        <Button variant="outline" to="/worker/profile">Cancel</Button>
-        <Button type="submit" disabled={submitting}>{submitting ? 'Saving…' : editing ? 'Save changes' : 'Create profile'}</Button>
+        <Button variant="outline" to="/worker/profile">{t('common.cancel')}</Button>
+        <Button type="submit" disabled={submitting}>{submitting ? t('common.saving') : editing ? t('profileForm.save') : t('profile.createButton')}</Button>
       </div>
     </form>
   )
 }
 
 export default function ProfileForm({ mode }) {
+  const { t } = useTranslation()
   const editing = mode === 'edit'
   const { status, data, error, retry } = useLoad(loadForm)
 
@@ -193,9 +199,9 @@ export default function ProfileForm({ mode }) {
 
   return (
     <Page
-      title={editing ? 'Edit profile' : 'Create your profile'}
-      subtitle={editing ? 'Keep your trades, location and radius up to date.' : 'You create your worker profile once, then edit it anytime.'}
-      back={{ to: '/worker/profile', label: 'Back to my profile' }}
+      title={editing ? t('profileForm.editTitle') : t('profileForm.createTitle')}
+      subtitle={editing ? t('profileForm.editSubtitle') : t('profileForm.createSubtitle')}
+      back={{ to: '/worker/profile', label: t('profileForm.back') }}
     >
       {status === 'loading' && <LoadingState />}
       {status === 'error' && <ErrorState error={error} onRetry={retry} />}

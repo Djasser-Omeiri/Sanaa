@@ -5,7 +5,6 @@ import { ArrowDown, Bell, ChevronDown, CircleCheck, Clipboard, FilePlus, HelpCir
 import { Page } from '../components/AppLayout.jsx'
 import { Avatar, Badge, Button, Field, LanguagePill, Logo, MapPreview, PhotoSlot, Stars, StatusBadge, Tabs } from '../components/ui.jsx'
 import { createRequest, getTrades } from '../api/requests.js'
-import { USE_MOCK_AUTH } from '../api/auth.js'
 import { portfolio, requests, reviews, trades, workers } from '../data/mock.js'
 import { buildRequestFormData, checkPhotos, MAX_PHOTOS, mapServerErrors, validateRequestForm } from '../utils/requestForm.js'
 
@@ -206,7 +205,6 @@ export function PostRequest() {
     <Page title={t('postRequest.title')} subtitle={t('postRequest.subtitle')}>
       <form className="card form-grid" onSubmit={submit} noValidate>
         <div className="stack">
-          {USE_MOCK_AUTH && <p className="note"><ShieldCheck size={18} />{t('postRequest.mockNote')}</p>}
           <Field label={t('postRequest.trade')}>
             <select value={form.tradeId} onChange={update('tradeId')} aria-invalid={Boolean(errors.tradeId)}>
               <option value="" disabled>{t('postRequest.selectTrade')}</option>

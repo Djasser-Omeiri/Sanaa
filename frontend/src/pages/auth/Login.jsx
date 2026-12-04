@@ -2,10 +2,8 @@
 
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Info, Mail } from 'lucide-react'
+import { Mail } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { USE_MOCK_AUTH } from '../../api/auth.js'
-import { DEMO_PASSWORD } from '../../api/mockAuth.js'
 import { useAuth } from '../../auth/AuthContext.js'
 import { validateLogin } from '../../auth/validation.js'
 import { Button } from '../../components/ui.jsx'
@@ -98,19 +96,6 @@ export default function Login() {
           </Link>
         </p>
 
-        {USE_MOCK_AUTH && (
-          <p className="auth-demo">
-            <Info size={16} aria-hidden="true" />
-            <span>
-              {t('auth.demoMode')}{' '}
-              <b>client@sanaa.dz</b>,{' '}
-              <b>worker@sanaa.dz</b> {t('auth.or')}{' '}
-              <b>staff@sanaa.dz</b>{' '}
-              {t('auth.withPassword')}{' '}
-              <b>{DEMO_PASSWORD}</b>.
-            </span>
-          </p>
-        )}
       </form>
     </AuthLayout>
   )

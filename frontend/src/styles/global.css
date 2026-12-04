@@ -241,6 +241,16 @@ html[dir="rtl"] .auth-form input {
   text-align: right;
 }
 
+/* Arrows point the other way in Arabic (e.g. the "Back" link). */
+html[dir="rtl"] .back-link svg { transform: scaleX(-1); }
+
+/* The illustration is on the left of the landscape background image, so on wide screens the
+   login card and the home text stay on the right side in Arabic too (not over the drawing). */
+@media (min-width: 761px) and (min-aspect-ratio: 4/5) {
+  html[dir="rtl"] .auth-main { margin-left: auto; margin-right: clamp(0px, calc(14vw - 120px), 110px); }
+  html[dir="rtl"] .home-copy { grid-column: 1; }
+}
+
 /* Post a job request (task E1.2) */
 .location-map { height: 300px; overflow: hidden; border-radius: 14px; }
 .location-map .leaflet-container { width: 100%; height: 100%; z-index: 0; }

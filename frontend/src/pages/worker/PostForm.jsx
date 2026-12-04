@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { AlertCircle, CheckCircle2, FileQuestion, ImageIcon, ImagePlus, Info, RefreshCw, UserRound, X } from 'lucide-react'
 import { createPost, getMyProfile, listMyPosts, photoUrl, updatePost } from '../../api/workers.js'
 import { Page } from '../../components/AppLayout.jsx'
+import { EmptyState, ErrorState, FormAlert, LoadingState } from '../../components/StatusViews.jsx'
 import { Button, StatusBadge } from '../../components/ui.jsx'
-import { EmptyState, ErrorState, FormAlert, LoadingState } from './StatusViews.jsx'
-import { useLoad } from './useLoad.js'
+import { useLoad } from '../../hooks/useLoad.js'
 
 // Same rules as the backend (B2.1): title up to 120 characters, description up to 2000,
 // at least 3 photos in JPEG, PNG or WebP, at most 5 MB each.
@@ -16,17 +17,18 @@ const TITLE_MAX = 120
 const DESCRIPTION_MAX = 2000
 const FIELD_NAMES = { title: 'title', description: 'description', photos: 'photos' }
 
-function validatePost({ title, description, photos, needsPhotos }) {
+function validatePost({ title, description, photos, needsPhotos }, t) {
   const errors = {}
-  if (!title.trim()) errors.title = 'Give your post a title.'
-  else if (title.trim().length > TITLE_MAX) errors.title = `Keep the title under ${TITLE_MAX} characters.`
-  if (!description.trim()) errors.description = 'Describe the work you did.'
-  else if (description.trim().length > DESCRIPTION_MAX) errors.description = `Keep the description under ${DESCRIPTION_MAX} characters.`
-  if (needsPhotos && photos.length < MIN_PHOTOS) errors.photos = `Add at least ${MIN_PHOTOS} photos (${photos.length} added).`
+  if (!title.trim()) errors.title = t('postForm.errors.title')
+  else if (title.trim().length > TITLE_MAX) errors.title = t('postForm.errors.titleLong', { max: TITLE_MAX })
+  if (!description.trim()) errors.description = t('postForm.errors.description')
+  else if (description.trim().length > DESCRIPTION_MAX) errors.description = t('postForm.errors.descriptionLong', { max: DESCRIPTION_MAX })
+  if (needsPhotos && photos.length < MIN_PHOTOS) errors.photos = t('postForm.errors.photosMin', { min: MIN_PHOTOS, count: photos.length })
   return errors
 }
 
 function PhotoUploader({ photos, onAdd, onRemove, rejected, error, label }) {
+  const { t } = useTranslation()
   const enough = photos.length >= MIN_PHOTOS
   return (
     <div className="field">
@@ -34,22 +36,22 @@ function PhotoUploader({ photos, onAdd, onRemove, rejected, error, label }) {
         <span id="photos-label">{label} <span className="required">*</span></span>
         <span className={`photo-counter ${enough ? 'ok' : 'short'}`}>
           {enough ? <CheckCircle2 size={14} aria-hidden="true" /> : <AlertCircle size={14} aria-hidden="true" />}
-          {photos.length} / {MIN_PHOTOS} minimum
+          {t('postForm.minimum', { count: photos.length, min: MIN_PHOTOS })}
         </span>
       </div>
-      <p className="field-hint">JPEG, PNG or WebP, up to {MAX_SIZE_MB} MB each. The first photo is the cover.</p>
+      <p className="field-hint">{t('postForm.photosHint', { mb: MAX_SIZE_MB })}</p>
       <ul className="photo-grid" aria-labelledby="photos-label">
         {photos.map((photo, index) => (
           <li className="photo-tile" key={photo.id}>
             <img src={photo.url} alt={photo.name} />
-            {index === 0 && <span className="cover-tag">Cover</span>}
-            <button type="button" className="remove" aria-label={`Remove ${photo.name}`} onClick={() => onRemove(photo.id)}><X size={16} /></button>
+            {index === 0 && <span className="cover-tag">{t('postForm.cover')}</span>}
+            <button type="button" className="remove" aria-label={t('postForm.remove', { name: photo.name })} onClick={() => onRemove(photo.id)}><X size={16} /></button>
           </li>
         ))}
         <li>
           <label className="photo-tile photo-add-tile">
             <ImagePlus size={26} aria-hidden="true" />
-            Add photos
+            {t('postForm.addPhotos')}
             <input type="file" accept={ALLOWED_TYPES.join(',')} multiple onChange={(event) => { onAdd([...event.target.files]); event.target.value = '' }} />
           </label>
         </li>
@@ -64,19 +66,21 @@ function PhotoUploader({ photos, onAdd, onRemove, rejected, error, label }) {
 
 // The photos already saved on the post. The API replaces photos as a whole, so they are read-only here.
 function CurrentPhotos({ photos, onReplace }) {
+  const { t } = useTranslation()
   return (
     <div className="field">
       <div className="photos-head">
-        <span>Current photos ({photos.length})</span>
-        <Button variant="soft" onClick={onReplace}><RefreshCw size={16} aria-hidden="true" />Replace all photos</Button>
+        <span>{t('postForm.current', { count: photos.length })}</span>
+        <Button variant="soft" onClick={onReplace}><RefreshCw size={16} aria-hidden="true" />{t('postForm.replaceAll')}</Button>
       </div>
       <ul className="photo-grid">
         {photos.map((photo, index) => {
           const url = photoUrl(photo)
+          const name = t('postForm.photoNumber', { number: index + 1 })
           return (
             <li className="photo-tile" key={photo.id}>
-              {url ? <img src={url} alt={`Photo ${index + 1}`} /> : <span className="tile-placeholder"><ImageIcon size={26} aria-hidden="true" />Photo {index + 1}</span>}
-              {index === 0 && <span className="cover-tag">Cover</span>}
+              {url ? <img src={url} alt={name} /> : <span className="tile-placeholder"><ImageIcon size={26} aria-hidden="true" />{name}</span>}
+              {index === 0 && <span className="cover-tag">{t('postForm.cover')}</span>}
             </li>
           )
         })}
@@ -86,6 +90,7 @@ function CurrentPhotos({ photos, onReplace }) {
 }
 
 function PostFormBody({ post }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const editing = Boolean(post)
   const [title, setTitle] = useState(post?.title ?? '')
@@ -107,8 +112,8 @@ function PostFormBody({ post }) {
     const problems = []
     const accepted = []
     files.forEach((file) => {
-      if (!ALLOWED_TYPES.includes(file.type)) problems.push(`${file.name}: use a JPEG, PNG or WebP image.`)
-      else if (file.size > MAX_SIZE_MB * 1024 * 1024) problems.push(`${file.name}: larger than ${MAX_SIZE_MB} MB.`)
+      if (!ALLOWED_TYPES.includes(file.type)) problems.push(t('postForm.errors.fileType', { name: file.name }))
+      else if (file.size > MAX_SIZE_MB * 1024 * 1024) problems.push(t('postForm.errors.fileSize', { name: file.name, mb: MAX_SIZE_MB }))
       else accepted.push({ id: crypto.randomUUID(), name: file.name, url: URL.createObjectURL(file), file })
     })
     setRejectedFiles(problems)
@@ -134,7 +139,7 @@ function PostFormBody({ post }) {
 
   async function submit(event) {
     event.preventDefault()
-    const found = validatePost({ title, description, photos, needsPhotos: replacing })
+    const found = validatePost({ title, description, photos, needsPhotos: replacing }, t)
     setErrors(found)
     setFormError('')
     if (Object.keys(found).length) return
@@ -143,14 +148,14 @@ function PostFormBody({ post }) {
     try {
       if (editing) await updatePost({ postId: post.id, title, description, photos: files })
       else await createPost({ title, description, photos: files })
-      navigate('/worker/profile', { state: { notice: editing ? 'Your changes were sent to staff for review.' : 'Your post was sent to staff for review.' } })
+      navigate('/worker/profile', { state: { notice: editing ? 'profile.notices.changesSent' : 'profile.notices.postSent' } })
     } catch (error) {
       const fieldErrors = {}
       Object.entries(error.fields ?? {}).forEach(([name, message]) => {
         if (FIELD_NAMES[name]) fieldErrors[FIELD_NAMES[name]] = message
       })
       setErrors(fieldErrors)
-      setFormError(Object.keys(fieldErrors).length ? 'Please fix the highlighted fields.' : error.message)
+      setFormError(Object.keys(fieldErrors).length ? t('common.fixFields') : error.message)
       setSubmitting(false)
     }
   }
@@ -161,36 +166,36 @@ function PostFormBody({ post }) {
         <div className="rejection-banner" role="note">
           <AlertCircle size={20} aria-hidden="true" />
           <div>
-            <b>Staff rejected this post.</b>
-            {post.rejection_reason && <p>{post.rejection_reason}</p>}
-            <p>Fix it below and resubmit. It stays hidden from clients until it is approved.</p>
+            <b>{t('postForm.rejectedTitle')}</b>
+            {post.rejection_reason && <p dir="auto">{post.rejection_reason}</p>}
+            <p>{t('postForm.rejectedHelp')}</p>
           </div>
         </div>
       )}
       <FormAlert>{formError}</FormAlert>
 
       <section className="card form-card">
-        {editing && <div className="current-status">Current status <StatusBadge status={post.moderation_status} /></div>}
+        {editing && <div className="current-status">{t('postForm.currentStatus')} <StatusBadge status={post.moderation_status} /></div>}
 
         <div className={`field ${errors.title ? 'invalid' : ''}`}>
-          <label htmlFor="title">Title <span className="required">*</span></label>
-          <input id="title" maxLength={TITLE_MAX} placeholder="Example: Bathroom pipe installation" value={title} onChange={(event) => { setTitle(event.target.value); clearError('title') }} aria-invalid={Boolean(errors.title)} />
+          <label htmlFor="title">{t('postForm.title')} <span className="required">*</span></label>
+          <input id="title" maxLength={TITLE_MAX} placeholder={t('postForm.titlePlaceholder')} value={title} onChange={(event) => { setTitle(event.target.value); clearError('title') }} aria-invalid={Boolean(errors.title)} />
           {errors.title && <p className="form-error">{errors.title}</p>}
         </div>
 
         <div className={`field ${errors.description ? 'invalid' : ''}`}>
-          <label htmlFor="description">Description <span className="required">*</span></label>
-          <textarea id="description" rows="5" maxLength={DESCRIPTION_MAX} placeholder="What was the job, what did you do, how long did it take..." value={description} onChange={(event) => { setDescription(event.target.value); clearError('description') }} aria-invalid={Boolean(errors.description)} />
+          <label htmlFor="description">{t('postForm.description')} <span className="required">*</span></label>
+          <textarea id="description" rows="5" maxLength={DESCRIPTION_MAX} placeholder={t('postForm.descriptionPlaceholder')} value={description} onChange={(event) => { setDescription(event.target.value); clearError('description') }} aria-invalid={Boolean(errors.description)} />
           {errors.description && <p className="form-error">{errors.description}</p>}
         </div>
 
         {replacing ? (
           <>
-            <PhotoUploader label={editing ? 'New photos' : 'Photos'} photos={photos} onAdd={addFiles} onRemove={removePhoto} rejected={rejectedFiles} error={errors.photos} />
+            <PhotoUploader label={editing ? t('postForm.newPhotos') : t('postForm.photos')} photos={photos} onAdd={addFiles} onRemove={removePhoto} rejected={rejectedFiles} error={errors.photos} />
             {editing && (
               <div className="replace-note">
-                <p className="field-hint">These photos replace all {post.photos.length} current photos.</p>
-                <Button variant="outline" onClick={keepCurrentPhotos}>Keep current photos</Button>
+                <p className="field-hint">{t('postForm.replaceNote', { count: post.photos.length })}</p>
+                <Button variant="outline" onClick={keepCurrentPhotos}>{t('postForm.keep')}</Button>
               </div>
             )}
           </>
@@ -201,19 +206,18 @@ function PostFormBody({ post }) {
 
       <p className="note">
         <Info size={18} aria-hidden="true" />
-        {editing
-          ? 'Saving sends this post back to staff review. It is hidden from clients until it is approved again.'
-          : 'Staff review every post. It appears on your public profile once approved.'}
+        {editing ? t('postForm.editNote') : t('postForm.newNote')}
       </p>
       <div className="form-footer">
-        <Button variant="outline" to="/worker/profile">Cancel</Button>
-        <Button type="submit" disabled={submitting}>{submitting ? 'Sending…' : editing ? 'Save & resubmit' : 'Submit for review'}</Button>
+        <Button variant="outline" to="/worker/profile">{t('common.cancel')}</Button>
+        <Button type="submit" disabled={submitting}>{submitting ? t('common.sending') : editing ? t('postForm.resubmit') : t('postForm.submit')}</Button>
       </div>
     </form>
   )
 }
 
 export default function PostForm({ mode }) {
+  const { t } = useTranslation()
   const { id } = useParams()
   const editing = mode === 'edit'
   // A new post needs a worker profile; an edit needs the post (there is no single-post endpoint).
@@ -232,19 +236,19 @@ export default function PostForm({ mode }) {
     content = (
       <EmptyState
         icon={UserRound}
-        title="Create your profile first"
-        text="Your portfolio belongs to your worker profile. Create it, then add your first post."
-        action={<Button to="/worker/profile/create">Create profile</Button>}
+        title={t('postForm.noProfileTitle')}
+        text={t('postForm.noProfileText')}
+        action={<Button to="/worker/profile/create">{t('profile.createButton')}</Button>}
       />
     )
   } else if (editing && !data.post) {
-    content = <EmptyState icon={FileQuestion} title="Post not found" text="This post does not exist or is not yours." action={<Button to="/worker/profile">Back to my profile</Button>} />
+    content = <EmptyState icon={FileQuestion} title={t('postForm.notFoundTitle')} text={t('postForm.notFoundText')} action={<Button to="/worker/profile">{t('profileForm.back')}</Button>} />
   } else {
     content = <PostFormBody key={data.post?.id ?? 'new'} post={data.post} />
   }
 
   return (
-    <Page title={editing ? 'Edit portfolio post' : 'Add portfolio post'} subtitle="Show clients the work you are proud of." back={{ to: '/worker/profile', label: 'Back to my profile' }}>
+    <Page title={editing ? t('postForm.editTitle') : t('postForm.addTitle')} subtitle={t('postForm.subtitle')} back={{ to: '/worker/profile', label: t('profileForm.back') }}>
       {content}
     </Page>
   )

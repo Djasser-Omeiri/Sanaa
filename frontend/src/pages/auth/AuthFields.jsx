@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { AlertCircle, Eye, EyeOff, Lock } from 'lucide-react'
 
 export function AuthField({ id, label, icon: Icon, error, trailing, ...inputProps }) {
@@ -16,6 +17,7 @@ export function AuthField({ id, label, icon: Icon, error, trailing, ...inputProp
 }
 
 export function PasswordField(props) {
+  const { t } = useTranslation()
   const [visible, setVisible] = useState(false)
   return (
     <AuthField
@@ -23,7 +25,7 @@ export function PasswordField(props) {
       icon={Lock}
       type={visible ? 'text' : 'password'}
       trailing={(
-        <button type="button" className="auth-eye" aria-label={visible ? 'Hide password' : 'Show password'} aria-pressed={visible} onClick={() => setVisible(!visible)}>
+        <button type="button" className="auth-eye" aria-label={visible ? t('auth.hidePassword') : t('auth.showPassword')} aria-pressed={visible} onClick={() => setVisible(!visible)}>
           {visible ? <Eye size={20} /> : <EyeOff size={20} />}
         </button>
       )}

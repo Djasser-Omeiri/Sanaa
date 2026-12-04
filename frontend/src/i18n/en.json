@@ -283,5 +283,33 @@
       "confirmed": "The client chose you for this job. They will contact you by phone.",
       "not_selected": "The client chose another worker for this job."
     }
+  },
+  "search": {
+    "title": "Find workers",
+    "subtitle": "Workers of a trade near you, closest first. Only workers with approved work are shown.",
+    "trade": "Trade",
+    "radius": "Distance",
+    "location": "Your location",
+    "consent": "Allow SANAA to use your location for this search? It is only used to find workers near you.",
+    "mapHint": "Click the map or drag the pin to where the job is.",
+    "locationChosen": "Location chosen. You can still drag the pin to adjust it.",
+    "submit": "Search",
+    "results": "Results",
+    "resultsFor": "{{trade}} near you",
+    "closestFirst": "Closest first",
+    "startTitle": "Choose a trade and your location",
+    "startText": "Then press Search to see the workers near you.",
+    "count_one": "{{count}} worker within {{km}} km",
+    "count_other": "{{count}} workers within {{km}} km",
+    "emptyTitle": "No workers found",
+    "emptyText": "No worker of this trade with approved work is within this distance. Try a larger distance.",
+    "distance": "{{km}} km away",
+    "noBio": "No description yet.",
+    "viewProfile": "View profile",
+    "errors": {
+      "trade": "Choose a trade.",
+      "location": "Choose your location on the map."
+    },
+    "veryClose": "Less than 100 m away"
   }
 }

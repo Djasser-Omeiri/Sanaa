@@ -8,6 +8,7 @@ import '@fontsource/poppins/800.css'
 import './styles/global.css'
 import './styles/auth.css'
 import './styles/worker.css'
+import './styles/client.css'
 import App from './App.jsx'
 import './i18n'
 

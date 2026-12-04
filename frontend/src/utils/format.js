@@ -13,3 +13,8 @@ export function formatDate(value, language) {
   if (!value) return ''
   return new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value))
 }
+
+// Distances in km with at most one decimal, in the user's language (ar, fr or en).
+export function formatDistance(km, language) {
+  return new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(km)
+}

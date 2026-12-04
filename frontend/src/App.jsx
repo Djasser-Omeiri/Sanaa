@@ -5,8 +5,9 @@ import { AppLayout } from './components/AppLayout.jsx'
 import Login from './pages/auth/Login.jsx'
 import Register from './pages/auth/Register.jsx'
 import { Home } from './pages/PublicPages.jsx'
-import { ApplicantProfile, BrowseWorkers, ClientHub, LocationPicker, MyRequests, PostRequest, RateReview, RequestDetail, WorkerPublicProfile } from './pages/ClientPages.jsx'
+import { ApplicantProfile, ClientHub, LocationPicker, MyRequests, PostRequest, RateReview, RequestDetail, WorkerPublicProfile } from './pages/ClientPages.jsx'
 import { MyApplications, WorkerDashboard } from './pages/WorkerPages.jsx'
+import SearchWorkers from './pages/client/SearchWorkers.jsx'
 import NearbyRequests from './pages/worker/NearbyRequests.jsx'
 import WorkerRequestDetail from './pages/worker/RequestDetail.jsx'
 import MyProfile from './pages/worker/MyProfile.jsx'
@@ -52,11 +53,11 @@ export default function App() {
           </Route>
 
           <Route element={<RequireRole role="client" />}>
-            <Route path="/client/workers" element={<BrowseWorkers />} />
             <Route path="/client/requests/new/location" element={<LocationPicker />} />
             <Route path="/client/requests/:id/review" element={<RateReview />} />
             <Route path="/client" element={<AppLayout role="client" />}>
               <Route index element={<ClientHub />} />
+              <Route path="workers" element={<SearchWorkers />} />
               <Route path="workers/:id" element={<WorkerPublicProfile />} />
               <Route path="requests" element={<MyRequests />} />
               <Route path="requests/new" element={<PostRequest />} />

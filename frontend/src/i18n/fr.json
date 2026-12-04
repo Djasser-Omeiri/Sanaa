@@ -283,5 +283,33 @@
       "confirmed": "Le client vous a choisi pour ce travail. Il vous contactera par téléphone.",
       "not_selected": "Le client a choisi un autre artisan pour ce travail."
     }
+  },
+  "search": {
+    "title": "Trouver un artisan",
+    "subtitle": "Les artisans d'un métier près de chez vous, les plus proches d'abord. Seuls les artisans avec des travaux approuvés apparaissent.",
+    "trade": "Métier",
+    "radius": "Distance",
+    "location": "Votre position",
+    "consent": "Autoriser SANAA à utiliser votre position pour cette recherche ? Elle sert uniquement à trouver les artisans proches.",
+    "mapHint": "Cliquez sur la carte ou déplacez le repère à l'endroit du travail.",
+    "locationChosen": "Position choisie. Vous pouvez encore déplacer le repère pour l'ajuster.",
+    "submit": "Rechercher",
+    "results": "Résultats",
+    "resultsFor": "{{trade}} près de chez vous",
+    "closestFirst": "Les plus proches d'abord",
+    "startTitle": "Choisissez un métier et votre position",
+    "startText": "Puis appuyez sur Rechercher pour voir les artisans proches.",
+    "count_one": "{{count}} artisan à moins de {{km}} km",
+    "count_other": "{{count}} artisans à moins de {{km}} km",
+    "emptyTitle": "Aucun artisan trouvé",
+    "emptyText": "Aucun artisan de ce métier avec des travaux approuvés n'est à cette distance. Essayez une distance plus grande.",
+    "distance": "à {{km}} km",
+    "noBio": "Pas encore de présentation.",
+    "viewProfile": "Voir le profil",
+    "errors": {
+      "trade": "Choisissez un métier.",
+      "location": "Choisissez votre position sur la carte."
+    },
+    "veryClose": "À moins de 100 m"
   }
 }

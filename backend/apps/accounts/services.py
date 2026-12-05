@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from django.contrib.auth.hashers import make_password
@@ -18,6 +19,27 @@ class AuthResult:
     user: User
     access: str
     refresh: str
+
+
+@dataclass(frozen=True)
+class UserSummary:
+    user_id: int
+    full_name: str
+
+
+def get_summaries(*, user_ids: Iterable[int]) -> dict[int, UserSummary]:
+    """Names of these users, keyed by user id, in one query.
+
+    Other modules use this for public payloads (for example a worker search result); the
+    phone number is deliberately not included.
+    """
+    ids = set(user_ids)
+    if not ids:
+        return {}
+    rows = User.objects.filter(id__in=ids).values_list("id", "full_name")
+    return {
+        user_id: UserSummary(user_id=user_id, full_name=full_name) for user_id, full_name in rows
+    }
 
 
 def issue_tokens(*, user: User) -> tuple[str, str]:

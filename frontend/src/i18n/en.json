@@ -311,5 +311,54 @@
       "trade": "Choose a trade.",
       "location": "Choose your location on the map."
     }
+  },
+  "myRequests": {
+    "title": "My job requests",
+    "subtitle": "Follow your requests and the workers who applied.",
+    "post": "Post a request",
+    "view": "View request and applicants",
+    "filters": {
+      "all": "All",
+      "open": "Open",
+      "worker_confirmed": "Worker confirmed",
+      "completed": "Completed"
+    },
+    "statusInfo": {
+      "open": "Open: workers of this trade nearby can apply.",
+      "worker_confirmed": "You confirmed a worker for this job.",
+      "completed": "This job is completed."
+    },
+    "emptyTitle": "No requests yet",
+    "emptyText": "Publish your first job request: workers of the trade near you will see it and apply.",
+    "nothingText": "You have no requests with this status."
+  },
+  "ownerRequest": {
+    "title": "Request detail",
+    "subtitle": "Your request and the workers who applied.",
+    "back": "Back to my requests",
+    "location": "Exact location",
+    "mapLabel": "Map with the exact location of your request",
+    "locationPrivacy": "Only you see the exact location. Workers only see the general area.",
+    "confirmedWorker": "Confirmed worker",
+    "steps": {
+      "published": "Published",
+      "worker_confirmed": "Worker confirmed",
+      "completed": "Completed"
+    },
+    "applicants_one": "{{count}} applicant",
+    "applicants_other": "{{count}} applicants",
+    "phonePrivacy": "Phone numbers are visible only to you",
+    "noApplicantsTitle": "No applicants yet",
+    "noApplicantsText": "Workers of this trade near you can see your request. Their applications will appear here.",
+    "appliedOn": "Applied on {{date}}",
+    "noPhone": "No phone number shared",
+    "noReviews": "No reviews yet",
+    "reviewCount_one": "({{count}} review)",
+    "reviewCount_other": "({{count}} reviews)",
+    "showPortfolio_one": "Show portfolio ({{count}} post)",
+    "showPortfolio_other": "Show portfolio ({{count}} posts)",
+    "hidePortfolio": "Hide portfolio",
+    "noPortfolio": "No approved portfolio posts",
+    "notYours": "This request is not yours."
   }
 }

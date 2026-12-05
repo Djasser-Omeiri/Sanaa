@@ -11,6 +11,21 @@ export function createRequest(formData) {
   return apiRequest('requests', { method: 'POST', body: formData })
 }
 
+// ---- client side (E2.2) ----
+
+// The client's own requests, newest first, with the exact location and photos (C1.2).
+export function listMyRequests() {
+  return listAll('requests/mine')
+}
+
+// Applicants of the client's own request: phone, trades, approved portfolio and score (C2.3).
+// Only the client who created the request may call it (403 for anyone else).
+export function listApplicants(requestId) {
+  return listAll(`requests/${requestId}/applications`)
+}
+
+// ---- worker side (D2.2) ----
+
 // Open requests of the worker's trades inside the radius, closest first, general area only (C2.2).
 // Without radiusKm the radius saved on the worker profile is used.
 export function listNearbyRequests(radiusKm) {

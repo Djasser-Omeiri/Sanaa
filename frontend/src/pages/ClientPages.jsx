@@ -1,11 +1,11 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { Bell, CircleCheck, Clipboard, FilePlus, HelpCircle, ImagePlus, LocateFixed, MapPin, MessageSquare, Phone, Plus, Search, Settings, ShieldCheck, Star, User, Wrench, X } from 'lucide-react'
+import { Bell, CircleCheck, Clipboard, FilePlus, HelpCircle, ImagePlus, LocateFixed, MapPin, MessageSquare, Search, Settings, ShieldCheck, Star, User, Wrench, X } from 'lucide-react'
 import { Page } from '../components/AppLayout.jsx'
-import { Avatar, Badge, Button, Field, MapPreview, PhotoSlot, Stars, StatusBadge, Tabs } from '../components/ui.jsx'
+import { Avatar, Button, Field, PhotoSlot, Stars } from '../components/ui.jsx'
 import { createRequest, getTrades } from '../api/requests.js'
-import { portfolio, requests, reviews, workers } from '../data/mock.js'
+import { portfolio, reviews, workers } from '../data/mock.js'
 import { buildRequestFormData, checkPhotos, MAX_PHOTOS, mapServerErrors, validateRequestForm } from '../utils/requestForm.js'
 
 // The map library is big, so it is loaded only when the "Post a request" page opens.
@@ -243,65 +243,6 @@ export function PostRequest() {
           <Button type="submit" disabled={sending}>{sending ? t('postRequest.publishing') : t('postRequest.publish')}</Button>
         </div>
       </form>
-    </Page>
-  )
-}
-
-export function MyRequests() {
-  const [filter, setFilter] = useState('all')
-  const shown = requests.filter((request) => filter === 'all' || request.status === filter)
-  return (
-    <Page title="My Job Requests" subtitle="Follow your requests and their applicants." actions={<Button to="/client/requests/new"><Plus size={18} />Post request</Button>}>
-      <Tabs value={filter} onChange={setFilter} options={[['all', 'All'], ['open', 'Open'], ['worker_confirmed', 'Worker confirmed'], ['completed', 'Completed']]} />
-      <div className="stack">
-        {shown.map((request) => (
-          <article className="card list-card" key={request.id}>
-            <div><h3>{request.trade} <StatusBadge status={request.status} /></h3><p>{request.description}</p><small><MapPin size={14} />{request.area} · {request.date}</small></div>
-            <div className="list-side"><span>{request.applicants} applicants</span><Button to={`/client/requests/${request.id}`}>View</Button></div>
-          </article>
-        ))}
-      </div>
-    </Page>
-  )
-}
-
-export function RequestDetail() {
-  const { id } = useParams()
-  const request = findById(requests, id)
-  const [confirmedId, setConfirmedId] = useState(null)
-  return (
-    <Page title="Request detail" subtitle="Review the request and choose a worker." back={{ to: '/client/requests', label: 'My requests' }}>
-      <section className="card detail-split">
-        <div><h3>{request.trade} <StatusBadge status={request.status} /></h3><p>{request.description}</p><small><MapPin size={14} />{request.area} · {request.date}</small><div className="photo-row"><PhotoSlot /><PhotoSlot /><PhotoSlot /></div></div>
-        <MapPreview />
-      </section>
-      <div className="section-heading"><h2>Applicants ({workers.length})</h2><small><ShieldCheck size={15} />Phone numbers are visible only to you</small></div>
-      <div className="stack">
-        {workers.map((worker) => (
-          <article className="card list-card" key={worker.id}>
-            <div className="person"><Avatar initials={worker.initials} /><div><strong>{worker.name}</strong> <Badge>{worker.trade}</Badge><Stars value={worker.score} /><small><Phone size={14} />{worker.phone}</small></div></div>
-            <div className="list-side row"><Button variant="outline" to={`/client/requests/${request.id}/applicants/${worker.id}`}>View profile</Button><Button variant={confirmedId === worker.id ? 'success' : 'primary'} onClick={() => setConfirmedId(worker.id)}>{confirmedId === worker.id ? 'Confirmed' : 'Confirm'}</Button></div>
-          </article>
-        ))}
-      </div>
-      <div className="form-actions"><Button variant="navy">Mark job completed</Button><Button variant="outline" to={`/client/requests/${request.id}/review`}>Rate worker</Button></div>
-    </Page>
-  )
-}
-
-export function ApplicantProfile() {
-  const { id, applicantId } = useParams()
-  const worker = findById(workers, applicantId)
-  return (
-    <Page title="Worker profile" subtitle="Applicant for your request." back={{ to: `/client/requests/${id}`, label: 'Back to applicants' }}>
-      <section className="card list-card">
-        <div className="person"><Avatar initials={worker.initials} size="lg" /><div><strong>{worker.name}</strong> <Badge>{worker.trade}</Badge><Stars value={worker.score} /><small><MapPin size={14} />{worker.distance}</small></div></div>
-        <div className="list-side row"><Button variant="outline"><Phone size={16} />{worker.phone}</Button><Button>Confirm this worker</Button></div>
-      </section>
-      <h2 className="section-title">Approved portfolio posts</h2>
-      <PortfolioGrid />
-      <h2 className="section-title">Ratings & reviews</h2>
-      <ReviewList />
     </Page>
   )
 }

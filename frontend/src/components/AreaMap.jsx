@@ -17,20 +17,21 @@ function FitCircle({ center, radiusKm }) {
   return null
 }
 
-// A read-only map of a search area: a pin at `center` and a circle of `radiusKm` around it.
-// Used for the worker's nearby requests (D2.2): requests themselves are never placed on a map,
-// because workers only see their general area (FC2).
+// A read-only map: a pin at `center`, with a circle of `radiusKm` around it when a radius is given.
+// - Worker's nearby requests (D2.2): the worker's search area. Requests themselves are never
+//   placed on a map for workers, because they only see the general area (FC2).
+// - Client's own request (E2.2): just the pin at the exact location, which only the owner sees.
 export default function AreaMap({ center, radiusKm, label }) {
   return (
     <div className="location-map area-map" dir="ltr" role="img" aria-label={label}>
-      <MapContainer center={center} zoom={11} scrollWheelZoom={false}>
+      <MapContainer center={center} zoom={radiusKm ? 11 : 15} scrollWheelZoom={false}>
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        <Circle center={center} radius={radiusKm * 1000} pathOptions={{ color: '#0866e8', fillOpacity: 0.12, weight: 2 }} />
+        {radiusKm && <Circle center={center} radius={radiusKm * 1000} pathOptions={{ color: '#0866e8', fillOpacity: 0.12, weight: 2 }} />}
         <Marker position={center} icon={pinIcon} />
-        <FitCircle center={center} radiusKm={radiusKm} />
+        {radiusKm && <FitCircle center={center} radiusKm={radiusKm} />}
       </MapContainer>
     </div>
   )

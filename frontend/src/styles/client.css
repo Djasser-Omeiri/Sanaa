@@ -15,3 +15,45 @@
   .worker-result { grid-template-columns: auto minmax(0, 1fr); }
   .worker-result > .btn { grid-column: 1 / -1; }
 }
+
+/* My requests and request detail with applicants (task E2.2) */
+.request-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.request-card { display: flex; flex-direction: column; gap: 8px; }
+.request-card .btn { align-self: flex-start; margin-top: auto; }
+.request-status-open { color: var(--blue); }
+.request-status-worker_confirmed { color: var(--green); }
+.request-status-completed { color: var(--muted); }
+p.status-line { font-size: 13px; font-weight: 500; }
+
+.progress-steps { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 4px 0 0; padding: 14px 0 0; border-top: 1px solid #e9edf5; list-style: none; }
+.progress-steps li { display: flex; align-items: flex-start; gap: 8px; color: var(--muted); }
+.progress-steps li.done { color: var(--green); }
+.progress-steps span { display: flex; flex-direction: column; }
+.progress-steps b { color: var(--navy); font-size: 13px; font-weight: 600; }
+.progress-steps li:not(.done) b { color: var(--muted); font-weight: 500; }
+
+.confirmed-worker { border-inline-start: 4px solid var(--green); }
+.confirmed-worker h3 { display: flex; align-items: center; gap: 8px; color: var(--green); }
+.phone-link { align-self: flex-start; }
+
+.applicant-card { display: flex; flex-direction: column; gap: 10px; border-inline-start: 4px solid var(--blue); }
+.applicant-card.app-confirmed { border-inline-start-color: var(--green); }
+.applicant-card.app-not_selected { border-inline-start-color: var(--line); }
+.applicant-head { display: flex; align-items: center; gap: 12px; }
+.applicant-id { min-width: 0; flex: 1; }
+.applicant-id h3 { font-size: 17px; }
+.applicant-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+.applicant-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.score { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.small-score b { font-size: 14px; }
+.applicant-portfolio { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; padding-top: 6px; border-top: 1px solid #e9edf5; }
+.applicant-post { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; background: var(--surface); }
+.applicant-post h4 { font-size: 14px; }
+.thumb-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.thumb-row img { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; }
+
+@media (max-width: 760px) {
+  .request-grid { grid-template-columns: minmax(0, 1fr); }
+  .request-card .btn, .phone-link, .applicant-actions .btn { align-self: stretch; width: 100%; }
+  .applicant-head { flex-wrap: wrap; }
+}

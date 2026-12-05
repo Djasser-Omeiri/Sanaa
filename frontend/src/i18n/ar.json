@@ -311,5 +311,54 @@
       "trade": "اختر حرفة.",
       "location": "اختر موقعك على الخريطة."
     }
+  },
+  "myRequests": {
+    "title": "طلباتي",
+    "subtitle": "تابع طلباتك والحرفيين الذين ترشحوا لها.",
+    "post": "نشر طلب",
+    "view": "عرض الطلب والمترشحين",
+    "filters": {
+      "all": "الكل",
+      "open": "المفتوحة",
+      "worker_confirmed": "تم تأكيد الحرفي",
+      "completed": "المكتملة"
+    },
+    "statusInfo": {
+      "open": "مفتوح: يمكن لحرفيي هذه الحرفة القريبين الترشح.",
+      "worker_confirmed": "أكدت حرفيًا لهذا العمل.",
+      "completed": "اكتمل هذا العمل."
+    },
+    "emptyTitle": "لا توجد طلبات بعد",
+    "emptyText": "انشر طلبك الأول: سيراه حرفيو هذه الحرفة القريبون منك ويترشحون له.",
+    "nothingText": "ليس لديك طلبات بهذه الحالة."
+  },
+  "ownerRequest": {
+    "title": "تفاصيل الطلب",
+    "subtitle": "طلبك والحرفيون الذين ترشحوا له.",
+    "back": "العودة إلى طلباتي",
+    "location": "الموقع الدقيق",
+    "mapLabel": "خريطة بالموقع الدقيق لطلبك",
+    "locationPrivacy": "أنت وحدك ترى الموقع الدقيق. لا يرى الحرفيون إلا المنطقة العامة.",
+    "confirmedWorker": "الحرفي المؤكد",
+    "steps": {
+      "published": "منشور",
+      "worker_confirmed": "تم تأكيد الحرفي",
+      "completed": "مكتمل"
+    },
+    "applicants_one": "مترشح واحد",
+    "applicants_other": "{{count}} مترشحين",
+    "phonePrivacy": "أرقام الهواتف ظاهرة لك وحدك",
+    "noApplicantsTitle": "لا يوجد مترشحون بعد",
+    "noApplicantsText": "يرى حرفيو هذه الحرفة القريبون منك طلبك. ستظهر ترشحاتهم هنا.",
+    "appliedOn": "ترشح في {{date}}",
+    "noPhone": "لم يُشارك رقم هاتف",
+    "noReviews": "لا توجد تقييمات بعد",
+    "reviewCount_one": "(تقييم واحد)",
+    "reviewCount_other": "({{count}} تقييمات)",
+    "showPortfolio_one": "عرض الأعمال (منشور واحد)",
+    "showPortfolio_other": "عرض الأعمال ({{count}} منشورات)",
+    "hidePortfolio": "إخفاء الأعمال",
+    "noPortfolio": "لا توجد أعمال مقبولة",
+    "notYours": "هذا الطلب ليس لك."
   }
 }

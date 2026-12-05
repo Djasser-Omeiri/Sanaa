@@ -1,11 +1,11 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ArrowDown, Bell, ChevronDown, CircleCheck, Clipboard, FilePlus, HelpCircle, House, ImagePlus, LocateFixed, MapPin, MessageSquare, Phone, Plus, Search, Settings, ShieldCheck, Star, User, Wrench, X } from 'lucide-react'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Bell, CircleCheck, Clipboard, FilePlus, HelpCircle, ImagePlus, LocateFixed, MapPin, MessageSquare, Phone, Plus, Search, Settings, ShieldCheck, Star, User, Wrench, X } from 'lucide-react'
 import { Page } from '../components/AppLayout.jsx'
-import { Avatar, Badge, Button, Field, LanguagePill, Logo, MapPreview, PhotoSlot, Stars, StatusBadge, Tabs } from '../components/ui.jsx'
+import { Avatar, Badge, Button, Field, MapPreview, PhotoSlot, Stars, StatusBadge, Tabs } from '../components/ui.jsx'
 import { createRequest, getTrades } from '../api/requests.js'
-import { portfolio, requests, reviews, trades, workers } from '../data/mock.js'
+import { portfolio, requests, reviews, workers } from '../data/mock.js'
 import { buildRequestFormData, checkPhotos, MAX_PHOTOS, mapServerErrors, validateRequestForm } from '../utils/requestForm.js'
 
 // The map library is big, so it is loaded only when the "Post a request" page opens.
@@ -31,36 +31,6 @@ export function ClientHub() {
       <h2 className="section-title">Quick Access</h2>
       <div className="quick-grid">{quick.map(([Icon, label]) => <button type="button" className="card" key={label}><Icon size={38} />{label}</button>)}</div>
     </Page>
-  )
-}
-
-export function BrowseWorkers() {
-  const [query, setQuery] = useState('')
-  const [trade, setTrade] = useState('')
-  const found = workers.filter((worker) => (!trade || worker.trade === trade) && worker.name.toLowerCase().includes(query.toLowerCase()))
-  return (
-    <div className="browse">
-      <header className="browse-nav">
-        <Link to="/client"><Logo /></Link>
-        <div><LanguagePill /><User size={28} /><Button to="/client"><House size={18} />Client Hub</Button></div>
-      </header>
-      <h1>Browse / Search Workers</h1>
-      <p>Search for skilled workers and find the nearest professional for your needs.</p>
-      <div className="filters">
-        <label className="filter"><Search size={22} /><input placeholder="Search workers..." aria-label="Search workers" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-        <label className="filter"><Settings size={22} /><select aria-label="Select Trade" value={trade} onChange={(event) => setTrade(event.target.value)}><option value="">Select Trade</option>{trades.map((item) => <option key={item}>{item}</option>)}</select></label>
-        <span className="filter"><MapPin size={22} />Distance<ChevronDown size={20} /></span>
-        <span className="filter"><ArrowDown size={20} />sort by proximity<ChevronDown size={20} /></span>
-      </div>
-      <h2 className="section-title">Workers Found</h2>
-      <div className="stack">
-        {found.map((worker) => (
-          <Link className="card worker-row" to={`/client/workers/${worker.id}`} key={worker.id}>
-            <Avatar initials={worker.initials} size="lg" /><strong>{worker.name}</strong><span><Wrench size={20} />{worker.trade}</span><span><MapPin size={18} />{worker.distance}</span>
-          </Link>
-        ))}
-      </div>
-    </div>
   )
 }
 

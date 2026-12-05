@@ -55,6 +55,18 @@ export function updatePost(values) {
   return apiRequest('workers/me/posts', { method: 'PATCH', body: postForm(values) })
 }
 
+// Search (B2.3, clients only): workers of a trade inside the radius around the client, closest first.
+// Only workers with at least one approved post are returned.
+export function searchWorkers({ tradeId, latitude, longitude, radiusKm }) {
+  const query = new URLSearchParams({
+    trade: String(tradeId),
+    lat: Number(latitude).toFixed(6),
+    lng: Number(longitude).toFixed(6),
+    radius_km: String(radiusKm),
+  })
+  return listAll(`workers?${query}`)
+}
+
 export function photoUrl(photo) {
   return mediaUrl(photo?.image)
 }

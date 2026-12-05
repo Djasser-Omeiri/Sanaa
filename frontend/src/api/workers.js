@@ -67,6 +67,11 @@ export function searchWorkers({ tradeId, latitude, longitude, radiusKm }) {
   return listAll(`workers?${query}`)
 }
 
+// Public worker page (B3.2): profile, trades, score and approved posts. `profileId` is the profile id.
+export function getPublicProfile(profileId) {
+  return apiRequest(`workers/${profileId}`)
+}
+
 export function photoUrl(photo) {
   return mediaUrl(photo?.image)
 }

@@ -282,7 +282,15 @@
       "applied": "The client has not chosen a worker yet.",
       "confirmed": "The client chose you for this job. They will contact you by phone.",
       "not_selected": "The client chose another worker for this job."
-    }
+    },
+    "applyTitle": "Apply to this request",
+    "applyPoint1": "The client sees your portfolio, score and phone number.",
+    "applyPoint2": "You can apply once per request.",
+    "applyPoint3": "The client confirms one worker; you will see the result in My applications.",
+    "apply": "Apply to this request",
+    "appliedNotice": "Your application was sent to the client.",
+    "seeApplications": "See my applications",
+    "phoneNote": "Clients contact the worker they choose by phone. Keep your phone number up to date."
   },
   "search": {
     "title": "Find workers",
@@ -360,5 +368,36 @@
     "hidePortfolio": "Hide portfolio",
     "noPortfolio": "No approved portfolio posts",
     "notYours": "This request is not yours."
+  },
+  "applications": {
+    "title": "My applications",
+    "subtitle": "The requests you applied to and the client's decision.",
+    "filters": {
+      "all": "All",
+      "applied": "Waiting",
+      "confirmed": "Confirmed",
+      "not_selected": "Not selected"
+    },
+    "appliedOn": "Applied on {{date}}",
+    "requestStatus": "Request:",
+    "emptyTitle": "No applications yet",
+    "emptyText": "Open a nearby request and apply. Your applications and the client's decision appear here.",
+    "findRequests": "Find nearby requests",
+    "nothingText": "You have no applications with this status."
+  },
+  "publicProfile": {
+    "title": "Worker profile",
+    "subtitle": "Approved work and ratings from other clients.",
+    "backToSearch": "Back to the search",
+    "portfolio": "Approved portfolio",
+    "noPostsTitle": "No approved posts yet",
+    "reviews": "Ratings & reviews",
+    "noReviewsYet": "No reviews yet",
+    "noReviewsText": "Reviews appear after clients rate completed jobs.",
+    "noComment": "No comment.",
+    "reviewCount_one": "({{count}} review)",
+    "reviewCount_other": "({{count}} reviews)",
+    "tradesLabel_one": "Trade",
+    "tradesLabel_other": "Trades"
   }
 }

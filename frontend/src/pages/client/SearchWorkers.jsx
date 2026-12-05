@@ -5,10 +5,10 @@ import { LocateFixed, MapPin, Navigation, Search, ShieldCheck, UserRound, Wrench
 import { searchWorkers } from '../../api/workers.js'
 import { Page } from '../../components/AppLayout.jsx'
 import { EmptyState, ErrorState, LoadingState } from '../../components/StatusViews.jsx'
-import { Badge, Button, Field } from '../../components/ui.jsx'
+import { Avatar, Badge, Button, Field } from '../../components/ui.jsx'
 import { useLoad } from '../../hooks/useLoad.js'
 import { loadTrades } from '../../hooks/useTrades.js'
-import { formatDistance } from '../../utils/format.js'
+import { formatDistance, initialsOf } from '../../utils/format.js'
 
 const LocationMap = lazy(() => import('../../components/LocationMap.jsx'))
 const RADIUS_OPTIONS = [5, 10, 20, 50, 100]
@@ -26,13 +26,16 @@ function readSearch(params) {
 
 function WorkerResult({ worker }) {
   const { t, i18n } = useTranslation()
-  const names = worker.trades.map((trade) => trade.name)
+  const trades = worker.trades.map((trade) => trade.name).join(' · ')
+  // full_name comes from the backend (B2.3); the trades stand in if it is ever empty.
+  const name = worker.full_name?.trim()
   return (
     <article className="card worker-result">
-      <span className="avatar avatar-lg"><UserRound size={30} aria-hidden="true" /></span>
+      {name ? <Avatar initials={initialsOf(name)} size="lg" /> : <span className="avatar avatar-lg"><UserRound size={30} aria-hidden="true" /></span>}
       <div className="worker-result-body">
-        <h3>{names.join(' · ')}</h3>
+        <h3 dir="auto">{name || trades}</h3>
         <div className="chip-row">
+          {name && <span className="worker-trades"><Wrench size={14} aria-hidden="true" />{trades}</span>}
           <Badge tone="navy"><Navigation size={12} aria-hidden="true" /> {worker.distance_km < 0.1 ? t('search.veryClose') : t('search.distance', { km: formatDistance(worker.distance_km, i18n.language) })}</Badge>
         </div>
         {worker.bio ? <p className="clamp-3" dir="auto">{worker.bio}</p> : <p className="muted">{t('search.noBio')}</p>}

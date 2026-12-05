@@ -6,6 +6,8 @@
 .worker-result { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; }
 .worker-result-body { display: flex; min-width: 0; flex-direction: column; gap: 6px; }
 .worker-result .badge { display: inline-flex; align-items: center; gap: 4px; }
+.worker-trades { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; font-weight: 500; }
+.worker-trades svg { color: var(--blue); }
 
 @media (max-width: 1100px) {
   .search-form { grid-template-columns: minmax(0, 1fr); }

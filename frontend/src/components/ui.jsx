@@ -62,41 +62,34 @@ export function Tabs({ options, value, onChange }) {
 
 const LANGS = [['fr', 'FR'], ['ar', 'AR'], ['en', 'EN']]
 
+// The language switch from the design: a pill with a globe and FR | AR | EN. The active language
+// has a blue highlight that slides to the new choice. The order stays FR, AR, EN in Arabic too.
 export function LanguagePill({ compact = false }) {
   const { i18n, t } = useTranslation()
-  const current = (i18n.resolvedLanguage || i18n.language ||'fr').slice(0,2)
-
-  if (compact) {
-    return (
-      <span className="language-pill">
-        <Globe size={18} />
-        <select
-          value={current}
-          onChange={(e) => i18n.changeLanguage(e.target.value)}
-          aria-label={t('lang.label')}
-        >
-          {LANGS.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-        </select>
-      </span>
-    )
-  }
+  const current = (i18n.resolvedLanguage || i18n.language || 'fr').slice(0, 2)
+  const index = Math.max(0, LANGS.findIndex(([code]) => code === current))
 
   return (
-    <span className="language-pill" role="group" aria-label={t('lang.label')}>
-      <Globe size={18} />
-      {LANGS.map(([code, label], i) => (
-        <span key={code}>
-          {i > 0 && ' | '}
+    <div className={`language-pill ${compact ? 'compact' : ''}`} role="radiogroup" aria-label={t('lang.label')} dir="ltr">
+      <Globe size={compact ? 16 : 18} aria-hidden="true" />
+      <div className="lang-options" style={{ '--lang-index': index }}>
+        <span className="lang-thumb" aria-hidden="true" />
+        {LANGS.map(([code, label]) => (
           <button
+            key={code}
             type="button"
+            role="radio"
+            aria-checked={current === code}
+            lang={code}
+            title={t(`lang.${code}`)}
             className={current === code ? 'active' : ''}
-            onClick={() => i18n.changeLanguage(code)}
+            onClick={() => current !== code && i18n.changeLanguage(code)}
           >
             {label}
           </button>
-        </span>
-      ))}
-    </span>
+        ))}
+      </div>
+    </div>
   )
 }
 

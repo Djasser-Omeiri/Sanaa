@@ -311,5 +311,54 @@
       "trade": "Choisissez un métier.",
       "location": "Choisissez votre position sur la carte."
     }
+  },
+  "myRequests": {
+    "title": "Mes demandes",
+    "subtitle": "Suivez vos demandes et les artisans qui ont postulé.",
+    "post": "Publier une demande",
+    "view": "Voir la demande et les candidats",
+    "filters": {
+      "all": "Toutes",
+      "open": "Ouvertes",
+      "worker_confirmed": "Artisan confirmé",
+      "completed": "Terminées"
+    },
+    "statusInfo": {
+      "open": "Ouverte : les artisans de ce métier à proximité peuvent postuler.",
+      "worker_confirmed": "Vous avez confirmé un artisan pour ce travail.",
+      "completed": "Ce travail est terminé."
+    },
+    "emptyTitle": "Aucune demande",
+    "emptyText": "Publiez votre première demande : les artisans du métier près de chez vous la verront et postuleront.",
+    "nothingText": "Vous n'avez aucune demande avec ce statut."
+  },
+  "ownerRequest": {
+    "title": "Détail de la demande",
+    "subtitle": "Votre demande et les artisans qui ont postulé.",
+    "back": "Retour à mes demandes",
+    "location": "Position exacte",
+    "mapLabel": "Carte avec la position exacte de votre demande",
+    "locationPrivacy": "Vous seul voyez la position exacte. Les artisans ne voient que le secteur.",
+    "confirmedWorker": "Artisan confirmé",
+    "steps": {
+      "published": "Publiée",
+      "worker_confirmed": "Artisan confirmé",
+      "completed": "Terminée"
+    },
+    "applicants_one": "{{count}} candidat",
+    "applicants_other": "{{count}} candidats",
+    "phonePrivacy": "Les numéros de téléphone ne sont visibles que par vous",
+    "noApplicantsTitle": "Aucun candidat pour l'instant",
+    "noApplicantsText": "Les artisans de ce métier près de chez vous voient votre demande. Leurs candidatures apparaîtront ici.",
+    "appliedOn": "Candidature du {{date}}",
+    "noPhone": "Aucun numéro de téléphone",
+    "noReviews": "Pas encore d'avis",
+    "reviewCount_one": "({{count}} avis)",
+    "reviewCount_other": "({{count}} avis)",
+    "showPortfolio_one": "Voir le portfolio ({{count}} publication)",
+    "showPortfolio_other": "Voir le portfolio ({{count}} publications)",
+    "hidePortfolio": "Masquer le portfolio",
+    "noPortfolio": "Aucune publication approuvée",
+    "notYours": "Cette demande ne vous appartient pas."
   }
 }

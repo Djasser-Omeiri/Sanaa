@@ -1,11 +1,12 @@
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_field
 from rest_framework import serializers, status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts import services as account_services
 from common.exceptions import NotFound
-from common.pagination import paginated_response
+from common.pagination import DefaultPagination, paginated_response
 from common.permissions import IsClient, IsStaff, IsWorker
 
 from . import selectors, services
@@ -123,13 +124,28 @@ class PortfolioPostPageSerializer(serializers.Serializer):
 
 
 class PublicWorkerProfileOutputSerializer(serializers.ModelSerializer):
+    full_name = serializers.SerializerMethodField()
     trades = TradeOutputSerializer(many=True, read_only=True)
     portfolio = PortfolioPostOutputSerializer(source="approved_posts", many=True)
 
     class Meta:
         model = WorkerProfile
-        fields = ["id", "user_id", "bio", "trades", "score", "review_count", "portfolio"]
+        fields = [
+            "id",
+            "user_id",
+            "full_name",
+            "bio",
+            "trades",
+            "score",
+            "review_count",
+            "portfolio",
+        ]
         ref_name = "PublicWorkerProfile"
+
+    @extend_schema_field(serializers.CharField())
+    def get_full_name(self, profile):
+        summary = self.context.get("summary")
+        return summary.full_name if summary else ""
 
 
 class PortfolioPostCreateSerializer(serializers.Serializer):
@@ -191,12 +207,18 @@ class WorkerSearchFilterSerializer(serializers.Serializer):
 class WorkerSearchOutputSerializer(serializers.Serializer):
     id = serializers.IntegerField(source="profile.id")
     user_id = serializers.IntegerField(source="profile.user_id")
+    full_name = serializers.SerializerMethodField()
     bio = serializers.CharField(source="profile.bio")
     trades = TradeOutputSerializer(source="profile.trades", many=True)
     distance_km = serializers.FloatField()
 
     class Meta:
         ref_name = "WorkerSearchResult"
+
+    @extend_schema_field(serializers.CharField())
+    def get_full_name(self, result):
+        summary = self.context.get("summaries", {}).get(result.profile.user_id)
+        return summary.full_name if summary else ""
 
 
 class WorkerSearchPageSerializer(serializers.Serializer):
@@ -239,12 +261,13 @@ class WorkerSearchApi(APIView):
             longitude=filters.validated_data["lng"],
             radius_km=filters.validated_data["radius_km"],
         )
-        return paginated_response(
-            request=request,
-            view=self,
-            queryset=results,
-            serializer_class=WorkerSearchOutputSerializer,
+        paginator = DefaultPagination()
+        page = paginator.paginate_queryset(results, request, view=self)
+        summaries = account_services.get_summaries(
+            user_ids=[result.profile.user_id for result in page]
         )
+        data = WorkerSearchOutputSerializer(page, many=True, context={"summaries": summaries}).data
+        return paginator.get_paginated_response(data)
 
 
 class WorkerProfileApi(APIView):
@@ -373,7 +396,10 @@ class PublicWorkerProfileApi(APIView):
         profile = selectors.get_public_profile(profile_id=worker_id)
         if profile is None:
             raise NotFound("Worker profile not found.")
-        return Response(PublicWorkerProfileOutputSerializer(profile).data)
+        summary = account_services.get_summaries(user_ids=[profile.user_id]).get(profile.user_id)
+        return Response(
+            PublicWorkerProfileOutputSerializer(profile, context={"summary": summary}).data
+        )
 
 
 class PublicPostsApi(APIView):

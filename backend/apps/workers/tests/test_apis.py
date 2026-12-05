@@ -4,6 +4,8 @@ from io import BytesIO
 import pytest
 from django.apps import apps
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
@@ -365,6 +367,7 @@ def test_public_worker_profile_has_score_and_approved_portfolio(api_client, medi
     public = api_client.get(url)
 
     assert public.status_code == 200
+    assert public.data["full_name"] == "Worker User"
     assert public.data["score"] == 4.5
     assert public.data["review_count"] == 2
     assert [post["title"] for post in public.data["portfolio"]] == ["Approved post"]
@@ -421,6 +424,8 @@ def test_client_finds_approved_workers_closest_first(api_client, media_root):
     assert response.data["count"] == 2
     results = response.data["results"]
     assert [worker["id"] for worker in results] == [close, far]
+    assert [worker["full_name"] for worker in results] == ["Worker User", "Worker User"]
+    assert all("phone" not in worker for worker in results)
     assert results[0]["distance_km"] < results[1]["distance_km"]
     assert results[0]["trades"][0]["id"] == trade.id
     assert "latitude" not in results[0] and "longitude" not in results[0]
@@ -463,6 +468,39 @@ def test_worker_search_pagination_continues_in_distance_order(api_client, media_
         middle,
         far,
     ]
+
+
+def test_worker_search_fetches_names_in_one_batch_per_page(api_client, media_root):
+    trade = Trade.objects.get(name="Plumber")
+    for phone, latitude, staff_phone in [
+        ("0555000031", "36.710000", "0555000096"),
+        ("0555000032", "36.720000", "0555000097"),
+        ("0555000033", "36.730000", "0555000098"),
+    ]:
+        make_search_worker(
+            api_client,
+            phone=phone,
+            latitude=latitude,
+            longitude="3.200000",
+            trade_id=trade.id,
+            staff_phone=staff_phone,
+        )
+
+    authenticate(api_client, role="client", phone="0555000001")
+    params = {**SEARCH_PARAMS, "trade": trade.id}
+
+    with CaptureQueriesContext(connection) as one_result_queries:
+        one_result = api_client.get(reverse("worker-search"), {**params, "limit": 1})
+    with CaptureQueriesContext(connection) as three_result_queries:
+        three_results = api_client.get(reverse("worker-search"), {**params, "limit": 3})
+
+    assert one_result.status_code == three_results.status_code == 200
+    assert [worker["full_name"] for worker in three_results.data["results"]] == [
+        "Worker User",
+        "Worker User",
+        "Worker User",
+    ]
+    assert len(three_result_queries) == len(one_result_queries)
 
 
 def test_worker_search_validates_query_params(api_client):

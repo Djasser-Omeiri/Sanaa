@@ -9,6 +9,7 @@ from django.utils import timezone
 from apps.accounts import selectors as account_selectors  # allowed: accounts comes before jobs
 from apps.workers import selectors as worker_selectors  # allowed: workers comes before jobs
 from common.exceptions import ApplicationError, Conflict, Forbidden, NotFound
+from common.images import strip_metadata
 
 from . import selectors
 from .models import Application, JobRequest, RequestPhoto
@@ -43,7 +44,7 @@ def create_request(
         status=JobRequest.Status.OPEN,
     )
     for image in photos:
-        RequestPhoto.objects.create(request=job_request, image=image)
+        RequestPhoto.objects.create(request=job_request, image=strip_metadata(image))
     return job_request
 
 

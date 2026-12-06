@@ -126,7 +126,7 @@ def test_api_owner_gets_the_applicants(api_client, client_auth, open_request, tw
     first = response.data["results"][0]
     assert first["phone"] == "0555000003"
     assert first["portfolio"][0]["title"] == "New bathroom"
-    assert first["portfolio"][0]["photos"][0]["image"].startswith("/media/portfolio/")
+    assert first["portfolio"][0]["photos"][0]["image"].startswith("/api/v1/photos/post/")
     assert first["score"] is None and first["review_count"] == 0
     second = response.data["results"][1]
     assert second["portfolio"] == []

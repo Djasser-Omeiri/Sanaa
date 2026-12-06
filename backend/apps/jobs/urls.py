@@ -3,6 +3,7 @@ from django.urls import path
 from . import apis
 
 urlpatterns = [
+    path("photos/request/<str:token>", apis.RequestPhotoFileApi.as_view(), name="request-photo"),
     path("applications/mine", apis.MyApplicationListApi.as_view(), name="application-mine"),
     path("requests", apis.CreateRequestApi.as_view(), name="request-create"),
     path("requests/mine", apis.MyRequestListApi.as_view(), name="request-mine"),

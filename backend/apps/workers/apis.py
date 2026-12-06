@@ -1,6 +1,7 @@
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_field
 from rest_framework import serializers, status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -8,6 +9,7 @@ from apps.accounts import services as account_services
 from common.exceptions import NotFound
 from common.pagination import DefaultPagination, paginated_response
 from common.permissions import IsClient, IsStaff, IsWorker
+from common.photo_urls import photo_id_from_token, photo_response, photo_url
 
 from . import selectors, services
 from .models import PortfolioPost, PostPhoto, Trade, WorkerProfile
@@ -87,10 +89,16 @@ class ProfileUpdateSerializer(serializers.Serializer):
 
 
 class PostPhotoOutputSerializer(serializers.ModelSerializer):
+    image = serializers.SerializerMethodField()  # a signed link to the photo view (A3.2)
+
     class Meta:
         model = PostPhoto
         fields = ["id", "image"]
         ref_name = "PortfolioPhoto"
+
+    @extend_schema_field(serializers.CharField())
+    def get_image(self, photo) -> str:
+        return photo_url("post", photo.id)
 
 
 class PortfolioPostOutputSerializer(serializers.ModelSerializer):
@@ -409,3 +417,22 @@ class PublicPostsApi(APIView):
             raise NotFound("Worker profile not found.")
         posts = selectors.list_approved_posts_for_profile(profile_id=worker_id)
         return Response(PortfolioPostOutputSerializer(posts, many=True).data)
+
+
+class PostPhotoFileApi(APIView):
+    """GET photos/post/{token}: the file of one portfolio photo (A3.2).
+
+    The token is a signed link that the API gave only to a user allowed to see the photo
+    (approved posts to any logged-in user, a pending or rejected post to its owner and the
+    staff). A forged, changed or expired token gives 404."""
+
+    authentication_classes: list = []  # the link itself is the proof; an <img> sends no JWT
+    permission_classes = [AllowAny]
+
+    @extend_schema(exclude=True)
+    def get(self, request, token):
+        photo_id = photo_id_from_token("post", token)
+        photo = selectors.get_post_photo(photo_id=photo_id) if photo_id else None
+        if photo is None:
+            raise NotFound("Photo not found.")
+        return photo_response(photo.image)

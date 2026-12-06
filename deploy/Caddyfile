@@ -1,0 +1,28 @@
+# Reverse proxy for production (A3.2). Caddy gets and renews the HTTPS certificate by itself.
+# {$DOMAIN} is set in .env (for example sanaa.example.com). Ports 80 and 443 must be open.
+{$DOMAIN} {
+	encode gzip
+
+	# The API: Django (gunicorn) only listens inside the Docker network.
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+
+	# There is no /media/ rule on purpose: the uploaded photos are not served by the proxy.
+	# Django serves each photo through /api/v1/photos/... after checking a signed link.
+
+	# The React app (built with "npm run build" into frontend/dist). Unknown paths go to
+	# index.html so that links like /client/requests work when the page is reloaded.
+	handle {
+		root * /srv/frontend
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		-Server
+	}
+}

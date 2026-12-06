@@ -9,6 +9,8 @@ from django.utils import timezone
 from apps.accounts import selectors as account_selectors  # allowed: accounts comes before jobs
 from apps.workers import selectors as worker_selectors  # allowed: workers comes before jobs
 from common.exceptions import ApplicationError, Conflict, Forbidden, NotFound
+from common.images import strip_metadata
+from common.photo_urls import photo_url
 
 from . import selectors
 from .models import Application, JobRequest, RequestPhoto
@@ -32,6 +34,7 @@ def create_request(
         raise NotFound("Trade not found.")
     if len(photos) > MAX_PHOTOS:
         raise ApplicationError(f"A request accepts at most {MAX_PHOTOS} photos.")
+    clean_photos = [strip_metadata(image) for image in photos]  # a bad photo stops everything here
 
     job_request = JobRequest.objects.create(
         client_user_id=client_user_id,
@@ -42,7 +45,7 @@ def create_request(
         general_area=general_area.strip(),
         status=JobRequest.Status.OPEN,
     )
-    for image in photos:
+    for image in clean_photos:
         RequestPhoto.objects.create(request=job_request, image=image)
     return job_request
 
@@ -198,7 +201,10 @@ def _approved_portfolio(*, profile_id: int) -> list[PortfolioPostSummary]:
             id=post.id,
             title=post.title,
             description=post.description,
-            photos=[PortfolioPhoto(id=p.id, image_url=p.image.url) for p in post.photos.all()],
+            photos=[
+                PortfolioPhoto(id=p.id, image_url=photo_url("post", p.id))
+                for p in post.photos.all()
+            ],
         )
         for post in worker_selectors.list_approved_posts_for_profile(profile_id=profile_id)
     ]

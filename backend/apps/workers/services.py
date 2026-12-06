@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from apps.accounts import selectors as account_selectors
 from common.exceptions import ApplicationError, Conflict, Forbidden, NotFound
+from common.images import strip_metadata
 
 from . import selectors
 from .models import PortfolioPost, PostPhoto, WorkerProfile
@@ -86,7 +87,7 @@ def _replace_photos(*, post: PortfolioPost, photos: Iterable[UploadedFile]) -> N
     post.photos.all().delete()
     post.photos.bulk_create(
         [
-            PostPhoto(post=post, image=image, position=position)
+            PostPhoto(post=post, image=strip_metadata(image), position=position)
             for position, image in enumerate(photos, start=1)
         ]
     )
@@ -250,7 +251,7 @@ def create_post(
     )
     PostPhoto.objects.bulk_create(
         [
-            PostPhoto(post=post, image=image, position=position)
+            PostPhoto(post=post, image=strip_metadata(image), position=position)
             for position, image in enumerate(valid_photos, start=1)
         ]
     )

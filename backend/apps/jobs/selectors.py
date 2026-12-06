@@ -2,7 +2,7 @@ from django.db.models import QuerySet
 
 from common.geo import bounding_box, haversine_km
 
-from .models import Application, JobRequest
+from .models import Application, JobRequest, RequestPhoto
 
 
 def list_requests_for_client(*, client_user_id: int) -> QuerySet[JobRequest]:
@@ -16,6 +16,10 @@ def list_requests_for_client(*, client_user_id: int) -> QuerySet[JobRequest]:
 
 def get_request_with_photos(*, request_id: int) -> JobRequest | None:
     return JobRequest.objects.filter(id=request_id).prefetch_related("photos").first()
+
+
+def get_request_photo(*, photo_id: int) -> RequestPhoto | None:
+    return RequestPhoto.objects.filter(id=photo_id).first()
 
 
 def get_application(*, request_id: int, worker_user_id: int) -> Application | None:

@@ -62,11 +62,11 @@ A modular monolith. Four apps in `backend/apps`: `accounts`, `workers`, `jobs`, 
 ## Privacy rules (FC2)
 - A phone number is shown only to the person it belongs to, to the client who owns a request (the phones of the applicants and of the confirmed worker), and to nobody else. The public worker pages never show a phone.
 - The exact position of a request is shown only to the client who created it. Workers see the general area only. The base position of a worker is shown only to the worker.
-- Uploaded photos lose their metadata (EXIF, GPS position, camera) when they are saved (`common/images.py`), and their file names are random.
+- Uploaded photos lose their metadata (EXIF, GPS position, camera) when they are saved (`common/images.py`), their file names are random, and they are never served from a public folder: the API gives a signed link (valid one hour) only to a user allowed to see the photo, and a small Django view serves the file for that link (`common/photo_urls.py`). A forged or expired link gives 404.
 - `backend/tests/test_privacy.py` checks all of this on every endpoint.
 
 ## Deployment with HTTPS
-Only the reverse proxy (Caddy) is open to the internet. It gets and renews the HTTPS certificate by itself, sends `/api` to the backend, serves the uploaded photos and the built React app. The database and the backend have no published port.
+Only the reverse proxy (Caddy) is open to the internet. It gets and renews the HTTPS certificate by itself, sends `/api` to the backend (photos included) and serves the built React app. The database and the backend have no published port.
 
 1. Point a domain name to the server and open ports 80 and 443.
 2. Build the frontend: `cd frontend && npm ci && npm run build` (creates `frontend/dist`).
@@ -75,6 +75,9 @@ Only the reverse proxy (Caddy) is open to the internet. It gets and renews the H
 5. `docker compose -f docker-compose.prod.yml exec backend python manage.py migrate`
 
 The production file runs `gunicorn` with `config.settings.prod` and `HTTPS_ONLY=true`: plain HTTP is redirected to HTTPS, cookies are secure and HSTS is sent. Note that `manage.py` and `wsgi.py` use `config.settings.dev` (which forces `DEBUG=True`) when nothing else is set, so never start the production backend without `DJANGO_SETTINGS_MODULE=config.settings.prod`.
+
+### Try the production setup on your own computer
+No server and no domain are needed. In `.env` use `DOMAIN=localhost`, `ALLOWED_HOSTS=localhost`, `CORS_ALLOWED_ORIGINS=https://localhost`, `CSRF_TRUSTED_ORIGINS=https://localhost` and `DEBUG=False`, build the frontend with `VITE_API_URL=https://localhost/api/v1`, then run steps 4 and 5 and open https://localhost. Caddy makes its own local certificate, so the browser shows a warning the first time: continue anyway. Ports 80 and 443 must be free.
 
 ## Project structure
     backend/    Django project: config/ (settings), common/ (shared helpers), apps/ (accounts, workers, jobs, reviews), tests/ (end-to-end and privacy tests)

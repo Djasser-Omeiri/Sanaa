@@ -6,7 +6,7 @@ from django.db.models import Prefetch, QuerySet
 
 from common.geo import bounding_box, haversine_km
 
-from .models import PortfolioPost, Trade, WorkerProfile
+from .models import PortfolioPost, PostPhoto, Trade, WorkerProfile
 
 
 class SearchArea(TypedDict):
@@ -70,6 +70,10 @@ def get_post_for_user(
     if for_update:
         queryset = queryset.select_for_update()
     return queryset.first()
+
+
+def get_post_photo(*, photo_id: int) -> PostPhoto | None:
+    return PostPhoto.objects.filter(id=photo_id).first()
 
 
 def get_post(*, post_id: int, for_update: bool = False) -> PortfolioPost | None:

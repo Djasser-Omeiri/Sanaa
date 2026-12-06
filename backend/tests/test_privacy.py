@@ -128,13 +128,15 @@ def jpeg_with_gps(name: str) -> SimpleUploadedFile:
     return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/jpeg")
 
 
-def stored_exif(settings, url: str):
-    name = url.split("/media/", 1)[1]
-    with Image.open(settings.MEDIA_ROOT / name) as stored:
+def stored_exif(url: str):
+    """The EXIF data of a photo, read through its link (there is no /media/ route)."""
+    served = APIClient().get(url)
+    assert served.status_code == 200
+    with Image.open(BytesIO(b"".join(served.streaming_content))) as stored:
         return dict(stored.getexif()), dict(stored.getexif().get_ifd(0x8825)), stored.size
 
 
-def test_uploaded_photos_lose_their_gps_data(settings):
+def test_uploaded_photos_lose_their_gps_data():
     amine = login(AMINE)
     created = amine.post(
         reverse("request-create"),
@@ -150,7 +152,7 @@ def test_uploaded_photos_lose_their_gps_data(settings):
     )
     assert created.status_code == 201, created.data
     photo_url = amine.get(f"/api/v1/requests/{created.data['id']}").data["photos"][0]["image"]
-    exif, gps, size = stored_exif(settings, photo_url)
+    exif, gps, size = stored_exif(photo_url)
     assert gps == {} and exif == {}, "the stored request photo still has EXIF data"
     assert size == (40, 30)
 
@@ -166,7 +168,7 @@ def test_uploaded_photos_lose_their_gps_data(settings):
     )
     assert post.status_code == 201, post.data
     for photo in post.data["photos"]:
-        exif, gps, _ = stored_exif(settings, photo["image"])
+        exif, gps, _ = stored_exif(photo["image"])
         assert gps == {} and exif == {}, "a stored portfolio photo still has EXIF data"
 
 

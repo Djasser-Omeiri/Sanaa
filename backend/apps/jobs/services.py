@@ -10,6 +10,7 @@ from apps.accounts import selectors as account_selectors  # allowed: accounts co
 from apps.workers import selectors as worker_selectors  # allowed: workers comes before jobs
 from common.exceptions import ApplicationError, Conflict, Forbidden, NotFound
 from common.images import strip_metadata
+from common.photo_urls import photo_url
 
 from . import selectors
 from .models import Application, JobRequest, RequestPhoto
@@ -199,7 +200,10 @@ def _approved_portfolio(*, profile_id: int) -> list[PortfolioPostSummary]:
             id=post.id,
             title=post.title,
             description=post.description,
-            photos=[PortfolioPhoto(id=p.id, image_url=p.image.url) for p in post.photos.all()],
+            photos=[
+                PortfolioPhoto(id=p.id, image_url=photo_url("post", p.id))
+                for p in post.photos.all()
+            ],
         )
         for post in worker_selectors.list_approved_posts_for_profile(profile_id=profile_id)
     ]

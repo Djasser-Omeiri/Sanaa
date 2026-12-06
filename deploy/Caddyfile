@@ -8,11 +8,8 @@
 		reverse_proxy backend:8080
 	}
 
-	# Uploaded photos. The files have random names; nothing else is served from this folder.
-	handle /media/* {
-		root * /srv
-		file_server
-	}
+	# There is no /media/ rule on purpose: the uploaded photos are not served by the proxy.
+	# Django serves each photo through /api/v1/photos/... after checking a signed link.
 
 	# The React app (built with "npm run build" into frontend/dist). Unknown paths go to
 	# index.html so that links like /client/requests work when the page is reloaded.

@@ -6,11 +6,14 @@ from drf_spectacular.utils import (
 )
 from rest_framework import serializers, status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from common.exceptions import NotFound
 from common.pagination import paginated_response
 from common.permissions import IsClient, IsWorker
+from common.photo_urls import photo_id_from_token, photo_response, photo_url
 
 from . import selectors, services
 from .models import Application, JobRequest
@@ -32,10 +35,14 @@ def validate_photo(image):
 
 class RequestPhotoOutputSerializer(serializers.Serializer):
     id = serializers.IntegerField()
-    image = serializers.ImageField()  # the URL of the photo
+    image = serializers.SerializerMethodField()  # a signed link to the photo view (A3.2)
 
     class Meta:
         ref_name = "RequestPhoto"
+
+    @extend_schema_field(serializers.CharField())
+    def get_image(self, photo) -> str:
+        return photo_url("request", photo.id)
 
 
 class OwnRequestOutputSerializer(serializers.Serializer):
@@ -483,3 +490,22 @@ class CompleteRequestApi(APIView):
             request_id=request_id, client_user_id=request.user.id
         )
         return Response(self.OutputSerializer(job_request).data)
+
+
+class RequestPhotoFileApi(APIView):
+    """GET photos/request/{token}: the file of one request photo (A3.2).
+
+    The token is a signed link that the API gave only to the owner client and to the workers
+    of the request's trade while the request is open. A forged, changed or expired token
+    gives 404."""
+
+    authentication_classes: list = []  # the link itself is the proof; an <img> sends no JWT
+    permission_classes = [AllowAny]
+
+    @extend_schema(exclude=True)
+    def get(self, request, token):
+        photo_id = photo_id_from_token("request", token)
+        photo = selectors.get_request_photo(photo_id=photo_id) if photo_id else None
+        if photo is None:
+            raise NotFound("Photo not found.")
+        return photo_response(photo.image)

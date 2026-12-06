@@ -165,3 +165,21 @@
   .filters-bar { flex-direction: column; align-items: stretch; }
   .area-map { height: 240px; }
 }
+
+/* Apply, my applications and the public worker page (task D3.1) */
+.application-card { display: flex; flex-direction: column; gap: 8px; border-inline-start: 4px solid var(--blue); }
+.application-card.app-confirmed { border-inline-start-color: var(--green); }
+.application-card.app-not_selected { border-inline-start-color: var(--line); }
+.application-card .btn { align-self: flex-start; }
+.status-applied { color: var(--blue); }
+.status-confirmed { color: var(--green); }
+.status-not_selected { color: var(--muted); }
+p.status-line { font-size: 13px; font-weight: 500; }
+.profile-hero .score { padding-bottom: 8px; font-size: 15px; }
+.profile-hero .score b { font-size: 20px; }
+.profile-spacer { height: 20px; }
+
+@media (max-width: 760px) {
+  .profile-hero .score { justify-content: center; }
+  .application-card .btn { align-self: stretch; }
+}

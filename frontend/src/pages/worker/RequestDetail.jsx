@@ -1,37 +1,63 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Clock, MapPin, ShieldCheck, Wrench } from 'lucide-react'
+import { CheckCircle2, Clock, Info, MapPin, Send, ShieldCheck, Wrench } from 'lucide-react'
 import { mediaUrl } from '../../api/client.js'
-import { getRequest } from '../../api/requests.js'
+import { applyToRequest, getRequest } from '../../api/requests.js'
 import { Page } from '../../components/AppLayout.jsx'
-import { ErrorState, LoadingState } from '../../components/StatusViews.jsx'
-import { StatusBadge } from '../../components/ui.jsx'
+import { ErrorState, FormAlert, LoadingState } from '../../components/StatusViews.jsx'
+import { Button, StatusBadge } from '../../components/ui.jsx'
 import { useLoad } from '../../hooks/useLoad.js'
 import { loadTrades, tradeName } from '../../hooks/useTrades.js'
 import { formatDate } from '../../utils/format.js'
 
-// The worker's own application to this request, when there is one (my_application in C2.5).
-function ApplicationStatus({ request }) {
+// Apply to the request (D3.1, backend C2.1): one application per worker, open requests only.
+function ApplyCard({ request, onApplied }) {
   const { t } = useTranslation()
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
   const application = request.my_application
+
+  async function apply() {
+    setSending(true)
+    setError('')
+    try {
+      onApplied(await applyToRequest(request.id))
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSending(false)
+    }
+  }
+
   if (application) {
     return (
       <aside className="card stack apply-card">
         <h3>{t('requestDetail.yourApplication')}</h3>
         <StatusBadge status={application.status} />
         <p>{t(`requestDetail.applicationInfo.${application.status}`)}</p>
+        <Button variant="outline" to="/worker/applications">{t('requestDetail.seeApplications')}</Button>
       </aside>
     )
   }
   if (request.status !== 'open') {
     return (
       <aside className="card stack apply-card">
+        <h3>{t('requestDetail.applyTitle')}</h3>
         <p>{t('requestDetail.closed')}</p>
       </aside>
     )
   }
-  return null
+  return (
+    <aside className="card stack apply-card">
+      <h3>{t('requestDetail.applyTitle')}</h3>
+      <p><CheckCircle2 size={16} aria-hidden="true" />{t('requestDetail.applyPoint1')}</p>
+      <p><CheckCircle2 size={16} aria-hidden="true" />{t('requestDetail.applyPoint2')}</p>
+      <p><CheckCircle2 size={16} aria-hidden="true" />{t('requestDetail.applyPoint3')}</p>
+      <FormAlert>{error}</FormAlert>
+      <Button className="btn-block" onClick={apply} disabled={sending}><Send size={16} aria-hidden="true" />{sending ? t('common.sending') : t('requestDetail.apply')}</Button>
+    </aside>
+  )
 }
 
 // GET requests/{id} as a worker (C2.5): general area only, photos only while the request is open.
@@ -43,18 +69,18 @@ export default function WorkerRequestDetail() {
     return { request, trades }
   }, [id])
   const { status, data, error, retry } = useLoad(loader)
+  const [applied, setApplied] = useState(null)
 
   let content
   if (status === 'loading') content = <LoadingState />
-  // 403 (not allowed) and 404 (unknown request) cannot be fixed by retrying
   else if (status === 'error') content = <ErrorState error={error} onRetry={error?.status >= 500 || !error?.status ? retry : undefined} />
   else {
-    const { request, trades } = data
+    const request = applied ? { ...data.request, my_application: { id: applied.id, status: applied.status } } : data.request
     content = (
       <div className="split">
         <section className="card stack">
           <div className="nearby-head">
-            <h2><Wrench size={19} aria-hidden="true" />{tradeName(trades, request.trade_id)}</h2>
+            <h2><Wrench size={19} aria-hidden="true" />{tradeName(data.trades, request.trade_id)}</h2>
             <StatusBadge status={request.status} />
           </div>
           <p dir="auto" className="pre-line">{request.description}</p>
@@ -74,7 +100,9 @@ export default function WorkerRequestDetail() {
           <p className="note"><ShieldCheck size={18} aria-hidden="true" />{t('requestDetail.privacy')}</p>
         </section>
         <div className="stack">
-          <ApplicationStatus request={request} />
+          {applied && <p className="flash" role="status"><CheckCircle2 size={18} aria-hidden="true" />{t('requestDetail.appliedNotice')}</p>}
+          <ApplyCard request={request} onApplied={setApplied} />
+          <p className="note"><Info size={18} aria-hidden="true" />{t('requestDetail.phoneNote')}</p>
         </div>
       </div>
     )

@@ -282,7 +282,15 @@
       "applied": "Le client n'a pas encore choisi d'artisan.",
       "confirmed": "Le client vous a choisi pour ce travail. Il vous contactera par téléphone.",
       "not_selected": "Le client a choisi un autre artisan pour ce travail."
-    }
+    },
+    "applyTitle": "Postuler à cette demande",
+    "applyPoint1": "Le client voit votre portfolio, votre note et votre numéro de téléphone.",
+    "applyPoint2": "Vous pouvez postuler une seule fois par demande.",
+    "applyPoint3": "Le client confirme un seul artisan ; vous verrez le résultat dans Mes candidatures.",
+    "apply": "Postuler à cette demande",
+    "appliedNotice": "Votre candidature a été envoyée au client.",
+    "seeApplications": "Voir mes candidatures",
+    "phoneNote": "Les clients contactent par téléphone l'artisan qu'ils choisissent. Gardez votre numéro à jour."
   },
   "search": {
     "title": "Trouver un artisan",
@@ -360,5 +368,36 @@
     "hidePortfolio": "Masquer le portfolio",
     "noPortfolio": "Aucune publication approuvée",
     "notYours": "Cette demande ne vous appartient pas."
+  },
+  "applications": {
+    "title": "Mes candidatures",
+    "subtitle": "Les demandes auxquelles vous avez postulé et la décision du client.",
+    "filters": {
+      "all": "Toutes",
+      "applied": "En attente",
+      "confirmed": "Confirmées",
+      "not_selected": "Non retenues"
+    },
+    "appliedOn": "Envoyée le {{date}}",
+    "requestStatus": "Demande :",
+    "emptyTitle": "Aucune candidature",
+    "emptyText": "Ouvrez une demande à proximité et postulez. Vos candidatures et la décision du client s'affichent ici.",
+    "findRequests": "Voir les demandes à proximité",
+    "nothingText": "Vous n'avez aucune candidature avec ce statut."
+  },
+  "publicProfile": {
+    "title": "Profil de l'artisan",
+    "subtitle": "Travaux approuvés et avis d'autres clients.",
+    "backToSearch": "Retour à la recherche",
+    "portfolio": "Portfolio approuvé",
+    "noPostsTitle": "Aucune publication approuvée",
+    "reviews": "Notes et avis",
+    "noReviewsYet": "Pas encore d'avis",
+    "noReviewsText": "Les avis apparaissent quand les clients évaluent les travaux terminés.",
+    "noComment": "Pas de commentaire.",
+    "reviewCount_one": "({{count}} avis)",
+    "reviewCount_other": "({{count}} avis)",
+    "tradesLabel_one": "Métier",
+    "tradesLabel_other": "Métiers"
   }
 }

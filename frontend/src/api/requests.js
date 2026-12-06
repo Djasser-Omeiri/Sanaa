@@ -32,6 +32,16 @@ export function listNearbyRequests(radiusKm) {
   return listAll(radiusKm ? `requests/nearby?radius_km=${radiusKm}` : 'requests/nearby')
 }
 
+// Apply to an open request of one of the worker's trades; once per request (C2.1).
+export function applyToRequest(requestId) {
+  return apiRequest(`requests/${requestId}/apply`, { method: 'POST' })
+}
+
+// The worker's applications with their status and a short view of each request (C2.4).
+export function listMyApplications() {
+  return listAll('applications/mine')
+}
+
 // The owner gets { view: "owner", ...everything }; a worker gets { view: "worker", general area only } (C2.5).
 export function getRequest(requestId) {
   return apiRequest(`requests/${requestId}`)

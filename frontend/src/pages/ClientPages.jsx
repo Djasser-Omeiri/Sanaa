@@ -1,17 +1,14 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { Bell, CircleCheck, Clipboard, FilePlus, HelpCircle, ImagePlus, LocateFixed, MapPin, MessageSquare, Search, Settings, ShieldCheck, Star, User, Wrench, X } from 'lucide-react'
+import { Bell, CircleCheck, Clipboard, FilePlus, HelpCircle, ImagePlus, LocateFixed, MessageSquare, Search, Settings, ShieldCheck, Star, User, Wrench, X } from 'lucide-react'
 import { Page } from '../components/AppLayout.jsx'
-import { Avatar, Button, Field, PhotoSlot, Stars } from '../components/ui.jsx'
+import { Avatar, Button, Field } from '../components/ui.jsx'
 import { createRequest, getTrades } from '../api/requests.js'
-import { portfolio, reviews, workers } from '../data/mock.js'
 import { buildRequestFormData, checkPhotos, MAX_PHOTOS, mapServerErrors, validateRequestForm } from '../utils/requestForm.js'
 
 // The map library is big, so it is loaded only when the "Post a request" page opens.
 const LocationMap = lazy(() => import('../components/LocationMap.jsx'))
-
-const findById = (list, id) => list.find((item) => item.id === Number(id)) ?? list[0]
 
 export function ClientHub() {
   const actions = [
@@ -34,29 +31,6 @@ export function ClientHub() {
   )
 }
 
-function PortfolioGrid({ items = portfolio.slice(0, 3) }) {
-  return <div className="grid-3">{items.map((post) => <article className="card post-card" key={post.id}><PhotoSlot /><h3>{post.title}</h3><p>{post.description}</p></article>)}</div>
-}
-
-function ReviewList() {
-  return <div className="grid-2">{reviews.map((review) => <article className="card review" key={review.id}><Avatar initials={review.initials} /><div><strong>{review.name}</strong><Stars value={review.rating} /><p>{review.comment}</p></div></article>)}</div>
-}
-
-export function WorkerPublicProfile() {
-  const worker = findById(workers, useParams().id)
-  return (
-    <Page title="Worker’s public profile">
-      <section className="profile-banner"><Avatar initials={worker.initials} size="xl" /><div><h2>{worker.name}</h2><p><Wrench size={17} />{worker.trade}</p><p><MapPin size={17} />{worker.area}</p><p><Star size={17} />{worker.score} ({worker.reviews} reviews)</p></div></section>
-      <h2 className="section-title">Approved Portfolio Posts</h2>
-      <PortfolioGrid items={portfolio.map((post) => ({ ...post, status: 'approved' }))} />
-      <h2 className="section-title">Ratings & Reviews</h2>
-      <ReviewList />
-    </Page>
-  )
-}
-
-// Task E1.2: post a job request (FP2) with trade, description, 0 to 3 photos and the location,
-// detected automatically after consent or chosen on the map (FC2). Calls POST /requests (C1.2).
 export function PostRequest() {
   const { t } = useTranslation()
   const [tradeOptions, setTradeOptions] = useState([]) // real trades from GET /trades

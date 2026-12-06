@@ -9,6 +9,7 @@ import './styles/global.css'
 import './styles/auth.css'
 import './styles/worker.css'
 import './styles/client.css'
+import './styles/dashboard-theme.css' // colourful dashboards; remove this line to go back to the plain look
 import App from './App.jsx'
 import './i18n'
 

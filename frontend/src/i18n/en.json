@@ -17,7 +17,18 @@
     "nearby": "Nearby Requests",
     "myApplications": "My Applications",
     "pendingPosts": "Pending Posts",
-    "reviewHistory": "Review History"
+    "reviewHistory": "Review History",
+    "label": "Main menu",
+    "short": {
+      "home": "Home",
+      "profile": "Profile",
+      "nearby": "Nearby",
+      "applications": "Applications",
+      "search": "Search",
+      "requests": "Requests",
+      "pending": "Pending",
+      "history": "History"
+    }
   },
   "lang": {
     "label": "Language",
@@ -200,9 +211,6 @@
     "detecting": "Detecting…",
     "noGeo": "Location is not available on this device. Enter it manually below.",
     "geoFailed": "We could not get your location. Allow location access or enter it manually below.",
-    "latitude": "Latitude",
-    "longitude": "Longitude",
-    "noLocation": "No location yet",
     "mapLabel_one": "Search area of {{count}} km around your base",
     "mapLabel_other": "Search area of {{count}} km around your base",
     "scoreNote": "Your score and reviews are added automatically after clients rate your jobs.",
@@ -212,7 +220,9 @@
       "location": "Set your base location.",
       "locationRange": "Latitude must be between -90 and 90, longitude between -180 and 180.",
       "radius": "Choose a radius of at least {{min}} km."
-    }
+    },
+    "mapHint": "Tap the map or use your location to set your base.",
+    "mapAdjust": "Drag the pin or tap the map to move it. The circle is your search radius."
   },
   "postForm": {
     "addTitle": "Add portfolio post",
@@ -399,5 +409,31 @@
     "reviewCount_other": "({{count}} reviews)",
     "tradesLabel_one": "Trade",
     "tradesLabel_other": "Trades"
+  },
+  "clientHome": {
+    "subtitle": "Find workers and follow your requests.",
+    "welcomeText": "Find skilled workers near you and follow your job requests.",
+    "findTitle": "Find workers",
+    "findText": "Search by trade and distance",
+    "postTitle": "Post a request",
+    "postText": "Describe the job, workers apply",
+    "requestsTitle": "My requests",
+    "requestsText": "Applicants, phones and status",
+    "open": "Open requests",
+    "confirmed": "Worker confirmed",
+    "completed": "Completed",
+    "latest": "Latest requests"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "workerSubtitle": "Your activity at a glance.",
+    "welcome": "Welcome back, {{name}}",
+    "workerWelcomeText": "New requests of your trades appear here as clients publish them.",
+    "nearby": "Open requests near you",
+    "waiting": "Applications waiting",
+    "confirmed": "Jobs confirmed",
+    "postsPending": "Posts in review",
+    "latestNearby": "Latest nearby requests",
+    "viewAll": "View all"
   }
 }

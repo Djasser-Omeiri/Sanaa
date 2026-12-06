@@ -111,3 +111,20 @@ export function MapPreview({ label = 'Map · Algiers', tall = false, radius = fa
     </div>
   )
 }
+
+// Themed range slider (distance / radius). --fill drives the blue part of the track.
+export function RangeSlider({ min, max, value, onChange, ...props }) {
+  const fill = max > min ? ((value - min) / (max - min)) * 100 : 0
+  return (
+    <input
+      type="range"
+      className="range-slider"
+      min={min}
+      max={max}
+      value={value}
+      style={{ '--fill': `${Math.min(100, Math.max(0, fill))}%` }}
+      onChange={(event) => onChange(Number(event.target.value))}
+      {...props}
+    />
+  )
+}

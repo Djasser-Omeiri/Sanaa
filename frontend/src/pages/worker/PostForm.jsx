@@ -179,13 +179,13 @@ function PostFormBody({ post }) {
 
         <div className={`field ${errors.title ? 'invalid' : ''}`}>
           <label htmlFor="title">{t('postForm.title')} <span className="required">*</span></label>
-          <input id="title" maxLength={TITLE_MAX} placeholder={t('postForm.titlePlaceholder')} value={title} onChange={(event) => { setTitle(event.target.value); clearError('title') }} aria-invalid={Boolean(errors.title)} />
+          <input id="title" dir="auto" maxLength={TITLE_MAX} placeholder={t('postForm.titlePlaceholder')} value={title} onChange={(event) => { setTitle(event.target.value); clearError('title') }} aria-invalid={Boolean(errors.title)} />
           {errors.title && <p className="form-error">{errors.title}</p>}
         </div>
 
         <div className={`field ${errors.description ? 'invalid' : ''}`}>
           <label htmlFor="description">{t('postForm.description')} <span className="required">*</span></label>
-          <textarea id="description" rows="5" maxLength={DESCRIPTION_MAX} placeholder={t('postForm.descriptionPlaceholder')} value={description} onChange={(event) => { setDescription(event.target.value); clearError('description') }} aria-invalid={Boolean(errors.description)} />
+          <textarea id="description" dir="auto" rows="5" maxLength={DESCRIPTION_MAX} placeholder={t('postForm.descriptionPlaceholder')} value={description} onChange={(event) => { setDescription(event.target.value); clearError('description') }} aria-invalid={Boolean(errors.description)} />
           {errors.description && <p className="form-error">{errors.description}</p>}
         </div>
 

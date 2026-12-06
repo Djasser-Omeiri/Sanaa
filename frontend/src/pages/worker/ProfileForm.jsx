@@ -1,14 +1,16 @@
-import { useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Briefcase, Info, LocateFixed, MapPin, Radar, ShieldCheck } from 'lucide-react'
 import { getMyProfile, saveMyProfile } from '../../api/workers.js'
 import { Page } from '../../components/AppLayout.jsx'
 import { ErrorState, FormAlert, LoadingState } from '../../components/StatusViews.jsx'
-import { Button } from '../../components/ui.jsx'
+import { Button, RangeSlider } from '../../components/ui.jsx'
 import { useLoad } from '../../hooks/useLoad.js'
 import { loadTrades } from '../../hooks/useTrades.js'
 import { formatCoordinates } from '../../utils/format.js'
+
+const WorkAreaMap = lazy(() => import('../../components/WorkAreaMap.jsx'))
 
 const RADIUS_MIN = 1
 const RADIUS_SCALE_MAX = 100 // the slider's range; the backend only requires at least 1 km
@@ -63,6 +65,11 @@ function ProfileFormBody({ editing, trades, profile }) {
     setValues((current) => ({ ...current, [field]: value }))
     setErrors((current) => ({ ...current, [['latitude', 'longitude'].includes(field) ? 'location' : field]: undefined }))
   }
+  // Tapping the map, dragging the pin or "use my location" all set the base location.
+  const choosePosition = ({ lat, lng }) => {
+    setValues((current) => ({ ...current, latitude: lat.toFixed(6), longitude: lng.toFixed(6) }))
+    setErrors((current) => ({ ...current, location: undefined }))
+  }
   const toggleTrade = (id) => set('tradeIds', values.tradeIds.includes(id) ? values.tradeIds.filter((item) => item !== id) : [...values.tradeIds, id])
 
   function detectLocation() {
@@ -74,15 +81,14 @@ function ProfileFormBody({ editing, trades, profile }) {
     setLocationNote('')
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
-        setValues((current) => ({ ...current, latitude: coords.latitude.toFixed(6), longitude: coords.longitude.toFixed(6) }))
-        setErrors((current) => ({ ...current, location: undefined }))
+        choosePosition({ lat: coords.latitude, lng: coords.longitude })
         setLocating(false)
       },
       () => {
         setLocationNote('profileForm.geoFailed')
         setLocating(false)
       },
-      { timeout: 10000 },
+      { enableHighAccuracy: true, timeout: 10000 },
     )
   }
 
@@ -110,13 +116,13 @@ function ProfileFormBody({ editing, trades, profile }) {
   const hasLocation = String(values.latitude).trim() !== '' && String(values.longitude).trim() !== ''
   const validLocation = hasLocation && Number.isFinite(Number(values.latitude)) && Number.isFinite(Number(values.longitude))
   const sliderMax = Math.max(RADIUS_SCALE_MAX, values.radiusKm)
-  const circle = 70 + (Math.min(values.radiusKm, RADIUS_SCALE_MAX) / RADIUS_SCALE_MAX) * 220
+  const position = useMemo(() => (validLocation ? [Number(values.latitude), Number(values.longitude)] : null), [validLocation, values.latitude, values.longitude])
 
   return (
     <form className="worker-form" onSubmit={submit} noValidate>
       <FormAlert>{formError}</FormAlert>
       <div className="form-layout">
-        <section className="card form-card" aria-labelledby="about-title">
+        <section className="card form-card form-about" aria-labelledby="about-title">
           <h2 id="about-title"><Briefcase size={19} aria-hidden="true" />{t('profileForm.about')}</h2>
 
           <fieldset className="trade-picker">
@@ -135,12 +141,12 @@ function ProfileFormBody({ editing, trades, profile }) {
 
           <div className={`field ${errors.bio ? 'invalid' : ''}`}>
             <label htmlFor="bio">{t('profileForm.bio')}</label>
-            <textarea id="bio" rows="6" placeholder={t('profileForm.bioPlaceholder')} value={values.bio} onChange={(event) => set('bio', event.target.value)} aria-invalid={Boolean(errors.bio)} />
+            <textarea id="bio" dir="auto" rows="6" placeholder={t('profileForm.bioPlaceholder')} value={values.bio} onChange={(event) => set('bio', event.target.value)} aria-invalid={Boolean(errors.bio)} />
             {errors.bio && <p className="form-error">{errors.bio}</p>}
           </div>
         </section>
 
-        <section className="card form-card" aria-labelledby="area-title">
+        <section className="card form-card form-area" aria-labelledby="area-title">
           <h2 id="area-title"><MapPin size={19} aria-hidden="true" />{t('profileForm.workArea')}</h2>
 
           <div className="consent-note">
@@ -152,37 +158,32 @@ function ProfileFormBody({ editing, trades, profile }) {
           </Button>
           {locationNote && <p className="form-error" role="alert">{t(locationNote)}</p>}
 
-          <div className="coords">
-            <div className="field">
-              <label htmlFor="latitude">{t('profileForm.latitude')}</label>
-              <input id="latitude" dir="ltr" inputMode="decimal" placeholder="36.7213" value={values.latitude} onChange={(event) => set('latitude', event.target.value)} aria-invalid={Boolean(errors.location)} />
-            </div>
-            <div className="field">
-              <label htmlFor="longitude">{t('profileForm.longitude')}</label>
-              <input id="longitude" dir="ltr" inputMode="decimal" placeholder="3.1876" value={values.longitude} onChange={(event) => set('longitude', event.target.value)} aria-invalid={Boolean(errors.location)} />
-            </div>
+          <Suspense fallback={<div className="location-map map">{t('common.loading')}</div>}>
+            <WorkAreaMap position={position} radiusKm={values.radiusKm} onChange={choosePosition} label={t('profileForm.mapLabel', { count: values.radiusKm })} />
+          </Suspense>
+          <div className="map-meta">
+            <small className={`map-hint ${errors.location ? 'invalid' : ''}`}>
+              <MapPin size={14} aria-hidden="true" />
+              {validLocation ? <span dir="ltr">{formatCoordinates(values.latitude, values.longitude)}</span> : t('profileForm.mapHint')}
+            </small>
+            {validLocation && <small className="field-hint">{t('profileForm.mapAdjust')}</small>}
           </div>
           {errors.location && <p className="form-error" role="alert">{errors.location}</p>}
 
-          <div className="map radius-map" role="img" aria-label={t('profileForm.mapLabel', { count: values.radiusKm })}>
-            <span className="map-radius" style={{ width: circle, height: circle }} />
-            <MapPin className="map-pin" size={32} fill="currentColor" stroke="white" aria-hidden="true" />
-            <span className="map-label" dir="ltr">{validLocation ? formatCoordinates(values.latitude, values.longitude) : t('profileForm.noLocation')}</span>
-          </div>
-
           <div className="radius-control">
             <label htmlFor="radius"><Radar size={16} aria-hidden="true" />{t('profile.radius')} <b>{t('common.km', { count: values.radiusKm })}</b></label>
-            <input id="radius" type="range" min={RADIUS_MIN} max={sliderMax} value={values.radiusKm} onChange={(event) => set('radiusKm', Number(event.target.value))} />
+            <RangeSlider id="radius" min={RADIUS_MIN} max={sliderMax} value={values.radiusKm} onChange={(value) => set('radiusKm', value)} />
             <div className="range-scale" aria-hidden="true"><span>{t('common.km', { count: RADIUS_MIN })}</span><span>{t('common.km', { count: sliderMax })}</span></div>
             {errors.radiusKm && <p className="form-error">{errors.radiusKm}</p>}
           </div>
         </section>
-      </div>
 
-      <p className="note"><Info size={18} aria-hidden="true" />{t('profileForm.scoreNote')}</p>
-      <div className="form-footer">
-        <Button variant="outline" to="/worker/profile">{t('common.cancel')}</Button>
-        <Button type="submit" disabled={submitting}>{submitting ? t('common.saving') : editing ? t('profileForm.save') : t('profile.createButton')}</Button>
+        {/* wide screens: the buttons sit under "About you" and the note spans both cards; phones: note, then buttons */}
+        <div className="form-footer form-actions">
+          <Button variant="outline" to="/worker/profile">{t('common.cancel')}</Button>
+          <Button type="submit" disabled={submitting}>{submitting ? t('common.saving') : editing ? t('profileForm.save') : t('profile.createButton')}</Button>
+        </div>
+        <p className="note form-note"><Info size={18} aria-hidden="true" />{t('profileForm.scoreNote')}</p>
       </div>
     </form>
   )

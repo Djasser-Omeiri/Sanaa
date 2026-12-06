@@ -11,8 +11,9 @@ export function StaffHub() {
   const stats = [[Clock, 7, 'Pending posts', 'amber'], [CheckCircle2, 12, 'Approved this week', 'green'], [XCircle, 3, 'Rejected this week', 'red']]
   return (
     <Page title="Staff Hub" subtitle="Moderate worker portfolio posts.">
+      <div className="dash">
       <section className="banner solid"><div><h2>Welcome back, moderator</h2><p>Review new posts so approved work becomes visible to clients.</p></div></section>
-      <div className="grid-3">{stats.map(([Icon, value, label, tone]) => <article className={`card stat stat-${tone}`} key={label}><Icon size={28} /><strong>{value}</strong><span>{label}</span></article>)}</div>
+      <div className="grid-3">{stats.map(([Icon, value, label, tone]) => <article className={`card stat stat-${tone} tone-${tone}`} key={label}><Icon size={28} /><strong>{value}</strong><span>{label}</span></article>)}</div>
       <div className="section-heading"><h2>Oldest pending posts</h2><Button variant="soft" to="/staff/pending">Open queue</Button></div>
       <div className="stack">
         {pending.map((post) => (
@@ -21,6 +22,7 @@ export function StaffHub() {
             <Button to={`/staff/pending/${post.id}`}>Review</Button>
           </article>
         ))}
+      </div>
       </div>
     </Page>
   )

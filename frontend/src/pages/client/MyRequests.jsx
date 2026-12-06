@@ -17,7 +17,7 @@ const loadRequests = async () => {
   return { requests, trades }
 }
 
-function RequestCard({ request, trades }) {
+export function RequestCard({ request, trades }) {
   const { t, i18n } = useTranslation()
   return (
     <article className="card request-card">

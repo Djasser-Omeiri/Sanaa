@@ -34,6 +34,7 @@ def create_request(
         raise NotFound("Trade not found.")
     if len(photos) > MAX_PHOTOS:
         raise ApplicationError(f"A request accepts at most {MAX_PHOTOS} photos.")
+    clean_photos = [strip_metadata(image) for image in photos]  # a bad photo stops everything here
 
     job_request = JobRequest.objects.create(
         client_user_id=client_user_id,
@@ -44,8 +45,8 @@ def create_request(
         general_area=general_area.strip(),
         status=JobRequest.Status.OPEN,
     )
-    for image in photos:
-        RequestPhoto.objects.create(request=job_request, image=strip_metadata(image))
+    for image in clean_photos:
+        RequestPhoto.objects.create(request=job_request, image=image)
     return job_request
 
 

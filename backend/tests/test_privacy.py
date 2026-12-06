@@ -184,12 +184,62 @@ def test_stripping_keeps_the_picture_in_every_accepted_format(image_format):
         assert clean.convert("RGB").getpixel((0, 0))[0] > 150  # still red
 
 
-def test_stripping_keeps_palette_images_and_leaves_other_files_alone():
+def test_stripping_keeps_palette_images():
     from common.images import strip_metadata
 
     buffer = BytesIO()
     Image.new("P", (8, 8)).save(buffer, format="PNG")
     with Image.open(strip_metadata(SimpleUploadedFile("p.png", buffer.getvalue()))) as clean:
         assert clean.size == (8, 8)
-    not_image = SimpleUploadedFile("notes.txt", b"not an image")
-    assert strip_metadata(not_image) is not_image
+
+
+def damaged_jpeg_with_gps(cut: int) -> bytes:
+    """A phone photo with a GPS position, cut short like an interrupted upload."""
+    exif = Image.Exif()
+    gps = exif.get_ifd(0x8825)
+    gps[1], gps[2], gps[3], gps[4] = "N", (36.0, 45.0, 13.7), "E", (3.0, 3.0, 32.0)
+    buffer = BytesIO()
+    Image.new("RGB", (400, 300), "navy").save(buffer, format="JPEG", exif=exif)
+    return buffer.getvalue()[:-cut]
+
+
+@pytest.mark.parametrize("cut", [1, 200])
+def test_a_photo_that_cannot_be_re_encoded_is_rejected_never_stored_as_it_is(cut):
+    from common.exceptions import ApplicationError
+    from common.images import strip_metadata
+
+    upload = SimpleUploadedFile("t.jpg", damaged_jpeg_with_gps(cut), content_type="image/jpeg")
+    with pytest.raises(ApplicationError):
+        strip_metadata(upload)
+
+
+def test_a_file_that_is_not_a_supported_image_is_rejected():
+    from common.exceptions import ApplicationError
+    from common.images import strip_metadata
+
+    with pytest.raises(ApplicationError):
+        strip_metadata(SimpleUploadedFile("notes.txt", b"not an image"))
+
+
+def test_the_api_answers_400_for_a_damaged_photo_and_stores_nothing(settings):
+    from apps.jobs.models import JobRequest
+
+    before = JobRequest.objects.count()
+    response = login(AMINE).post(
+        reverse("request-create"),
+        {
+            "trade_id": 1,
+            "description": "A damaged photo.",
+            "latitude": "36.753800",
+            "longitude": "3.058900",
+            "general_area": "Bab Ezzouar",
+            "photos": [
+                jpeg_with_gps("good.jpg"),
+                SimpleUploadedFile("bad.jpg", damaged_jpeg_with_gps(1), content_type="image/jpeg"),
+            ],
+        },
+        format="multipart",
+    )
+    assert response.status_code == 400, response.content
+    assert JobRequest.objects.count() == before  # no request without its photos
+    assert not list(settings.MEDIA_ROOT.rglob("*.jpg"))  # no file left on the disk

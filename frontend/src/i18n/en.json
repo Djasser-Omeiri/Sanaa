@@ -377,7 +377,29 @@
     "showPortfolio_other": "Show portfolio ({{count}} posts)",
     "hidePortfolio": "Hide portfolio",
     "noPortfolio": "No approved portfolio posts",
-    "notYours": "This request is not yours."
+    "notYours": "This request is not yours.",
+    "confirm": {
+      "button": "Confirm this worker",
+      "question": "Confirm {{name}} for this job? The other applicants will be told they were not selected. This cannot be undone.",
+      "yes": "Yes, confirm",
+      "note": "Compare the applicants, call them if you want, then confirm the one you choose."
+    },
+    "complete": {
+      "hint": "When the work is done, mark the job as completed. You can then rate the worker.",
+      "button": "Mark job as completed",
+      "question": "Is the work finished? This closes the request and cannot be undone.",
+      "yes": "Yes, it is completed"
+    },
+    "review": {
+      "hint": "How did {{name}} do? Your rating helps other clients choose.",
+      "button": "Rate the worker",
+      "done": "You reviewed this worker. Thank you!"
+    },
+    "notices": {
+      "confirmed": "Worker confirmed. You can now call them to arrange the job.",
+      "completed": "The job is marked as completed.",
+      "reviewed": "Thank you, your review was sent."
+    }
   },
   "applications": {
     "title": "My applications",
@@ -435,5 +457,86 @@
     "postsPending": "Posts in review",
     "latestNearby": "Latest nearby requests",
     "viewAll": "View all"
+  },
+  "review": {
+    "title": "Rate the worker",
+    "subtitle": "Share how the job went.",
+    "backToRequest": "Back to the request",
+    "rateName": "Rate {{name}}",
+    "ratingLabel": "Your rating",
+    "stars_one": "{{count}} star",
+    "stars_other": "{{count}} stars",
+    "pick": "Tap a star",
+    "words": {
+      "1": "Poor",
+      "2": "Fair",
+      "3": "Good",
+      "4": "Very good",
+      "5": "Excellent"
+    },
+    "ratingRequired": "Choose a rating from 1 to 5 stars.",
+    "comment": "Comment",
+    "optional": "(optional)",
+    "commentPlaceholder": "Was the work done well and on time?",
+    "publicNote": "Your rating and comment appear on the worker's public profile. You can review a job only once.",
+    "submit": "Send my review",
+    "notYetTitle": "Not ready for a review",
+    "notYetText": "You can rate the worker once the job is marked as completed.",
+    "alreadyTitle": "Already reviewed",
+    "alreadyText": "You already sent a review for this job."
+  },
+  "staff": {
+    "hubSubtitle": "Moderate worker portfolio posts.",
+    "welcomeText": "Review new posts so that approved work becomes visible to clients.",
+    "stats": {
+      "pending": "Waiting for review",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "oldest": "Oldest posts in the queue",
+    "openQueue": "Open the queue",
+    "review": "Review",
+    "view": "View",
+    "seeHistory": "See the review history",
+    "emptyTitle": "All caught up",
+    "emptyText": "No post is waiting for a review right now.",
+    "pendingTitle": "Pending posts",
+    "pendingSubtitle": "Posts waiting for a decision, oldest first.",
+    "queueCount_one": "{{count}} post waiting",
+    "queueCount_other": "{{count}} posts waiting",
+    "photoCount_one": "{{count}} photo",
+    "photoCount_other": "{{count}} photos",
+    "sentOn": "Sent on {{date}}",
+    "decidedOn": "Decided on {{date}}",
+    "reviewTitle": "Post review",
+    "reviewSubtitle": "Check the post and its photos before you decide.",
+    "backToQueue": "Back to the queue",
+    "backToHistory": "Back to the history",
+    "notFound": "This post does not exist.",
+    "openPhoto": "Open the photo in full size",
+    "checkList": "Approve only real work by the worker: clear photos, a description that matches, and no phone number, address or personal data.",
+    "decision": "Decision",
+    "decisionHint": "Approved posts become visible to clients. Rejected posts go back to the worker with your reason.",
+    "approve": "Approve the post",
+    "or": "or",
+    "reason": "Rejection reason",
+    "reasonPlaceholder": "Explain what the worker should fix…",
+    "reasonRequired": "Write the reason so the worker knows what to fix.",
+    "reject": "Reject the post",
+    "rejectHint": "The worker sees the reason and can edit and resend the post.",
+    "alreadyDecided": "This post was already decided by another staff member. Go back to the queue to see the current posts.",
+    "notices": {
+      "approved": "Post approved. It is now visible to clients.",
+      "rejected": "Post rejected. The worker will see your reason."
+    },
+    "historyTitle": "Review history",
+    "historySubtitle": "Posts that were already approved or rejected, latest first.",
+    "filters": {
+      "all": "All",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "historyEmptyTitle": "No decisions yet",
+    "historyEmptyText": "Approved and rejected posts will appear here."
   }
 }

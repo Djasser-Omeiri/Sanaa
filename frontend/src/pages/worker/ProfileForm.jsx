@@ -179,11 +179,11 @@ function ProfileFormBody({ editing, trades, profile }) {
         </section>
 
         {/* wide screens: the buttons sit under "About you" and the note spans both cards; phones: note, then buttons */}
-        <div className="form-footer form-actions">
+        <div className="form-footer profile-actions">
           <Button variant="outline" to="/worker/profile">{t('common.cancel')}</Button>
           <Button type="submit" disabled={submitting}>{submitting ? t('common.saving') : editing ? t('profileForm.save') : t('profile.createButton')}</Button>
         </div>
-        <p className="note form-note"><Info size={18} aria-hidden="true" />{t('profileForm.scoreNote')}</p>
+        <p className="note profile-note"><Info size={18} aria-hidden="true" />{t('profileForm.scoreNote')}</p>
       </div>
     </form>
   )

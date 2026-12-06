@@ -68,3 +68,28 @@ p.status-line { font-size: 13px; font-weight: 500; }
 .action-tile b { font-size: 15px; }
 .action-icon { display: grid; width: 48px; height: 48px; flex: none; place-items: center; border-radius: 14px; background: var(--soft); color: var(--blue); }
 @media (max-width: 1100px) { .action-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; } }
+
+/* Request detail: next step with the confirmed worker (complete the job, then review) */
+.next-step { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-top: 14px; border-top: 1px solid #e9edf5; }
+.next-step > p { font-size: 13px; }
+.done-line { display: flex; align-items: center; gap: 8px; color: var(--green) !important; font-weight: 500; }
+.done-line svg { flex: none; color: var(--star); fill: var(--star); }
+
+/* Review form (FP10) */
+.review-card { display: flex; width: min(100%, 620px); flex-direction: column; gap: 18px; margin-inline: auto; padding: 28px; }
+.review-who { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.review-who h2 { font-size: 21px; }
+.rating-picker { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; color: #c8d1e0; }
+.rating-picker label { position: relative; display: grid; padding: 2px; border-radius: 10px; cursor: pointer; transition: transform 0.15s, color 0.15s; }
+.rating-picker label.on { color: var(--star); }
+.rating-picker label:hover { transform: scale(1.12); }
+.rating-picker input { position: absolute; opacity: 0; pointer-events: none; }
+.rating-picker label:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
+.rating-word { width: 100%; color: var(--navy); font-size: 14px; text-align: center; }
+@media (max-width: 760px) {
+  .review-card { padding: 20px 16px; }
+  .rating-picker svg { width: 32px; height: 32px; }
+  .review-card .form-footer { flex-direction: column-reverse; }
+  .review-card .form-footer .btn, .next-step .btn { width: 100%; }
+}
+

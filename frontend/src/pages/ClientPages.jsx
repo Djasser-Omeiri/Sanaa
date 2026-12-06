@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { CircleCheck, ImagePlus, LocateFixed, ShieldCheck, Star, X } from 'lucide-react'
+import { Navigate } from 'react-router-dom'
+import { CircleCheck, ImagePlus, LocateFixed, ShieldCheck, X } from 'lucide-react'
 import { Page } from '../components/AppLayout.jsx'
-import { Avatar, Button, Field } from '../components/ui.jsx'
+import { Button, Field } from '../components/ui.jsx'
 import { createRequest, getTrades } from '../api/requests.js'
 import { buildRequestFormData, checkPhotos, MAX_PHOTOS, mapServerErrors, validateRequestForm } from '../utils/requestForm.js'
 
@@ -203,23 +203,4 @@ export function PostRequest() {
 // The location is now chosen inside the "Post a job request" form (task E1.2).
 export function LocationPicker() {
   return <Navigate to="/client/requests/new" replace />
-}
-
-export function RateReview() {
-  const { id } = useParams()
-  const navigate = useNavigate()
-  const [rating, setRating] = useState(4)
-  const close = () => navigate(`/client/requests/${id}`)
-  return (
-    <div className="overlay">
-      <form className="modal center" role="dialog" aria-modal="true" aria-labelledby="review-title" onSubmit={(event) => { event.preventDefault(); close() }}>
-        <Avatar initials="AB" size="lg" />
-        <h2 id="review-title">Rate Ahmed Belkacem</h2>
-        <p>Plumber · Kitchen sink repair</p>
-        <div className="rating-input">{[1, 2, 3, 4, 5].map((n) => <button type="button" key={n} aria-label={`${n} stars`} onClick={() => setRating(n)}><Star size={34} fill={n <= rating ? 'currentColor' : 'none'} /></button>)}</div>
-        <Field label="Comment (optional)"><textarea rows="4" placeholder="Share your experience..." /></Field>
-        <div className="form-actions"><Button variant="outline" onClick={close}>Cancel</Button><Button type="submit">Submit review</Button></div>
-      </form>
-    </div>
-  )
 }

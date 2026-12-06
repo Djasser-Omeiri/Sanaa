@@ -46,3 +46,15 @@ export function listMyApplications() {
 export function getRequest(requestId) {
   return apiRequest(`requests/${requestId}`)
 }
+
+// ---- confirm and complete (E3.1) ----
+
+// The owner chooses one applicant: the request becomes worker_confirmed, the others not_selected (C3.1).
+export function confirmWorker(requestId, applicationId) {
+  return apiRequest(`requests/${requestId}/confirm/${applicationId}`, { method: 'POST' })
+}
+
+// The owner marks the job as done once a worker is confirmed; then they can review the worker (C3.3).
+export function completeRequest(requestId) {
+  return apiRequest(`requests/${requestId}/complete`, { method: 'POST' })
+}

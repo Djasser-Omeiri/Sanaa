@@ -5,10 +5,11 @@ import { AppLayout } from './components/AppLayout.jsx'
 import Login from './pages/auth/Login.jsx'
 import Register from './pages/auth/Register.jsx'
 import { Home } from './pages/PublicPages.jsx'
-import { LocationPicker, PostRequest, RateReview } from './pages/ClientPages.jsx'
+import { LocationPicker, PostRequest } from './pages/ClientPages.jsx'
 import { ClientWorkerPage } from './pages/client/WorkerPublicPage.jsx'
 import MyRequests from './pages/client/MyRequests.jsx'
 import ClientRequestDetail from './pages/client/RequestDetail.jsx'
+import ReviewForm from './pages/client/ReviewForm.jsx'
 import WorkerDashboard from './pages/worker/Dashboard.jsx'
 import ClientDashboard from './pages/client/Dashboard.jsx'
 import MyApplications from './pages/worker/MyApplications.jsx'
@@ -18,13 +19,16 @@ import WorkerRequestDetail from './pages/worker/RequestDetail.jsx'
 import MyProfile from './pages/worker/MyProfile.jsx'
 import PostForm from './pages/worker/PostForm.jsx'
 import ProfileForm from './pages/worker/ProfileForm.jsx'
-import { PendingPosts, PostReview, ReviewHistory, StaffHub } from './pages/StaffPages.jsx'
+import StaffDashboard from './pages/staff/Dashboard.jsx'
+import PendingPosts from './pages/staff/PendingPosts.jsx'
+import PostReview from './pages/staff/PostReview.jsx'
+import ReviewHistory from './pages/staff/ReviewHistory.jsx'
 
 const SCREENS = {
   Public: [['/', 'Home'], ['/login', 'Login'], ['/register', 'Register']],
   Client: [['/client', 'Client Hub'], ['/client/workers', 'Browse workers'], ['/client/workers/3', 'Worker public profile'], ['/client/requests/new', 'Post a job request'], ['/client/requests/new/location', 'Location picker'], ['/client/requests', 'My job requests'], ['/client/requests/1', 'Request detail + applicants'], ['/client/requests/1/review', 'Rate & review worker']],
   Worker: [['/worker', 'Dashboard'], ['/worker/profile', 'My profile & portfolio'], ['/worker/profile/create', 'Create profile'], ['/worker/profile/edit', 'Edit profile'], ['/worker/profile/posts/new', 'Add portfolio post'], ['/worker/profile/posts/3/edit', 'Edit rejected post'], ['/worker/nearby', 'Nearby requests'], ['/worker/nearby/11', 'Request detail'], ['/worker/applications', 'My applications']],
-  Staff: [['/staff', 'Staff Hub'], ['/staff/pending', 'Pending posts'], ['/staff/pending/1', 'Post review'], ['/staff/history', 'Review history']],
+  Staff: [['/staff', 'Staff Hub'], ['/staff/pending', 'Pending posts'], ['/staff/pending/1', 'Post review'], ['/staff/history', 'Review history'], ['/staff/history/1', 'Decided post']],
 }
 
 // Lists every screen for the team. Role screens ask for login first (demo accounts in mock mode).
@@ -59,7 +63,6 @@ export default function App() {
 
           <Route element={<RequireRole role="client" />}>
             <Route path="/client/requests/new/location" element={<LocationPicker />} />
-            <Route path="/client/requests/:id/review" element={<RateReview />} />
             <Route path="/client" element={<AppLayout role="client" />}>
               <Route index element={<ClientDashboard />} />
               <Route path="workers" element={<SearchWorkers />} />
@@ -67,6 +70,7 @@ export default function App() {
               <Route path="requests" element={<MyRequests />} />
               <Route path="requests/new" element={<PostRequest />} />
               <Route path="requests/:id" element={<ClientRequestDetail />} />
+              <Route path="requests/:id/review" element={<ReviewForm />} />
             </Route>
           </Route>
 
@@ -86,10 +90,11 @@ export default function App() {
 
           <Route element={<RequireRole role="staff" />}>
             <Route path="/staff" element={<AppLayout role="staff" />}>
-              <Route index element={<StaffHub />} />
+              <Route index element={<StaffDashboard />} />
               <Route path="pending" element={<PendingPosts />} />
               <Route path="pending/:id" element={<PostReview />} />
               <Route path="history" element={<ReviewHistory />} />
+              <Route path="history/:id" element={<PostReview />} />
             </Route>
           </Route>
 

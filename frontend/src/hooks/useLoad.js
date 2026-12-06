@@ -18,5 +18,7 @@ export function useLoad(loader) {
     setResult({ status: 'loading' })
     setAttempt((count) => count + 1)
   }
-  return { ...result, retry }
+  // Loads again but keeps the current data on screen until the new data arrives (after an action).
+  const reload = () => setAttempt((count) => count + 1)
+  return { ...result, retry, reload }
 }

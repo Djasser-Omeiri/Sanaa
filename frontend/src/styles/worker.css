@@ -67,8 +67,8 @@
 .form-layout { grid-template-areas: 'about area' 'actions area' 'note note'; grid-template-rows: auto 1fr auto; }
 .form-about { grid-area: about; }
 .form-area { grid-area: area; gap: 14px; }
-.form-actions { grid-area: actions; align-self: start; }
-.form-note { grid-area: note; }
+.profile-actions { grid-area: actions; align-self: start; }
+.profile-note { grid-area: note; }
 /* desktop: the page fills at least the screen height and the spare space sits above the note, so the note
    keeps a fixed gap (the page's bottom padding) from the bottom of the screen; with no spare space it just follows the cards */
 @media (min-width: 1101px) {

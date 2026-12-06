@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { Bell, CircleCheck, Clipboard, FilePlus, HelpCircle, ImagePlus, LocateFixed, MessageSquare, Search, Settings, ShieldCheck, Star, User, Wrench, X } from 'lucide-react'
+import { CircleCheck, ImagePlus, LocateFixed, ShieldCheck, Star, X } from 'lucide-react'
 import { Page } from '../components/AppLayout.jsx'
 import { Avatar, Button, Field } from '../components/ui.jsx'
 import { createRequest, getTrades } from '../api/requests.js'
@@ -9,27 +9,6 @@ import { buildRequestFormData, checkPhotos, MAX_PHOTOS, mapServerErrors, validat
 
 // The map library is big, so it is loaded only when the "Post a request" page opens.
 const LocationMap = lazy(() => import('../components/LocationMap.jsx'))
-
-export function ClientHub() {
-  const actions = [
-    [Search, 'Search Workers', 'Find qualified workers for your needs', 'Search Now', '/client/workers'],
-    [FilePlus, 'Post a Request', 'Publish your job request', 'Post Request', '/client/requests/new'],
-    [Clipboard, 'Follow Requests', 'Track the status of your job requests', 'View Requests', '/client/requests'],
-  ]
-  const quick = [[User, 'My Profile'], [Bell, 'Notifications'], [MessageSquare, 'Messages'], [HelpCircle, 'Help & Support'], [Settings, 'Settings']]
-  return (
-    <Page title="Client Hub">
-      <section className="banner"><div><h2>Welcome to SANAA 👋</h2><p>Find skilled workers near you and manage your requests easily</p></div><Wrench size={92} /></section>
-      <div className="grid-3">
-        {actions.map(([Icon, title, text, cta, to]) => (
-          <article className="card action-card" key={title}><Icon size={44} /><h3>{title}</h3><p>{text}</p><Button to={to}>{cta} →</Button></article>
-        ))}
-      </div>
-      <h2 className="section-title">Quick Access</h2>
-      <div className="quick-grid">{quick.map(([Icon, label]) => <button type="button" className="card" key={label}><Icon size={38} />{label}</button>)}</div>
-    </Page>
-  )
-}
 
 export function PostRequest() {
   const { t } = useTranslation()
@@ -158,7 +137,7 @@ export function PostRequest() {
             {error('tradeId')}
           </Field>
           <Field label={t('postRequest.description')}>
-            <textarea rows="5" maxLength={2000} value={form.description} onChange={update('description')} placeholder={t('postRequest.descriptionPlaceholder')} aria-invalid={Boolean(errors.description)} />
+            <textarea dir="auto" rows="5" maxLength={2000} value={form.description} onChange={update('description')} placeholder={t('postRequest.descriptionPlaceholder')} aria-invalid={Boolean(errors.description)} />
             {error('description')}
           </Field>
           <div className="field">
@@ -205,7 +184,7 @@ export function PostRequest() {
             {error('location')}
           </div>
           <Field label={t('postRequest.generalArea')}>
-            <input maxLength={120} value={form.generalArea} onChange={update('generalArea')} placeholder={t('postRequest.generalAreaPlaceholder')} aria-invalid={Boolean(errors.generalArea)} />
+            <input dir="auto" maxLength={120} value={form.generalArea} onChange={update('generalArea')} placeholder={t('postRequest.generalAreaPlaceholder')} aria-invalid={Boolean(errors.generalArea)} />
             {error('generalArea')}
           </Field>
           <p className="note"><ShieldCheck size={18} />{t('postRequest.privacyNote')}</p>

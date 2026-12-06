@@ -1,0 +1,54 @@
+/*
+ * Colourful dashboards (client, worker, staff home pages).
+ * Every rule is scoped to the .dash wrapper, so this file only changes the dashboards.
+ * To go back to the plain look: delete the `import './styles/dashboard-theme.css'` line in main.jsx.
+ */
+
+/* Tile colours: each tile sets --tone (main colour) and --tone-soft (light tint) */
+.dash { --tone: #0866e8; --tone-soft: #e3eefe; }
+.dash .tone-blue { --tone: #0866e8; --tone-soft: #e3eefe; }
+.dash .tone-deep { --tone: #0b3d91; --tone-soft: #e1e9f7; }
+.dash .tone-sky { --tone: #0284c7; --tone-soft: #e0f2fe; }
+.dash .tone-navy { --tone: #0b2858; --tone-soft: #e1e7f2; }
+.dash .tone-green { --tone: #12a150; --tone-soft: #dcf7e7; }
+.dash .tone-amber { --tone: #e0820a; --tone-soft: #fff1dc; }
+.dash .tone-red { --tone: #e02424; --tone-soft: #fde4e4; }
+
+/* Welcome banner: deep blue gradient with soft light circles */
+.dash .banner { position: relative; overflow: hidden; isolation: isolate; min-height: 170px; background: linear-gradient(120deg, #0b2858 0%, #0a4fb8 45%, #0866e8 75%, #3b8bff 100%); box-shadow: 0 18px 40px rgb(8 102 232 / 26%); }
+.dash .banner h2, .dash .banner p { color: #fff; }
+.dash .banner p { max-width: 560px; margin-top: 4px; opacity: 0.86; }
+.dash .banner::before, .dash .banner::after { position: absolute; z-index: -1; border-radius: 50%; content: ''; pointer-events: none; }
+.dash .banner::before { top: -110px; inset-inline-end: -70px; width: 320px; height: 320px; background: radial-gradient(circle, rgb(255 255 255 / 24%), rgb(255 255 255 / 0%) 70%); }
+.dash .banner::after { bottom: -130px; inset-inline-end: 170px; width: 250px; height: 250px; border: 38px solid rgb(255 255 255 / 7%); }
+
+/* Client action tiles: solid blue gradients */
+.dash .action-tile { position: relative; overflow: hidden; isolation: isolate; border: 0; background: linear-gradient(135deg, var(--tone), color-mix(in srgb, var(--tone) 62%, #0b2858)); box-shadow: 0 10px 24px color-mix(in srgb, var(--tone) 28%, transparent); }
+.dash .action-tile:hover { box-shadow: 0 16px 32px color-mix(in srgb, var(--tone) 38%, transparent); }
+.dash .action-tile b { color: #fff; }
+.dash .action-tile small { color: rgb(255 255 255 / 82%); }
+.dash .action-icon { background: rgb(255 255 255 / 18%); color: #fff; }
+.dash .action-tile::after { position: absolute; z-index: -1; bottom: -46px; inset-inline-end: -34px; width: 130px; height: 130px; border-radius: 50%; background: rgb(255 255 255 / 10%); content: ''; }
+
+/* Stat tiles: tinted background, coloured top line, filled icon badge */
+.dash .stat { position: relative; overflow: hidden; isolation: isolate; border-color: color-mix(in srgb, var(--tone) 20%, #fff); background: linear-gradient(160deg, var(--tone-soft) 0%, #fff 72%); }
+.dash .stat::before { position: absolute; top: 0; inset-inline: 0; height: 4px; background: var(--tone); content: ''; }
+.dash .stat::after { position: absolute; z-index: -1; top: -34px; inset-inline-end: -34px; width: 110px; height: 110px; border: 16px solid color-mix(in srgb, var(--tone) 9%, transparent); border-radius: 50%; content: ''; }
+.dash .stat > svg { box-sizing: content-box; padding: 10px; border-radius: 14px; background: var(--tone); color: #fff; box-shadow: 0 6px 14px color-mix(in srgb, var(--tone) 32%, transparent); }
+.dash .stat strong { margin-top: 8px; color: var(--tone); }
+.dash .stat span { color: var(--navy); font-weight: 500; }
+
+/* Section titles get a blue accent bar */
+.dash .section-heading h2 { display: flex; align-items: center; gap: 10px; }
+.dash .section-heading h2::before { width: 6px; height: 22px; flex: none; border-radius: 3px; background: linear-gradient(#0866e8, #3b8bff); content: ''; }
+
+/* Latest requests: blue accent on the start side, lift on hover */
+.dash .request-card, .dash .nearby-card, .dash .list-card { border-inline-start: 4px solid var(--blue); transition: box-shadow 0.15s, transform 0.15s; }
+.dash .request-card:hover, .dash .nearby-card:hover, .dash .list-card:hover { box-shadow: 0 10px 26px rgb(11 40 88 / 10%); transform: translateY(-2px); }
+
+@media (max-width: 760px) {
+  .dash .banner { min-height: 0; }
+  .dash .banner::after { inset-inline-end: 40px; }
+  .dash .stat > svg { padding: 8px; border-radius: 12px; }
+  .dash .stats-grid.three .stat > svg { width: 20px; height: 20px; }
+}

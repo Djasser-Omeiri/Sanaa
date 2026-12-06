@@ -7,33 +7,28 @@ import { useAuth } from '../auth/AuthContext.js'
 import { initialsOf } from '../utils/format.js'
 import { Avatar, LanguagePill, Logo } from './ui.jsx'
 
+// [path, full label (sidebar), short label (phone bottom bar), icon]
 const NAV = {
-  client: {
-    items: [
-      ['/client', 'menu.dashboard', LayoutDashboard],
-      ['/client/workers', 'menu.findWorkers', Search],
-      ['/client/requests', 'menu.myRequests', ClipboardList],
-    ],
-  },
-  worker: {
-    items: [
-      ['/worker', 'menu.dashboard', LayoutDashboard],
-      ['/worker/profile', 'menu.myProfile', User],
-      ['/worker/nearby', 'menu.nearby', MapPin],
-      ['/worker/applications', 'menu.myApplications', Send],
-    ],
-  },
-  staff: {
-    items: [
-      ['/staff', 'menu.dashboard', LayoutDashboard],
-      ['/staff/pending', 'menu.pendingPosts', FileCheck],
-      ['/staff/history', 'menu.reviewHistory', Clock],
-    ],
-  },
+  client: [
+    ['/client', 'menu.dashboard', 'menu.short.home', LayoutDashboard],
+    ['/client/workers', 'menu.findWorkers', 'menu.short.search', Search],
+    ['/client/requests', 'menu.myRequests', 'menu.short.requests', ClipboardList],
+  ],
+  worker: [
+    ['/worker', 'menu.dashboard', 'menu.short.home', LayoutDashboard],
+    ['/worker/profile', 'menu.myProfile', 'menu.short.profile', User],
+    ['/worker/nearby', 'menu.nearby', 'menu.short.nearby', MapPin],
+    ['/worker/applications', 'menu.myApplications', 'menu.short.applications', Send],
+  ],
+  staff: [
+    ['/staff', 'menu.dashboard', 'menu.short.home', LayoutDashboard],
+    ['/staff/pending', 'menu.pendingPosts', 'menu.short.pending', FileCheck],
+    ['/staff/history', 'menu.reviewHistory', 'menu.short.history', Clock],
+  ],
 }
 
+// Desktop: a sidebar. Phones: the same links become a bottom tab bar (styles/global.css).
 export function AppLayout({ role }) {
-  const { items } = NAV[role]
   const { logout } = useAuth()
   const { t } = useTranslation()
   // The JWT has no name, so the avatar initials come from GET me.
@@ -48,30 +43,43 @@ export function AppLayout({ role }) {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <span className="sidebar-logo"><Logo /></span>
-        <nav aria-label="Main">
-          {items.map(([to, label, Icon]) => (
-            <NavLink key={to} to={to} end={to.split('/').length === 2}>
-              <Icon size={22} /><span>{t(label)}</span>
+        <Link className="sidebar-logo" to={`/${role}`} title={t('menu.dashboard')}><Logo /></Link>
+        <nav aria-label={t('menu.label')}>
+          {NAV[role].map(([to, label, short, Icon]) => (
+            <NavLink key={to} to={to} end={to.split('/').length === 2} title={t(label)} aria-label={t(label)}>
+              <span className="nav-icon"><Icon size={22} aria-hidden="true" /></span>
+              <span className="nav-label">{t(label)}</span>
+              <span className="nav-short">{t(short)}</span>
             </NavLink>
           ))}
+          <button type="button" className="logout" onClick={logout} title={t('nav.logout')} aria-label={t('nav.logout')}>
+            <span className="nav-icon"><LogOut size={22} aria-hidden="true" /></span>
+            <span className="nav-label">{t('nav.logout')}</span>
+            <span className="nav-short">{t('nav.logout')}</span>
+          </button>
         </nav>
-        <button type="button" className="logout" onClick={logout}><LogOut size={22} /><span>{t('nav.logout')}</span></button>
       </aside>
-      <main className="main"><Outlet context={{ initials, me }} /></main>
+      <main className="main"><Outlet context={{ initials, me, role }} /></main>
     </div>
   )
 }
 
 export function Page({ title, subtitle, back, actions, children }) {
-  const { initials, me } = useOutletContext()
+  const { initials, me, role } = useOutletContext()
+  const { t } = useTranslation()
   return (
     <>
       <header className="topbar">
-        <div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
-        <div className="topbar-actions">{actions}<LanguagePill compact /><span title={me?.full_name}><Avatar initials={initials} size="sm" /></span></div>
+        <div className="topbar-title"><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
+        <div className="topbar-actions">
+          {/* on phones the sidebar is gone, so the app bar shows the logo */}
+          <Link className="topbar-logo" to={`/${role}`} title={t('menu.dashboard')}><Logo /></Link>
+          {actions}
+          <LanguagePill compact />
+          <span title={me?.full_name}><Avatar initials={initials} size="sm" /></span>
+        </div>
       </header>
-      {back && <Link className="back-link" to={back.to}><ArrowLeft size={20} />{back.label}</Link>}
+      {back && <Link className="back-link" to={back.to}><ArrowLeft size={20} aria-hidden="true" />{back.label}</Link>}
       {children}
     </>
   )

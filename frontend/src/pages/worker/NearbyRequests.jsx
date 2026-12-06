@@ -5,7 +5,7 @@ import { listNearbyRequests } from '../../api/requests.js'
 import { getMyProfile } from '../../api/workers.js'
 import { Page } from '../../components/AppLayout.jsx'
 import { EmptyState, ErrorState, LoadingState } from '../../components/StatusViews.jsx'
-import { Badge, Button, StatusBadge } from '../../components/ui.jsx'
+import { Badge, Button, RangeSlider, StatusBadge } from '../../components/ui.jsx'
 import { useLoad } from '../../hooks/useLoad.js'
 import { loadTrades, tradeName } from '../../hooks/useTrades.js'
 import { formatDate } from '../../utils/format.js'
@@ -56,7 +56,7 @@ function NearbyList({ profile, trades }) {
       <form className="card filters-bar" onSubmit={(event) => { event.preventDefault(); setSearchedRadius(radius) }}>
         <div className="radius-control grow">
           <label htmlFor="nearby-radius"><Radar size={16} aria-hidden="true" />{t('nearby.radius')} <b>{t('common.km', { count: radius })}</b></label>
-          <input id="nearby-radius" type="range" min={RADIUS_MIN} max={sliderMax} value={radius} onChange={(event) => setRadius(Number(event.target.value))} />
+          <RangeSlider id="nearby-radius" min={RADIUS_MIN} max={sliderMax} value={radius} onChange={setRadius} />
         </div>
         <div className="chip-row">{profile.trades.map((trade) => <Badge key={trade.id} tone="navy">{trade.name}</Badge>)}</div>
         <Button type="submit" disabled={radius === searchedRadius && status !== 'error'}><Search size={16} aria-hidden="true" />{t('nearby.search')}</Button>

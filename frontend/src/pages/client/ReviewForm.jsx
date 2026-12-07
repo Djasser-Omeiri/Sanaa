@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Send, Star } from 'lucide-react'
 import { getRequest } from '../../api/requests.js'
-import { createReview, rememberReviewed, wasReviewed } from '../../api/reviews.js'
+import { createReview, getRequestReview } from '../../api/reviews.js'
 import { Page } from '../../components/AppLayout.jsx'
 import { EmptyState, ErrorState, FormAlert, LoadingState } from '../../components/StatusViews.jsx'
 import { Avatar, Button } from '../../components/ui.jsx'
@@ -49,11 +49,8 @@ function ReviewFormBody({ request, trades }) {
     setError('')
     try {
       await createReview(request.id, { rating, comment })
-      rememberReviewed(request.id)
       navigate(back, { state: { notice: 'ownerRequest.notices.reviewed' } })
     } catch (err) {
-      // 409 "already has a review": remember it so the detail page stops offering the form
-      if (err.status === 409 && /review/i.test(err.message)) rememberReviewed(request.id)
       setError(err.fields?.rating ?? err.fields?.comment ?? err.message)
       setSending(false)
     }
@@ -86,7 +83,10 @@ function ReviewFormBody({ request, trades }) {
 export default function ReviewForm() {
   const { t } = useTranslation()
   const { id } = useParams()
-  const loader = useCallback(() => Promise.all([getRequest(id), loadTrades()]).then(([request, trades]) => ({ request, trades })), [id])
+  const loader = useCallback(() => Promise.all([getRequest(id), loadTrades()]).then(async ([found, trades]) => {
+    const review = found.view === 'owner' && found.status === 'completed' ? await getRequestReview(id) : null
+    return { request: { ...found, review }, trades }
+  }), [id])
   const { status, data, error, retry } = useLoad(loader)
 
   let content
@@ -95,7 +95,7 @@ export default function ReviewForm() {
   else if (data.request.view !== 'owner') content = <ErrorState error={{ message: t('ownerRequest.notYours') }} />
   else if (data.request.status !== 'completed' || !data.request.confirmed_worker) {
     content = <EmptyState icon={Star} title={t('review.notYetTitle')} text={t('review.notYetText')} action={<Button variant="soft" to={`/client/requests/${id}`}>{t('review.backToRequest')}</Button>} />
-  } else if (data.request.review || wasReviewed(id)) {
+  } else if (data.request.review) {
     content = <EmptyState icon={Star} title={t('review.alreadyTitle')} text={t('review.alreadyText')} action={<Button variant="soft" to={`/client/requests/${id}`}>{t('review.backToRequest')}</Button>} />
   } else content = <ReviewFormBody request={data.request} trades={data.trades} />
 

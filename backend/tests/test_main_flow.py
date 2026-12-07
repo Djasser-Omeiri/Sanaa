@@ -179,11 +179,18 @@ def test_main_flow_from_request_to_review_and_score(make_actor):
     # Only the client who owns the request can review, once, after completion.
     assert outsider.http.post(review_url, {"rating": 5}, format="json").status_code == 403
     assert client.http.post(review_url, {"rating": 6}, format="json").status_code == 400
+    # Before the review: 404 for the owner (so the app shows the form), 403 for anyone else.
+    assert client.http.get(review_url).status_code == 404
+    assert outsider.http.get(review_url).status_code == 403
     created = client.http.post(
         review_url, {"rating": 5, "comment": "Fast and clean."}, format="json"
     )
     assert created.status_code == 201, created.data
     assert client.http.post(review_url, {"rating": 4}, format="json").status_code == 409
+    # After: the owner can read it back, from any device.
+    mine = client.http.get(review_url)
+    assert mine.status_code == 200 and mine.data["rating"] == 5
+    assert outsider.http.get(review_url).status_code == 403
 
     # The public page shows the score and the portfolio, and never a phone number.
     public = outsider.http.get(reverse("public-worker-profile", args=[worker.profile_id]))

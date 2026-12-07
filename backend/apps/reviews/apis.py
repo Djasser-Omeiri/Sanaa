@@ -47,6 +47,14 @@ class ReviewPageSerializer(serializers.Serializer):
 class CreateReviewApi(APIView):
     permission_classes = [IsClient]
 
+    @extend_schema(operation_id="request_review_get", responses={200: ReviewOutputSerializer})
+    def get(self, request, request_id: int):
+        """The review the client left on this request, or 404 if there is none yet."""
+        review = services.get_review_for_request(
+            request_id=request_id, client_user_id=request.user.id
+        )
+        return Response(ReviewOutputSerializer(review).data)
+
     @extend_schema(
         operation_id="request_review_create",
         request=ReviewCreateSerializer,

@@ -50,6 +50,19 @@ def create_review(
     return review
 
 
+def get_review_for_request(*, request_id: int, client_user_id: int) -> Review:
+    """The review of one request, for the client who owns it (so the app knows it was rated)."""
+    job_request = job_selectors.get_request(request_id=request_id)
+    if job_request is None:
+        raise NotFound("Job request not found.")
+    if job_request.client_user_id != client_user_id:
+        raise Forbidden("Only the client who created this request can see its review.")
+    review = selectors.get_review_for_request(request_id=request_id)
+    if review is None:
+        raise NotFound("This request has no review yet.")
+    return review
+
+
 def list_reviews_for_worker(*, worker_id: int) -> QuerySet[Review]:
     """The reviews of one worker profile, newest first (FP11)."""
     worker_user_id = worker_selectors.get_user_id_for_profile(profile_id=worker_id)

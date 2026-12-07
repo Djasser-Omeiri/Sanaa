@@ -75,3 +75,20 @@ export function getPublicProfile(profileId) {
 export function photoUrl(photo) {
   return mediaUrl(photo?.image)
 }
+
+// ---- staff moderation (B2.2, screens E3.1) ----
+
+// Posts by moderation status: "pending" (oldest first), "approved" or "rejected" (latest decision first).
+export function listStaffPosts(status = 'pending') {
+  return apiRequest(`staff/posts?status=${status}`)
+}
+
+// Only pending posts can be decided (409 otherwise).
+export function approvePost(postId) {
+  return apiRequest(`staff/posts/${postId}/approve`, { method: 'POST' })
+}
+
+// The reason is required; the worker sees it and can edit and resubmit the post.
+export function rejectPost(postId, reason) {
+  return apiRequest(`staff/posts/${postId}/reject`, { method: 'POST', body: { rejection_reason: reason.trim() } })
+}

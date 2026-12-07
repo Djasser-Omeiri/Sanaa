@@ -1,0 +1,35 @@
+/* Staff moderation screens (pages/staff, E3.1) */
+
+/* A post in a staff list: cover photo, text, action */
+.staff-post { display: flex; align-items: center; gap: 18px; border-inline-start: 4px solid var(--amber); }
+.staff-post:has(.badge-green) { border-inline-start-color: var(--green); }
+.staff-post:has(.badge-red) { border-inline-start-color: var(--red); }
+.staff-post-cover { display: grid; width: 96px; height: 96px; flex: none; overflow: hidden; place-items: center; border-radius: 14px; background: linear-gradient(135deg, #dbe8fd, #f1f6ff); color: #8fb5ef; }
+.staff-post-cover img { width: 100%; height: 100%; object-fit: cover; }
+.staff-post-body { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 6px; }
+.staff-post-body h3 { font-size: 16px; }
+.staff-post-body p { font-size: 13px; }
+.staff-post-action { flex: none; }
+.staff-reason { padding: 8px 12px; border-radius: 10px; background: #fef2f2; color: var(--navy) !important; font-size: 13px; }
+.staff-reason b { color: var(--red); }
+.queue-count { margin-bottom: 12px; }
+
+/* Post review: photos and the decision panel */
+.staff-photos { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.staff-photos a { display: block; width: 100%; height: 100%; }
+.decision-card { position: sticky; top: 24px; }
+.decision-card .badge { align-self: flex-start; }
+.decision-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
+.decision-or::before, .decision-or::after { height: 1px; flex: 1; background: var(--line); content: ''; }
+.decided-approved { border-inline-start: 4px solid var(--green); }
+.decided-rejected { border-inline-start: 4px solid var(--red); }
+
+@media (max-width: 1100px) { .decision-card { position: static; } }
+@media (max-width: 760px) {
+  .staff-post { flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+  .staff-post-cover { width: 72px; height: 72px; }
+  .staff-post-body { flex-basis: calc(100% - 84px); }
+  .staff-post-action { width: 100%; }
+  .staff-post-action .btn { width: 100%; }
+  .staff-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

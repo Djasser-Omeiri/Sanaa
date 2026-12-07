@@ -377,7 +377,29 @@
     "showPortfolio_other": "Voir le portfolio ({{count}} publications)",
     "hidePortfolio": "Masquer le portfolio",
     "noPortfolio": "Aucune publication approuvée",
-    "notYours": "Cette demande ne vous appartient pas."
+    "notYours": "Cette demande ne vous appartient pas.",
+    "confirm": {
+      "button": "Confirmer cet artisan",
+      "question": "Confirmer {{name}} pour ce travail ? Les autres candidats seront informés qu'ils n'ont pas été retenus. Cette action est définitive.",
+      "yes": "Oui, confirmer",
+      "note": "Comparez les candidats, appelez-les si vous le souhaitez, puis confirmez celui que vous choisissez."
+    },
+    "complete": {
+      "hint": "Quand le travail est terminé, marquez-le comme terminé. Vous pourrez ensuite noter l'artisan.",
+      "button": "Marquer le travail comme terminé",
+      "question": "Le travail est-il fini ? Cela clôture la demande et ne peut pas être annulé.",
+      "yes": "Oui, c'est terminé"
+    },
+    "review": {
+      "hint": "Comment s'est passé le travail avec {{name}} ? Votre note aide les autres clients à choisir.",
+      "button": "Noter l'artisan",
+      "done": "Vous avez noté cet artisan. Merci !"
+    },
+    "notices": {
+      "confirmed": "Artisan confirmé. Vous pouvez maintenant l'appeler pour organiser le travail.",
+      "completed": "Le travail est marqué comme terminé.",
+      "reviewed": "Merci, votre avis a été envoyé."
+    }
   },
   "applications": {
     "title": "Mes candidatures",
@@ -435,5 +457,86 @@
     "postsPending": "Publications en validation",
     "latestNearby": "Dernières demandes à proximité",
     "viewAll": "Tout voir"
+  },
+  "review": {
+    "title": "Noter l'artisan",
+    "subtitle": "Dites comment s'est passé le travail.",
+    "backToRequest": "Retour à la demande",
+    "rateName": "Noter {{name}}",
+    "ratingLabel": "Votre note",
+    "stars_one": "{{count}} étoile",
+    "stars_other": "{{count}} étoiles",
+    "pick": "Touchez une étoile",
+    "words": {
+      "1": "Mauvais",
+      "2": "Moyen",
+      "3": "Bien",
+      "4": "Très bien",
+      "5": "Excellent"
+    },
+    "ratingRequired": "Choisissez une note de 1 à 5 étoiles.",
+    "comment": "Commentaire",
+    "optional": "(facultatif)",
+    "commentPlaceholder": "Le travail a-t-il été bien fait et dans les délais ?",
+    "publicNote": "Votre note et votre commentaire apparaissent sur le profil public de l'artisan. Vous ne pouvez noter un travail qu'une seule fois.",
+    "submit": "Envoyer mon avis",
+    "notYetTitle": "Pas encore possible de noter",
+    "notYetText": "Vous pourrez noter l'artisan une fois le travail marqué comme terminé.",
+    "alreadyTitle": "Déjà noté",
+    "alreadyText": "Vous avez déjà envoyé un avis pour ce travail."
+  },
+  "staff": {
+    "hubSubtitle": "Modérez les publications du portfolio des artisans.",
+    "welcomeText": "Vérifiez les nouvelles publications pour que les travaux approuvés soient visibles par les clients.",
+    "stats": {
+      "pending": "En attente de vérification",
+      "approved": "Approuvées",
+      "rejected": "Refusées"
+    },
+    "oldest": "Publications les plus anciennes de la file",
+    "openQueue": "Ouvrir la file",
+    "review": "Vérifier",
+    "view": "Voir",
+    "seeHistory": "Voir l'historique",
+    "emptyTitle": "Tout est à jour",
+    "emptyText": "Aucune publication n'attend de vérification pour le moment.",
+    "pendingTitle": "Publications en attente",
+    "pendingSubtitle": "Publications en attente d'une décision, les plus anciennes d'abord.",
+    "queueCount_one": "{{count}} publication en attente",
+    "queueCount_other": "{{count}} publications en attente",
+    "photoCount_one": "{{count}} photo",
+    "photoCount_other": "{{count}} photos",
+    "sentOn": "Envoyée le {{date}}",
+    "decidedOn": "Décidée le {{date}}",
+    "reviewTitle": "Vérification de la publication",
+    "reviewSubtitle": "Vérifiez la publication et ses photos avant de décider.",
+    "backToQueue": "Retour à la file",
+    "backToHistory": "Retour à l'historique",
+    "notFound": "Cette publication n'existe pas.",
+    "openPhoto": "Ouvrir la photo en grand",
+    "checkList": "N'approuvez que de vrais travaux de l'artisan : photos nettes, description cohérente, et aucun numéro de téléphone, adresse ou donnée personnelle.",
+    "decision": "Décision",
+    "decisionHint": "Les publications approuvées deviennent visibles par les clients. Les publications refusées reviennent à l'artisan avec votre motif.",
+    "approve": "Approuver la publication",
+    "or": "ou",
+    "reason": "Motif du refus",
+    "reasonPlaceholder": "Expliquez ce que l'artisan doit corriger…",
+    "reasonRequired": "Indiquez le motif pour que l'artisan sache quoi corriger.",
+    "reject": "Refuser la publication",
+    "rejectHint": "L'artisan voit le motif et peut modifier puis renvoyer la publication.",
+    "alreadyDecided": "Cette publication a déjà été traitée par un autre membre du staff. Revenez à la file pour voir les publications actuelles.",
+    "notices": {
+      "approved": "Publication approuvée. Elle est maintenant visible par les clients.",
+      "rejected": "Publication refusée. L'artisan verra votre motif."
+    },
+    "historyTitle": "Historique des vérifications",
+    "historySubtitle": "Publications déjà approuvées ou refusées, les plus récentes d'abord.",
+    "filters": {
+      "all": "Toutes",
+      "approved": "Approuvées",
+      "rejected": "Refusées"
+    },
+    "historyEmptyTitle": "Aucune décision pour le moment",
+    "historyEmptyText": "Les publications approuvées et refusées apparaîtront ici."
   }
 }

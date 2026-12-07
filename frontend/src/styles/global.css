@@ -193,8 +193,6 @@ td { padding: 12px 8px; border-top: 1px solid #e9edf5; }
 .modal.center .field { width: 100%; text-align: start; }
 .consent { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 13px; border-radius: 12px; background: var(--soft); color: var(--blue); }
 .consent p { min-width: 180px; flex: 1; color: var(--navy); font-size: 13px; }
-.rating-input { display: flex; gap: 5px; color: var(--star); }
-.rating-input button { padding: 0; border: 0; background: none; color: inherit; }
 
 /* Responsive, including Android phones (FC1) */
 /* Home on phones and portrait tablets: vertical background, text above the illustration. */
@@ -323,3 +321,13 @@ html[dir="rtl"] .back-link svg { transform: scaleX(-1); }
 .range-slider:hover::-moz-range-thumb { transform: scale(1.1); }
 .range-slider:active::-webkit-slider-thumb, .range-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 3px 10px rgb(8 102 232 / 35%), 0 0 0 8px rgb(8 102 232 / 16%); }
 .range-slider:active::-moz-range-thumb, .range-slider:focus-visible::-moz-range-thumb { box-shadow: 0 3px 10px rgb(8 102 232 / 35%), 0 0 0 8px rgb(8 102 232 / 16%); }
+
+/* Visually hidden text that screen readers still read */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.clamp-2 { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+/* Two-step button for actions that cannot be undone (components/ConfirmAction.jsx) */
+.confirm-box { display: flex; width: 100%; flex-direction: column; gap: 12px; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); }
+.confirm-box > p { color: var(--navy); font-size: 13px; font-weight: 500; }
+.confirm-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+@media (max-width: 760px) { .confirm-buttons .btn { flex: 1 1 0; } }

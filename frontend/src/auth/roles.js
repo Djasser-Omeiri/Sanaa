@@ -6,8 +6,11 @@ export function homeFor(user) {
   return role ? ROLE_HOME[role] : '/'
 }
 
-// Sends the user back to the page that asked them to log in, if their role may open it.
+// Sends the user back to the page that asked them to log in, but only inside their own home area.
+// An account with several roles (the demo staff account is also a worker) always lands on its main
+// area: a /worker link left from an earlier session must not send a staff member to the worker pages.
 export function landingPath(user, from) {
-  const allowed = from && Object.entries(ROLE_HOME).some(([role, path]) => user.roles.includes(role) && (from === path || from.startsWith(`${path}/`)))
-  return allowed ? from : homeFor(user)
+  const home = homeFor(user)
+  const allowed = from && home !== '/' && (from === home || from.startsWith(`${home}/`))
+  return allowed ? from : home
 }

@@ -11,3 +11,21 @@ export function createReview(requestId, { rating, comment }) {
 export function listWorkerReviews(profileId) {
   return listAll(`workers/${profileId}/reviews`)
 }
+
+// The request detail does not say yet whether the owner already reviewed it, so the browser
+// remembers it after a review is sent (or when the backend answers "already reviewed").
+const REVIEWED_KEY = 'sanaa.reviewedRequests'
+
+export function wasReviewed(requestId) {
+  try {
+    return (JSON.parse(localStorage.getItem(REVIEWED_KEY)) ?? []).includes(Number(requestId))
+  } catch {
+    return false
+  }
+}
+
+export function rememberReviewed(requestId) {
+  const ids = new Set(JSON.parse(localStorage.getItem(REVIEWED_KEY) ?? '[]'))
+  ids.add(Number(requestId))
+  localStorage.setItem(REVIEWED_KEY, JSON.stringify([...ids]))
+}

@@ -27,8 +27,11 @@
       "search": "Recherche",
       "requests": "Demandes",
       "pending": "En attente",
-      "history": "Historique"
-    }
+      "history": "Historique",
+      "posts": "Publications",
+      "clientRequests": "Demandes"
+    },
+    "clientRequests": "Demandes clients"
   },
   "lang": {
     "label": "Langue",
@@ -118,10 +121,10 @@
     "generalAreaPlaceholder": "Exemple : Bab Ezzouar, Alger",
     "privacyNote": "Les artisans voient seulement votre zone générale, jamais votre position exacte.",
     "cancel": "Annuler",
-    "publish": "Publier la demande",
-    "publishing": "Publication...",
-    "successTitle": "Votre demande est publiée",
-    "successText": "Les artisans de ce métier près de {{area}} peuvent maintenant la voir et postuler.",
+    "publish": "Envoyer pour vérification",
+    "publishing": "Envoi…",
+    "successTitle": "Votre demande a été envoyée pour vérification",
+    "successText": "Notre équipe vérifie chaque demande. Une fois approuvée, les artisans de ce métier près de {{area}} pourront la voir et postuler.",
     "postAnother": "Publier une autre demande",
     "viewRequests": "Voir mes demandes",
     "errors": {
@@ -339,12 +342,15 @@
       "all": "Toutes",
       "open": "Ouvertes",
       "worker_confirmed": "Artisan confirmé",
-      "completed": "Terminées"
+      "completed": "Terminées",
+      "in_review": "En vérification"
     },
     "statusInfo": {
       "open": "Ouverte : les artisans de ce métier à proximité peuvent postuler.",
       "worker_confirmed": "Vous avez confirmé un artisan pour ce travail.",
-      "completed": "Ce travail est terminé."
+      "completed": "Ce travail est terminé.",
+      "pending": "En attente d'approbation : les artisans ne la voient pas encore.",
+      "rejected": "Refusée par l'équipe. Modifiez-la et renvoyez-la."
     },
     "emptyTitle": "Aucune demande",
     "emptyText": "Publiez votre première demande : les artisans du métier près de chez vous la verront et postuleront.",
@@ -361,7 +367,8 @@
     "steps": {
       "published": "Publiée",
       "worker_confirmed": "Artisan confirmé",
-      "completed": "Terminée"
+      "completed": "Terminée",
+      "approved": "Approuvée"
     },
     "applicants_one": "{{count}} candidat",
     "applicants_other": "{{count}} candidats",
@@ -444,7 +451,8 @@
     "open": "Demandes ouvertes",
     "confirmed": "Artisan confirmé",
     "completed": "Terminées",
-    "latest": "Dernières demandes"
+    "latest": "Dernières demandes",
+    "inReview": "En vérification"
   },
   "dashboard": {
     "title": "Tableau de bord",
@@ -486,12 +494,14 @@
     "alreadyText": "Vous avez déjà envoyé un avis pour ce travail."
   },
   "staff": {
-    "hubSubtitle": "Modérez les publications du portfolio des artisans.",
-    "welcomeText": "Vérifiez les nouvelles publications pour que les travaux approuvés soient visibles par les clients.",
+    "hubSubtitle": "Modérez les publications des artisans et les demandes des clients.",
+    "welcomeText": "Vérifiez ce qui attend : les publications approuvées sont montrées aux clients, les demandes approuvées aux artisans à proximité.",
     "stats": {
       "pending": "En attente de vérification",
       "approved": "Approuvées",
-      "rejected": "Refusées"
+      "rejected": "Refusées",
+      "postsPending": "Publications en attente",
+      "requestsPending": "Demandes en attente"
     },
     "oldest": "Publications les plus anciennes de la file",
     "openQueue": "Ouvrir la file",
@@ -530,13 +540,67 @@
       "rejected": "Publication refusée. L'artisan verra votre motif."
     },
     "historyTitle": "Historique des vérifications",
-    "historySubtitle": "Publications déjà approuvées ou refusées, les plus récentes d'abord.",
+    "historySubtitle": "Tout ce qui a déjà été approuvé ou refusé, le plus récent d'abord.",
     "filters": {
       "all": "Toutes",
       "approved": "Approuvées",
       "rejected": "Refusées"
     },
     "historyEmptyTitle": "Aucune décision pour le moment",
-    "historyEmptyText": "Les publications approuvées et refusées apparaîtront ici."
+    "historyEmptyText": "Les publications approuvées et refusées apparaîtront ici.",
+    "approveButton": "Approuver",
+    "rejectButton": "Refuser",
+    "kinds": {
+      "posts": "Publications des artisans",
+      "requests": "Demandes des clients"
+    },
+    "allEmptyText": "Aucune publication d'artisan ni demande de client n'attend de vérification pour le moment.",
+    "requests": {
+      "queueTitle": "Demandes clients",
+      "queueSubtitle": "Demandes de travaux en attente d'une décision, les plus anciennes d'abord.",
+      "queueCount_one": "{{count}} demande en attente",
+      "queueCount_other": "{{count}} demandes en attente",
+      "emptyText": "Aucune demande de client n'attend de vérification pour le moment.",
+      "oldest": "Demandes clients les plus anciennes de la file",
+      "reviewTitle": "Vérification de la demande",
+      "reviewSubtitle": "Vérifiez la demande et ses photos avant de décider.",
+      "notFound": "Cette demande n'existe pas.",
+      "privacy": "Vous voyez seulement la zone générale. La position exacte et le téléphone du client restent privés.",
+      "checkList": "N'approuvez que de vraies demandes de travaux : une description claire du travail, sans numéro de téléphone, adresse exacte, publicité ou contenu offensant dans le texte ou les photos.",
+      "decisionHint": "Les demandes approuvées deviennent visibles par les artisans du métier à proximité. Les demandes refusées reviennent au client avec votre motif.",
+      "rejectHint": "Le client voit le motif et peut modifier puis renvoyer la demande.",
+      "notices": {
+        "approved": "Demande approuvée. Les artisans du métier à proximité peuvent maintenant la voir.",
+        "rejected": "Demande refusée. Le client verra votre motif."
+      },
+      "historyEmptyText": "Les demandes clients approuvées et refusées apparaîtront ici.",
+      "reasonRequired": "Indiquez le motif pour que le client sache quoi corriger.",
+      "alreadyDecided": "Cette demande a déjà été traitée par un autre membre de l'équipe. Revenez à la file pour voir les demandes actuelles.",
+      "reasonPlaceholder": "Expliquez ce que le client doit corriger…"
+    }
+  },
+  "requestModeration": {
+    "badge": {
+      "pending": "En attente d'approbation",
+      "rejected": "Refusée"
+    },
+    "pendingTitle": "En attente d'approbation",
+    "pendingText": "Notre équipe vérifie chaque demande avant que les artisans puissent la voir. Vous pouvez encore la modifier en attendant.",
+    "rejectedTitle": "Votre demande a été refusée",
+    "rejectedText": "Corrigez ce que l'équipe a demandé, puis renvoyez-la.",
+    "reason": "Motif :",
+    "edit": "Modifier",
+    "editResend": "Modifier et renvoyer",
+    "editTitle": "Modifier votre demande",
+    "editSubtitle": "Corrigez votre demande, puis renvoyez-la à l'équipe.",
+    "backToRequest": "Retour à la demande",
+    "resend": "Enregistrer et envoyer pour vérification",
+    "resending": "Envoi…",
+    "resendNote": "L'enregistrement renvoie la demande à l'équipe. Les artisans la verront une fois approuvée.",
+    "lockedTitle": "Cette demande ne peut plus être modifiée",
+    "lockedText": "Elle a été approuvée et les artisans peuvent la voir. Contactez les candidats par téléphone si quelque chose a changé.",
+    "notices": {
+      "resent": "Votre demande a été renvoyée pour vérification."
+    }
   }
 }

@@ -18,6 +18,18 @@ def get_request_with_photos(*, request_id: int) -> JobRequest | None:
     return JobRequest.objects.filter(id=request_id).prefetch_related("photos").first()
 
 
+def list_requests_for_staff(*, status: str) -> QuerySet[JobRequest]:
+    """Requests by moderation status, with their photos (request moderation).
+
+    Pending: the one waiting the longest first (updated_at changes when a client resends an
+    edited request). Approved and rejected: the latest decision first.
+    """
+    queryset = JobRequest.objects.filter(moderation_status=status).prefetch_related("photos")
+    if status == JobRequest.ModerationStatus.PENDING:
+        return queryset.order_by("updated_at", "id")
+    return queryset.order_by("-reviewed_at", "-id")
+
+
 def get_request_photo(*, photo_id: int) -> RequestPhoto | None:
     return RequestPhoto.objects.filter(id=photo_id).first()
 
@@ -59,7 +71,7 @@ def list_applications_for_worker(*, worker_user_id: int) -> QuerySet[Application
 def list_nearby_requests(
     *, trade_ids: list[int], latitude: float, longitude: float, radius_km: float
 ) -> list[JobRequest]:
-    """Open requests of these trades within radius_km of a point, closest first (FP6).
+    """Open, approved requests of these trades within radius_km of a point, closest first (FP6).
 
     Reads only this module's table and takes plain values, so it does not depend on the
     workers module (architecture document, section 6, pattern B).
@@ -69,6 +81,7 @@ def list_nearby_requests(
     lat_min, lat_max, lng_min, lng_max = bounding_box(latitude, longitude, radius_km)
     candidates = JobRequest.objects.filter(
         status=JobRequest.Status.OPEN,
+        moderation_status=JobRequest.ModerationStatus.APPROVED,  # request moderation
         trade_id__in=trade_ids,
         latitude__range=(lat_min, lat_max),
         longitude__range=(lng_min, lng_max),

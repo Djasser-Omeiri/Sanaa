@@ -40,8 +40,9 @@ export function validateRequestForm({ tradeId, description, generalArea, positio
 // The backend accepts at most 6 decimals for latitude and longitude.
 export const toCoordinate = (value) => Number(value).toFixed(6)
 
-// multipart/form-data body for POST /requests. Photos are sent as repeated "photos" fields.
-export function buildRequestFormData({ tradeId, description, generalArea, position, photos }) {
+// multipart/form-data body for POST /requests and PATCH /requests/{id}. Photos are sent as repeated
+// "photos" fields. When editing, keepPhotoIds lists the existing photos to keep (the others are removed).
+export function buildRequestFormData({ tradeId, description, generalArea, position, photos }, keepPhotoIds = null) {
   const data = new FormData()
   data.append('trade_id', String(tradeId))
   data.append('description', description.trim())
@@ -49,6 +50,7 @@ export function buildRequestFormData({ tradeId, description, generalArea, positi
   data.append('longitude', toCoordinate(position.lng))
   data.append('general_area', generalArea.trim())
   for (const photo of photos) data.append('photos', photo)
+  if (keepPhotoIds) for (const id of keepPhotoIds) data.append('keep_photo_ids', String(id))
   return data
 }
 

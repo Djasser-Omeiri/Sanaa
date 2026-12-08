@@ -29,11 +29,12 @@ GET_URLS = (
     ["/api/v1/me", "/api/v1/trades", "/api/v1/workers/me/profile", "/api/v1/workers/me/posts"]
     + ["/api/v1/requests/mine", "/api/v1/requests/nearby", "/api/v1/applications/mine"]
     + ["/api/v1/workers?trade=1&lat=36.75&lng=3.05&radius_km=50"]
-    + [f"/api/v1/requests/{n}" for n in range(1, 7)]
-    + [f"/api/v1/requests/{n}/applications" for n in range(1, 7)]
+    + [f"/api/v1/requests/{n}" for n in range(1, 8)]
+    + [f"/api/v1/requests/{n}/applications" for n in range(1, 8)]
     + [f"/api/v1/workers/{n}" for n in range(1, 4)]
     + [f"/api/v1/workers/{n}/posts" for n in range(1, 4)]
     + [f"/api/v1/workers/{n}/reviews" for n in range(1, 4)]
+    + [f"/api/v1/staff/requests?status={s}" for s in ("pending", "approved", "rejected")]
 )
 
 
@@ -93,16 +94,22 @@ def test_a_client_never_sees_a_worker_phone_outside_their_own_requests():
 
 
 def test_the_staff_screens_show_no_phone_and_no_position():
-    for url, text in answers(STAFF).items():
+    found = answers(STAFF)
+    assert "/api/v1/staff/requests?status=pending" in found  # the request moderation queue
+    for url, text in found.items():
         if url == "/api/v1/me":
             continue
         for phone in ALL_PHONES - {STAFF}:
             assert phone not in text, f"staff sees {phone} in {url}"
+        if url.startswith("/api/v1/staff/"):
+            for position in EXACT_POSITIONS:
+                assert position not in text, f"staff sees an exact position in {url}"
 
 
 def test_a_worker_who_is_not_involved_cannot_read_a_request():
-    yacine = login(YACINE)  # an electrician: the plumbing requests are not his
-    for number in range(1, 7):
+    yacine = login(YACINE)  # an electrician: the plumbing requests are not his, and request 7
+    # (an electrical job) still waits for the staff: request moderation hides it from him too
+    for number in range(1, 8):
         assert yacine.get(f"/api/v1/requests/{number}").status_code in (403, 404)
         assert yacine.get(f"/api/v1/requests/{number}/applications").status_code == 403
 

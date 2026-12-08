@@ -8,7 +8,7 @@ from apps.jobs.models import Application, JobRequest
 from apps.workers import services as worker_services
 from common.exceptions import Forbidden, NotFound
 
-from .factories import make_image
+from .factories import approve, make_image
 
 pytestmark = pytest.mark.django_db
 
@@ -23,8 +23,10 @@ def url(request_id: int) -> str:
 
 @pytest.fixture
 def request_with_photo(client_auth, request_data):
-    return services.create_request(
-        client_user_id=client_auth.user.id, photos=[make_image("a.png")], **request_data
+    return approve(
+        services.create_request(
+            client_user_id=client_auth.user.id, photos=[make_image("a.png")], **request_data
+        )
     )
 
 

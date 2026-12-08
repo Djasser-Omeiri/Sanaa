@@ -17,6 +17,7 @@ from PIL import Image
 from rest_framework.test import APIClient
 
 from apps.jobs import services as job_services
+from apps.jobs.tests.factories import approve
 from apps.workers import selectors as worker_selectors
 from apps.workers import services as worker_services
 
@@ -55,7 +56,7 @@ def login(phone: str) -> APIClient:
 @pytest.fixture
 def request_with_photo():
     trade_id = next(t.id for t in worker_selectors.list_trades() if t.name == "Plumber")
-    return job_services.create_request(
+    job_request = job_services.create_request(
         client_user_id=user_id(AMINE),
         trade_id=trade_id,
         description="Leaking pipe.",
@@ -64,6 +65,7 @@ def request_with_photo():
         general_area="Bab Ezzouar",
         photos=[image()],
     )
+    return approve(job_request)  # request moderation: workers only see approved requests
 
 
 def request_photo_link(job_request) -> str:

@@ -29,7 +29,8 @@ def create_request(
     general_area: str,
     photos=(),
 ) -> JobRequest:
-    """A client publishes a job request (FP2). It starts with the status "open"."""
+    """A client publishes a job request (FP2). It starts "open" and "pending": workers only see
+    it once the staff approve it (request moderation)."""
     if trade_id not in worker_selectors.existing_trade_ids(trade_ids=[trade_id]):
         raise NotFound("Trade not found.")
     if len(photos) > MAX_PHOTOS:
@@ -44,6 +45,7 @@ def create_request(
         longitude=longitude,
         general_area=general_area.strip(),
         status=JobRequest.Status.OPEN,
+        moderation_status=JobRequest.ModerationStatus.PENDING,
     )
     for image in clean_photos:
         RequestPhoto.objects.create(request=job_request, image=image)
@@ -77,7 +79,8 @@ def get_request_detail(*, request_id: int, user_id: int, roles: list[str]) -> Re
 
     - The client who created it: everything, with the confirmed worker and their phone.
     - A worker who applied to it, or who has its trade while it is open: the general area
-      only, never the exact location. Photos only while the request is open.
+      only, never the exact location. Photos only while the request is open. Only once the
+      staff approved it (request moderation).
     - Anyone else: Forbidden.
     """
     job_request = selectors.get_request_with_photos(request_id=request_id)
@@ -92,7 +95,8 @@ def get_request_detail(*, request_id: int, user_id: int, roles: list[str]) -> Re
             confirmed_worker=_confirmed_worker(request_id=request_id),
         )
 
-    if "worker" in roles:
+    is_approved = job_request.moderation_status == JobRequest.ModerationStatus.APPROVED
+    if "worker" in roles and is_approved:
         is_open = job_request.status == JobRequest.Status.OPEN
         my_application = selectors.get_application(request_id=request_id, worker_user_id=user_id)
         can_apply = is_open and worker_selectors.can_apply_to_trade(
@@ -126,6 +130,8 @@ def apply_to_request(*, request_id: int, worker_user_id: int) -> Application:
     job_request = selectors.get_request(request_id=request_id, for_update=True)
     if job_request is None:
         raise NotFound("Job request not found.")
+    if job_request.moderation_status != JobRequest.ModerationStatus.APPROVED:
+        raise Conflict("This request is not open for applications yet.")
     if job_request.status != JobRequest.Status.OPEN:
         raise Conflict("This request is no longer open.")
     # False when the worker has no profile yet, or the profile lacks the request's trade.
@@ -318,3 +324,136 @@ def complete_request(*, request_id: int, client_user_id: int) -> JobRequest:
     job_request.completed_at = timezone.now()
     job_request.save(update_fields=["status", "completed_at", "updated_at"])
     return job_request
+
+
+# ---------------------------------------------------------------------------------------------
+# Request moderation: staff approve client requests before workers can see them. A rejected
+# (or still pending) request can be edited by its owner, which sends it back to the staff.
+# ---------------------------------------------------------------------------------------------
+
+STAFF_ROLE = "staff"
+EDITABLE_MODERATION = (JobRequest.ModerationStatus.PENDING, JobRequest.ModerationStatus.REJECTED)
+
+
+@transaction.atomic
+def update_request(
+    *,
+    request_id: int,
+    client_user_id: int,
+    trade_id: int,
+    description: str,
+    latitude: Decimal,
+    longitude: Decimal,
+    general_area: str,
+    photos=(),
+    keep_photo_ids=(),
+) -> JobRequest:
+    """The owner changes a request that is pending or was rejected; it goes back to "pending".
+
+    keep_photo_ids are the existing photos to keep: the other photos are removed, and the new
+    photos are added after them (0 to 3 photos in total, FP2). An approved request cannot be
+    changed any more: workers may already have applied to it.
+    """
+    job_request = selectors.get_request(request_id=request_id, for_update=True)
+    if job_request is None:
+        raise NotFound("Job request not found.")
+    if job_request.client_user_id != client_user_id:
+        raise Forbidden("Only the client who created this request can change it.")
+    if job_request.moderation_status not in EDITABLE_MODERATION:
+        raise Conflict("Only a pending or rejected request can be changed.")
+    if trade_id not in worker_selectors.existing_trade_ids(trade_ids=[trade_id]):
+        raise NotFound("Trade not found.")
+
+    current = {photo.id: photo for photo in job_request.photos.all()}
+    keep = set(keep_photo_ids)
+    if not keep <= current.keys():
+        raise ApplicationError("A photo to keep does not belong to this request.")
+    if len(keep) + len(photos) > MAX_PHOTOS:
+        raise ApplicationError(f"A request accepts at most {MAX_PHOTOS} photos.")
+    clean_photos = [strip_metadata(image) for image in photos]  # a bad photo stops everything here
+
+    removed = [photo for photo_id, photo in current.items() if photo_id not in keep]
+    for photo in removed:
+        photo.delete()
+    # The files go once the change is saved: a photo may have been rejected for what it shows.
+    files = [photo.image for photo in removed]
+    transaction.on_commit(lambda: [image.delete(save=False) for image in files])
+    for image in clean_photos:
+        RequestPhoto.objects.create(request=job_request, image=image)
+
+    job_request.trade_id = trade_id
+    job_request.description = description.strip()
+    job_request.latitude = latitude
+    job_request.longitude = longitude
+    job_request.general_area = general_area.strip()
+    job_request.moderation_status = JobRequest.ModerationStatus.PENDING
+    job_request.rejection_reason = ""
+    job_request.reviewed_at = None
+    job_request.reviewed_by_user_id = None
+    job_request.save()
+    return job_request
+
+
+def _ensure_staff(*, user_id: int) -> None:
+    if not account_selectors.user_has_role(user_id=user_id, role=STAFF_ROLE):
+        raise Forbidden("Only staff can review job requests.")
+
+
+def _get_request_for_review(*, request_id: int) -> JobRequest:
+    job_request = selectors.get_request(request_id=request_id, for_update=True)
+    if job_request is None:
+        raise NotFound("Job request not found.")
+    if job_request.moderation_status != JobRequest.ModerationStatus.PENDING:
+        raise Conflict("Only pending requests can be reviewed.")
+    return job_request
+
+
+def _decide(job_request: JobRequest, *, status: str, reason: str, staff_user_id: int) -> JobRequest:
+    job_request.moderation_status = status
+    job_request.rejection_reason = reason
+    job_request.reviewed_at = timezone.now()
+    job_request.reviewed_by_user_id = staff_user_id
+    job_request.save(
+        update_fields=[
+            "moderation_status",
+            "rejection_reason",
+            "reviewed_at",
+            "reviewed_by_user_id",
+            "updated_at",
+        ]
+    )
+    return job_request
+
+
+@transaction.atomic
+def approve_request(*, request_id: int, staff_user_id: int) -> JobRequest:
+    """Staff approve a pending request: workers of its trade nearby can now see it and apply."""
+    _ensure_staff(user_id=staff_user_id)
+    job_request = _get_request_for_review(request_id=request_id)
+    return _decide(
+        job_request,
+        status=JobRequest.ModerationStatus.APPROVED,
+        reason="",
+        staff_user_id=staff_user_id,
+    )
+
+
+@transaction.atomic
+def reject_request(*, request_id: int, staff_user_id: int, rejection_reason: str) -> JobRequest:
+    """Staff reject a pending request with a reason; the client sees it and can edit the request."""
+    _ensure_staff(user_id=staff_user_id)
+    reason = rejection_reason.strip()
+    if not reason:
+        raise ApplicationError("A rejection reason is required.")
+    job_request = _get_request_for_review(request_id=request_id)
+    return _decide(
+        job_request,
+        status=JobRequest.ModerationStatus.REJECTED,
+        reason=reason,
+        staff_user_id=staff_user_id,
+    )
+
+
+def list_requests_for_staff(*, status: str):
+    """The moderation queue (pending) or the decided requests (approved, rejected)."""
+    return selectors.list_requests_for_staff(status=status)

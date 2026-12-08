@@ -102,7 +102,8 @@ def worker_with_approved_post(make_actor, staff, *, phone: str, name: str) -> Ac
     return worker
 
 
-def create_request(client: Actor, **over) -> int:
+def create_request(client: Actor, staff: Actor, **over) -> int:
+    """The client posts a request; it waits for the staff, who approve it (request moderation)."""
     data = {
         "trade_id": Trade.objects.get(name="Plumber").id,
         "description": "The kitchen tap is leaking.",
@@ -115,7 +116,12 @@ def create_request(client: Actor, **over) -> int:
     response = client.http.post(reverse("request-create"), data, format="multipart")
     assert response.status_code == 201, response.data
     assert response.data["status"] == "open"
-    return response.data["id"]
+    assert response.data["moderation_status"] == "pending"
+    request_id = response.data["id"]
+    approved = staff.http.post(reverse("staff-request-approve", args=[request_id]))
+    assert approved.status_code == 200, approved.data
+    assert approved.data["moderation_status"] == "approved"
+    return request_id
 
 
 def confirm_and_complete(client: Actor, worker: Actor, request_id: int):
@@ -139,7 +145,7 @@ def test_main_flow_from_request_to_review_and_score(make_actor):
     outsider = make_actor()
     register(outsider, role="worker", phone="0555000003", name="Other Worker")
 
-    request_id = create_request(client)
+    request_id = create_request(client, staff)
 
     # The worker finds the request nearby, applies once, and cannot apply twice.
     nearby = worker.http.get(reverse("request-nearby"))
@@ -212,7 +218,7 @@ def test_score_is_the_average_weighted_by_the_number_of_reviews(make_actor):
     worker = worker_with_approved_post(make_actor, staff, phone="0555000002", name="Karim Plumber")
 
     for rating in (5, 3, 1):
-        request_id = create_request(client)
+        request_id = create_request(client, staff)
         confirm_and_complete(client, worker, request_id)
         review = client.http.post(
             reverse("request-review", args=[request_id]), {"rating": rating}, format="json"
@@ -224,7 +230,7 @@ def test_score_is_the_average_weighted_by_the_number_of_reviews(make_actor):
     assert public.data["score"] == 3.0
 
     # The next applicants list already shows the new score and count.
-    request_id = create_request(client)
+    request_id = create_request(client, staff)
     assert worker.http.post(reverse("request-apply", args=[request_id])).status_code == 201
     applicant = client.http.get(reverse("request-applicants", args=[request_id])).data["results"][0]
     assert applicant["score"] == 3.0 and applicant["review_count"] == 3

@@ -1,18 +1,19 @@
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { BadgeCheck, CheckCircle2, ChevronDown, ChevronUp, Circle, Clock, MapPin, Phone, ShieldCheck, Star, UserCheck, Users, Wrench } from 'lucide-react'
+import { BadgeCheck, CheckCircle2, ChevronDown, ChevronUp, Circle, CircleX, Clock, Hourglass, MapPin, Pencil, Phone, ShieldCheck, Star, UserCheck, Users, Wrench } from 'lucide-react'
 import { mediaUrl } from '../../api/client.js'
 import { completeRequest, confirmWorker, getRequest, listApplicants } from '../../api/requests.js'
 import { getRequestReview } from '../../api/reviews.js'
 import { Page } from '../../components/AppLayout.jsx'
 import { ConfirmAction } from '../../components/ConfirmAction.jsx'
 import { EmptyState, ErrorState, LoadingState } from '../../components/StatusViews.jsx'
-import { Avatar, Badge, Button, Stars, StatusBadge } from '../../components/ui.jsx'
+import { Avatar, Badge, Button, RequestBadge, Stars, StatusBadge } from '../../components/ui.jsx'
 import { useLoad } from '../../hooks/useLoad.js'
 import { useNotice } from '../../hooks/useNotice.js'
 import { loadTrades, tradeName } from '../../hooks/useTrades.js'
 import { formatDate, initialsOf } from '../../utils/format.js'
+import { moderationOf, stageOf } from '../../utils/moderation.js'
 
 const AreaMap = lazy(() => import('../../components/AreaMap.jsx'))
 
@@ -96,17 +97,19 @@ function ApplicantCard({ applicant, onConfirm }) {
 // Published -> worker confirmed -> completed, with the dates the backend records.
 function Progress({ request }) {
   const { t, i18n } = useTranslation()
+  // [step, done, date]. "Approved by staff" only exists once the backend moderates requests.
   const steps = [
-    ['published', request.created_at],
-    ['worker_confirmed', request.confirmed_at],
-    ['completed', request.completed_at],
+    ['published', true, request.created_at],
+    ...(request.moderation_status ? [['approved', moderationOf(request) === 'approved', request.reviewed_at]] : []),
+    ['worker_confirmed', Boolean(request.confirmed_at), request.confirmed_at],
+    ['completed', Boolean(request.completed_at), request.completed_at],
   ]
   return (
     <ol className="progress-steps">
-      {steps.map(([key, date]) => (
-        <li key={key} className={date ? 'done' : ''}>
-          {date ? <CheckCircle2 size={18} aria-hidden="true" /> : <Circle size={18} aria-hidden="true" />}
-          <span><b>{t(`ownerRequest.steps.${key}`)}</b>{date && <small>{formatDate(date, i18n.language)}</small>}</span>
+      {steps.map(([key, done, date]) => (
+        <li key={key} className={done ? 'done' : ''}>
+          {done ? <CheckCircle2 size={18} aria-hidden="true" /> : <Circle size={18} aria-hidden="true" />}
+          <span><b>{t(`ownerRequest.steps.${key}`)}</b>{done && date && <small>{formatDate(date, i18n.language)}</small>}</span>
         </li>
       ))}
     </ol>
@@ -150,17 +153,48 @@ function ConfirmedWorkerCard({ request, worker, onCompleted }) {
   )
 }
 
+// Request moderation: while staff have not approved the request, workers cannot see it.
+function ModerationBanner({ request }) {
+  const { t } = useTranslation()
+  const stage = stageOf(request)
+  if (stage === 'pending') {
+    return (
+      <div className="moderation-banner pending">
+        <Hourglass size={20} aria-hidden="true" />
+        <div><b>{t('requestModeration.pendingTitle')}</b><p>{t('requestModeration.pendingText')}</p></div>
+        <Button variant="outline" to={`/client/requests/${request.id}/edit`}><Pencil size={16} aria-hidden="true" />{t('requestModeration.edit')}</Button>
+      </div>
+    )
+  }
+  if (stage === 'rejected') {
+    return (
+      <div className="moderation-banner rejected">
+        <CircleX size={20} aria-hidden="true" />
+        <div>
+          <b>{t('requestModeration.rejectedTitle')}</b>
+          {request.rejection_reason && <p><bdi>{request.rejection_reason}</bdi></p>}
+          <p>{t('requestModeration.rejectedText')}</p>
+        </div>
+        <Button to={`/client/requests/${request.id}/edit`}><Pencil size={16} aria-hidden="true" />{t('requestModeration.editResend')}</Button>
+      </div>
+    )
+  }
+  return null
+}
+
 function OwnerView({ request, applicants, trades, onChanged }) {
   const { t, i18n } = useTranslation()
   const center = useMemo(() => [Number(request.latitude), Number(request.longitude)], [request.latitude, request.longitude])
   const worker = request.confirmed_worker
+  const inReview = ['pending', 'rejected'].includes(stageOf(request))
   return (
     <>
+      <ModerationBanner request={request} />
       <div className="split">
         <section className="card stack">
           <div className="nearby-head">
             <h2><Wrench size={19} aria-hidden="true" />{tradeName(trades, request.trade_id)}</h2>
-            <StatusBadge status={request.status} />
+            <RequestBadge request={request} />
           </div>
           <p dir="auto" className="pre-line">{request.description}</p>
           <small className="meta-line">
@@ -196,6 +230,7 @@ function OwnerView({ request, applicants, trades, onChanged }) {
         </aside>
       </div>
 
+      {!inReview && <>
       <div className="section-heading">
         <h2><Users size={19} aria-hidden="true" /> {t('ownerRequest.applicants', { count: applicants.length })}</h2>
         <small className="meta-line"><span><ShieldCheck size={14} aria-hidden="true" />{t('ownerRequest.phonePrivacy')}</span></small>
@@ -219,6 +254,7 @@ function OwnerView({ request, applicants, trades, onChanged }) {
           </div>
         </>
       )}
+      </>}
     </>
   )
 }

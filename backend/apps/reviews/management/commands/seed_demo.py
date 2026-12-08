@@ -95,8 +95,8 @@ class Command(BaseCommand):
         karim, _, samir = workers
         amine, lydia = clients
 
-        def new_request(client, trade: str, text: str, area: str):
-            return job_services.create_request(
+        def new_request(client, trade: str, text: str, area: str, approve: bool = True):
+            job_request = job_services.create_request(
                 client_user_id=client.id,
                 trade_id=trades[trade],
                 description=text,
@@ -104,6 +104,9 @@ class Command(BaseCommand):
                 longitude=Decimal("3.0589"),
                 general_area=area,
             )
+            if approve:  # request moderation: workers only see approved requests
+                job_services.approve_request(request_id=job_request.id, staff_user_id=staff.id)
+            return job_request
 
         def hire(job_request, client, worker):
             job_services.apply_to_request(request_id=job_request.id, worker_user_id=worker.id)
@@ -140,3 +143,5 @@ class Command(BaseCommand):
                 rating=rating,
                 comment="Good work." if rating >= 4 else "Correct.",
             )
+        # 7. waiting for the staff: workers cannot see it yet (request moderation)
+        new_request(amine, "Electrician", "A socket sparks in the living room.", "Kouba", False)

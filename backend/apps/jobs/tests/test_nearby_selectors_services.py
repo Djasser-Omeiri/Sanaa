@@ -23,6 +23,7 @@ def make_request(client_auth, trade_id):
             longitude=f"{WORKER_LNG + lng_offset:.6f}",
             general_area="Somewhere",
             status=status,
+            moderation_status=JobRequest.ModerationStatus.APPROVED,
         )
 
     return _make

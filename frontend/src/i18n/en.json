@@ -27,8 +27,11 @@
       "search": "Search",
       "requests": "Requests",
       "pending": "Pending",
-      "history": "History"
-    }
+      "history": "History",
+      "posts": "Posts",
+      "clientRequests": "Requests"
+    },
+    "clientRequests": "Client Requests"
   },
   "lang": {
     "label": "Language",
@@ -118,10 +121,10 @@
     "generalAreaPlaceholder": "Example: Bab Ezzouar, Algiers",
     "privacyNote": "Workers see only your general area, never your exact location.",
     "cancel": "Cancel",
-    "publish": "Publish request",
-    "publishing": "Publishing...",
-    "successTitle": "Your request is published",
-    "successText": "Workers of this trade near {{area}} can now see it and apply.",
+    "publish": "Send for review",
+    "publishing": "Sending…",
+    "successTitle": "Your request was sent for review",
+    "successText": "Our staff check every request first. Once it is approved, workers of this trade near {{area}} can see it and apply.",
     "postAnother": "Post another request",
     "viewRequests": "View my requests",
     "errors": {
@@ -339,12 +342,15 @@
       "all": "All",
       "open": "Open",
       "worker_confirmed": "Worker confirmed",
-      "completed": "Completed"
+      "completed": "Completed",
+      "in_review": "In review"
     },
     "statusInfo": {
       "open": "Open: workers of this trade nearby can apply.",
       "worker_confirmed": "You confirmed a worker for this job.",
-      "completed": "This job is completed."
+      "completed": "This job is completed.",
+      "pending": "Waiting for approval: workers cannot see it yet.",
+      "rejected": "Rejected by the staff. Edit it and send it again."
     },
     "emptyTitle": "No requests yet",
     "emptyText": "Publish your first job request: workers of the trade near you will see it and apply.",
@@ -361,7 +367,8 @@
     "steps": {
       "published": "Published",
       "worker_confirmed": "Worker confirmed",
-      "completed": "Completed"
+      "completed": "Completed",
+      "approved": "Approved"
     },
     "applicants_one": "{{count}} applicant",
     "applicants_other": "{{count}} applicants",
@@ -444,7 +451,8 @@
     "open": "Open requests",
     "confirmed": "Worker confirmed",
     "completed": "Completed",
-    "latest": "Latest requests"
+    "latest": "Latest requests",
+    "inReview": "In review"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -486,12 +494,14 @@
     "alreadyText": "You already sent a review for this job."
   },
   "staff": {
-    "hubSubtitle": "Moderate worker portfolio posts.",
-    "welcomeText": "Review new posts so that approved work becomes visible to clients.",
+    "hubSubtitle": "Moderate worker posts and client requests.",
+    "welcomeText": "Review what waits: approved posts are shown to clients, approved requests to the workers nearby.",
     "stats": {
       "pending": "Waiting for review",
       "approved": "Approved",
-      "rejected": "Rejected"
+      "rejected": "Rejected",
+      "postsPending": "Posts waiting",
+      "requestsPending": "Requests waiting"
     },
     "oldest": "Oldest posts in the queue",
     "openQueue": "Open the queue",
@@ -530,13 +540,67 @@
       "rejected": "Post rejected. The worker will see your reason."
     },
     "historyTitle": "Review history",
-    "historySubtitle": "Posts that were already approved or rejected, latest first.",
+    "historySubtitle": "Everything that was already approved or rejected, latest first.",
     "filters": {
       "all": "All",
       "approved": "Approved",
       "rejected": "Rejected"
     },
     "historyEmptyTitle": "No decisions yet",
-    "historyEmptyText": "Approved and rejected posts will appear here."
+    "historyEmptyText": "Approved and rejected posts will appear here.",
+    "approveButton": "Approve",
+    "rejectButton": "Reject",
+    "kinds": {
+      "posts": "Worker posts",
+      "requests": "Client requests"
+    },
+    "allEmptyText": "No worker post and no client request is waiting for a review right now.",
+    "requests": {
+      "queueTitle": "Client requests",
+      "queueSubtitle": "Job requests waiting for a decision, oldest first.",
+      "queueCount_one": "{{count}} request waiting",
+      "queueCount_other": "{{count}} requests waiting",
+      "emptyText": "No client request is waiting for a review right now.",
+      "oldest": "Oldest client requests in the queue",
+      "reviewTitle": "Request review",
+      "reviewSubtitle": "Check the request and its photos before you decide.",
+      "notFound": "This request does not exist.",
+      "privacy": "You see the general area only. The exact location and the client's phone stay private.",
+      "checkList": "Approve real job requests only: a clear description of the work, and no phone number, exact address, advertising or offensive content in the text or photos.",
+      "decisionHint": "Approved requests become visible to the workers of the trade nearby. Rejected requests go back to the client with your reason.",
+      "rejectHint": "The client sees the reason and can edit and resend the request.",
+      "notices": {
+        "approved": "Request approved. Workers of the trade nearby can now see it.",
+        "rejected": "Request rejected. The client will see your reason."
+      },
+      "historyEmptyText": "Approved and rejected client requests will appear here.",
+      "reasonRequired": "Write the reason so the client knows what to fix.",
+      "alreadyDecided": "This request was already decided by another staff member. Go back to the queue to see the current requests.",
+      "reasonPlaceholder": "Explain what the client should fix…"
+    }
+  },
+  "requestModeration": {
+    "badge": {
+      "pending": "Waiting for approval",
+      "rejected": "Rejected"
+    },
+    "pendingTitle": "Waiting for approval",
+    "pendingText": "Our staff check every request before workers can see it. You can still change it while you wait.",
+    "rejectedTitle": "Your request was rejected",
+    "rejectedText": "Change what the staff asked for, then send it again.",
+    "reason": "Reason:",
+    "edit": "Edit",
+    "editResend": "Edit and send again",
+    "editTitle": "Edit your request",
+    "editSubtitle": "Fix your request, then send it again to the staff.",
+    "backToRequest": "Back to the request",
+    "resend": "Save and send for review",
+    "resending": "Sending…",
+    "resendNote": "Saving sends the request back to the staff. Workers will see it once it is approved.",
+    "lockedTitle": "This request can no longer be changed",
+    "lockedText": "It was approved and workers can see it. Contact the applicants by phone if something changed.",
+    "notices": {
+      "resent": "Your request was sent again for review."
+    }
   }
 }

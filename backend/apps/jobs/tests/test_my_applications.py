@@ -9,6 +9,8 @@ from apps.jobs import selectors, services
 from apps.jobs.models import Application, JobRequest
 from apps.workers import services as worker_services
 
+from .factories import approve
+
 pytestmark = pytest.mark.django_db
 
 URL = "application-mine"
@@ -20,8 +22,10 @@ def login(api_client, auth):
 
 @pytest.fixture
 def second_request(client_auth, request_data):
-    return services.create_request(
-        client_user_id=client_auth.user.id, **{**request_data, "general_area": "Kouba"}
+    return approve(
+        services.create_request(
+            client_user_id=client_auth.user.id, **{**request_data, "general_area": "Kouba"}
+        )
     )
 
 

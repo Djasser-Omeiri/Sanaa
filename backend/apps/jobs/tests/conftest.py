@@ -4,6 +4,7 @@ import pytest
 
 from apps.accounts import services as account_services
 from apps.jobs import services as job_services
+from apps.jobs.tests.factories import approve
 from apps.workers import selectors as worker_selectors
 from apps.workers import services as worker_services
 
@@ -91,5 +92,5 @@ def request_data(trade_id):
 
 @pytest.fixture
 def open_request(client_auth, request_data):
-    """An open job request created by client_auth, in the trade trade_id."""
-    return job_services.create_request(client_user_id=client_auth.user.id, **request_data)
+    """An open, approved job request created by client_auth, in the trade trade_id."""
+    return approve(job_services.create_request(client_user_id=client_auth.user.id, **request_data))

@@ -8,6 +8,8 @@ from apps.jobs.models import Application, JobRequest
 from apps.workers import services as worker_services
 from common.exceptions import Conflict, Forbidden, NotFound
 
+from .factories import approve
+
 pytestmark = pytest.mark.django_db
 
 
@@ -96,7 +98,9 @@ def test_unknown_request(client_auth, three_applications):
 def test_application_of_another_request_is_refused(
     open_request, client_auth, request_data, approved_worker, three_applications
 ):
-    other_request = services.create_request(client_user_id=client_auth.user.id, **request_data)
+    other_request = approve(
+        services.create_request(client_user_id=client_auth.user.id, **request_data)
+    )
     other_application = services.apply_to_request(
         request_id=other_request.id, worker_user_id=approved_worker.user.id
     )

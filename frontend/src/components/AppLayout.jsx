@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useOutletContext } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, ClipboardList, Clock, FileCheck, LayoutDashboard, LogOut, MapPin, Search, Send, User } from 'lucide-react'
 import { getMe } from '../api/auth.js'
 import { useAuth } from '../auth/AuthContext.js'
 import { initialsOf } from '../utils/format.js'
+import { LoadingState } from './StatusViews.jsx'
 import { Avatar, LanguagePill, Logo } from './ui.jsx'
 
 // [path, full label (sidebar), short label (phone bottom bar), icon]
@@ -22,7 +23,8 @@ const NAV = {
   ],
   staff: [
     ['/staff', 'menu.dashboard', 'menu.short.home', LayoutDashboard],
-    ['/staff/pending', 'menu.pendingPosts', 'menu.short.pending', FileCheck],
+    ['/staff/pending', 'menu.pendingPosts', 'menu.short.posts', FileCheck],
+    ['/staff/requests', 'menu.clientRequests', 'menu.short.clientRequests', ClipboardList],
     ['/staff/history', 'menu.reviewHistory', 'menu.short.history', Clock],
   ],
 }
@@ -59,7 +61,10 @@ export function AppLayout({ role }) {
           </button>
         </nav>
       </aside>
-      <main className="main"><Outlet context={{ initials, me, role }} /></main>
+      <main className="main">
+        {/* pages loaded on demand (the staff screens) show the loader while their code arrives */}
+        <Suspense fallback={<LoadingState />}><Outlet context={{ initials, me, role }} /></Suspense>
+      </main>
     </div>
   )
 }

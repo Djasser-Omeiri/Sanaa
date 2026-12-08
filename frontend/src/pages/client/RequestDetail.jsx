@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { BadgeCheck, CheckCircle2, ChevronDown, ChevronUp, Circle, Clock, MapPin, Phone, ShieldCheck, Star, UserCheck, Users, Wrench } from 'lucide-react'
 import { mediaUrl } from '../../api/client.js'
 import { completeRequest, confirmWorker, getRequest, listApplicants } from '../../api/requests.js'
-import { wasReviewed } from '../../api/reviews.js'
+import { getRequestReview } from '../../api/reviews.js'
 import { Page } from '../../components/AppLayout.jsx'
 import { ConfirmAction } from '../../components/ConfirmAction.jsx'
 import { EmptyState, ErrorState, LoadingState } from '../../components/StatusViews.jsx'
@@ -116,7 +116,7 @@ function Progress({ request }) {
 // What the owner can do next with the confirmed worker: mark the job completed (C3.3), then review (B3.3).
 function ConfirmedWorkerCard({ request, worker, onCompleted }) {
   const { t } = useTranslation()
-  const reviewed = Boolean(request.review) || wasReviewed(request.id)
+  const reviewed = Boolean(request.review)
   return (
     <section className="card stack confirmed-worker">
       <h3><CheckCircle2 size={18} aria-hidden="true" />{t('ownerRequest.confirmedWorker')}</h3>
@@ -228,7 +228,10 @@ export default function ClientRequestDetail() {
   const { t } = useTranslation()
   const { id } = useParams()
   const loader = useCallback(async () => {
-    const [request, trades] = await Promise.all([getRequest(id), loadTrades()])
+    const [found, trades] = await Promise.all([getRequest(id), loadTrades()])
+    // A completed request: ask the server whether the owner already rated it (works on any device).
+    const review = found.view === 'owner' && found.status === 'completed' ? await getRequestReview(id) : null
+    const request = { ...found, review }
     // Only the owner gets the full view and the applicants (a worker view means it is not theirs).
     const applicants = request.view === 'owner' ? await listApplicants(id) : []
     return { request, applicants, trades }

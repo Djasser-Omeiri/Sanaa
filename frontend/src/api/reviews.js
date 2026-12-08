@@ -12,20 +12,13 @@ export function listWorkerReviews(profileId) {
   return listAll(`workers/${profileId}/reviews`)
 }
 
-// The request detail does not say yet whether the owner already reviewed it, so the browser
-// remembers it after a review is sent (or when the backend answers "already reviewed").
-const REVIEWED_KEY = 'sanaa.reviewedRequests'
-
-export function wasReviewed(requestId) {
+// Has the client already rated this request? The backend answers 404 while there is no review.
+// It works from any device (the owner only). A failure other than 404 is not hidden: it is thrown.
+export async function getRequestReview(requestId) {
   try {
-    return (JSON.parse(localStorage.getItem(REVIEWED_KEY)) ?? []).includes(Number(requestId))
-  } catch {
-    return false
+    return await apiRequest(`requests/${requestId}/review`)
+  } catch (err) {
+    if (err.status === 404) return null
+    throw err
   }
-}
-
-export function rememberReviewed(requestId) {
-  const ids = new Set(JSON.parse(localStorage.getItem(REVIEWED_KEY) ?? '[]'))
-  ids.add(Number(requestId))
-  localStorage.setItem(REVIEWED_KEY, JSON.stringify([...ids]))
 }

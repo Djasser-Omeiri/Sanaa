@@ -1,15 +1,18 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Camera, ClipboardList, Clock, MapPin, Plus, Wrench } from 'lucide-react'
+import { Camera, ClipboardList, Clock, MapPin, Pencil, Plus, Wrench } from 'lucide-react'
 import { listMyRequests } from '../../api/requests.js'
 import { Page } from '../../components/AppLayout.jsx'
 import { EmptyState, ErrorState, LoadingState } from '../../components/StatusViews.jsx'
-import { Button, StatusBadge, Tabs } from '../../components/ui.jsx'
+import { Button, RequestBadge, Tabs } from '../../components/ui.jsx'
 import { useLoad } from '../../hooks/useLoad.js'
 import { loadTrades, tradeName } from '../../hooks/useTrades.js'
 import { formatDate } from '../../utils/format.js'
+import { canEditRequest, stageOf } from '../../utils/moderation.js'
 
-const FILTERS = ['all', 'open', 'worker_confirmed', 'completed']
+// "in_review" groups the requests waiting for the staff and the rejected ones (request moderation).
+const FILTERS = ['all', 'in_review', 'open', 'worker_confirmed', 'completed']
+const inFilter = (request, key) => key === 'all' || (key === 'in_review' ? ['pending', 'rejected'] : [key]).includes(stageOf(request))
 
 // GET requests/mine (C1.2): the client's own requests, newest first.
 const loadRequests = async () => {
@@ -19,11 +22,12 @@ const loadRequests = async () => {
 
 export function RequestCard({ request, trades }) {
   const { t, i18n } = useTranslation()
+  const stage = stageOf(request)
   return (
-    <article className="card request-card">
+    <article className={`card request-card stage-${stage}`}>
       <div className="nearby-head">
         <h3><Wrench size={17} aria-hidden="true" />{tradeName(trades, request.trade_id)}</h3>
-        <StatusBadge status={request.status} />
+        <RequestBadge request={request} />
       </div>
       <p className="clamp-3" dir="auto">{request.description}</p>
       <small className="meta-line">
@@ -31,8 +35,16 @@ export function RequestCard({ request, trades }) {
         <span><Clock size={14} aria-hidden="true" />{formatDate(request.created_at, i18n.language)}</span>
         {request.photos.length > 0 && <span><Camera size={14} aria-hidden="true" />{t('profile.photoCount', { count: request.photos.length })}</span>}
       </small>
-      <p className={`status-line request-status-${request.status}`}>{t(`myRequests.statusInfo.${request.status}`)}</p>
-      <Button variant="outline" to={`/client/requests/${request.id}`}>{t('myRequests.view')}</Button>
+      <p className={`status-line request-status-${stage}`}>{t(`myRequests.statusInfo.${stage}`)}</p>
+      {stage === 'rejected' && request.rejection_reason && <p className="staff-reason"><b>{t('requestModeration.reason')}</b> <bdi>{request.rejection_reason}</bdi></p>}
+      <div className="request-card-actions">
+        {canEditRequest(request) && (
+          <Button variant={stage === 'rejected' ? 'primary' : 'soft'} to={`/client/requests/${request.id}/edit`}>
+            <Pencil size={16} aria-hidden="true" />{stage === 'rejected' ? t('requestModeration.editResend') : t('requestModeration.edit')}
+          </Button>
+        )}
+        <Button variant="outline" to={`/client/requests/${request.id}`}>{t('myRequests.view')}</Button>
+      </div>
     </article>
   )
 }
@@ -55,8 +67,8 @@ export default function MyRequests() {
       />
     )
   } else {
-    const counts = Object.fromEntries(FILTERS.map((key) => [key, data.requests.filter((r) => key === 'all' || r.status === key).length]))
-    const shown = data.requests.filter((r) => filter === 'all' || r.status === filter)
+    const counts = Object.fromEntries(FILTERS.map((key) => [key, data.requests.filter((r) => inFilter(r, key)).length]))
+    const shown = data.requests.filter((r) => inFilter(r, filter))
     content = (
       <>
         <Tabs value={filter} onChange={setFilter} options={FILTERS.map((key) => [key, `${t(`myRequests.filters.${key}`)} (${counts[key]})`])} />

@@ -25,4 +25,16 @@ urlpatterns = [
         apis.CompleteRequestApi.as_view(),
         name="request-complete",
     ),
+    # request moderation (staff)
+    path("staff/requests", apis.StaffRequestListApi.as_view(), name="staff-requests"),
+    path(
+        "staff/requests/<int:request_id>/approve",
+        apis.ApproveRequestApi.as_view(),
+        name="staff-request-approve",
+    ),
+    path(
+        "staff/requests/<int:request_id>/reject",
+        apis.RejectRequestApi.as_view(),
+        name="staff-request-reject",
+    ),
 ]

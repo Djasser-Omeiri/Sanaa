@@ -6,13 +6,13 @@ from drf_spectacular.utils import (
 )
 from rest_framework import serializers, status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from common.exceptions import NotFound
 from common.pagination import paginated_response
-from common.permissions import IsClient, IsWorker
+from common.permissions import IsClient, IsStaff, IsWorker
 from common.photo_urls import photo_id_from_token, photo_response, photo_url
 
 from . import selectors, services
@@ -55,8 +55,13 @@ class OwnRequestOutputSerializer(serializers.Serializer):
     longitude = serializers.DecimalField(max_digits=9, decimal_places=6)
     general_area = serializers.CharField()
     status = serializers.ChoiceField(choices=JobRequest.Status.choices)
+    # request moderation: workers only see the request once the staff approved it
+    moderation_status = serializers.ChoiceField(choices=JobRequest.ModerationStatus.choices)
+    rejection_reason = serializers.CharField(allow_blank=True)
+    reviewed_at = serializers.DateTimeField(allow_null=True)
     photos = RequestPhotoOutputSerializer(many=True)
     created_at = serializers.DateTimeField()
+    updated_at = serializers.DateTimeField()
 
     class Meta:
         ref_name = "OwnJobRequest"
@@ -159,9 +164,15 @@ class OwnerRequestDetailSerializer(serializers.Serializer):
     status = serializers.CharField(
         source="request.status", help_text="open, worker_confirmed or completed"
     )
+    moderation_status = serializers.CharField(
+        source="request.moderation_status", help_text="pending, approved or rejected"
+    )
+    rejection_reason = serializers.CharField(source="request.rejection_reason", allow_blank=True)
+    reviewed_at = serializers.DateTimeField(source="request.reviewed_at", allow_null=True)
     photos = RequestPhotoOutputSerializer(source="request.photos", many=True)
     confirmed_worker = ConfirmedWorkerSerializer(allow_null=True)
     created_at = serializers.DateTimeField(source="request.created_at")
+    updated_at = serializers.DateTimeField(source="request.updated_at")
     confirmed_at = serializers.DateTimeField(source="request.confirmed_at", allow_null=True)
     completed_at = serializers.DateTimeField(source="request.completed_at", allow_null=True)
 
@@ -205,9 +216,28 @@ class WorkerRequestDetailSerializer(serializers.Serializer):
 
 
 class RequestDetailApi(APIView):
-    """GET requests/{request_id}: the owner sees everything, a worker sees the general area."""
+    """GET requests/{request_id}: the owner sees everything, a worker sees the general area.
+    PATCH requests/{request_id}: the owner edits a pending or rejected request (moderation)."""
 
-    # any logged-in user; who may see what is decided in services.get_request_detail
+    # GET: any logged-in user, who may see what is decided in services.get_request_detail.
+    # PATCH: clients only; services.update_request checks that it is their request.
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get_permissions(self):
+        if self.request.method == "PATCH":
+            return [IsClient()]
+        return [IsAuthenticated()]
+
+    class UpdateInputSerializer(CreateRequestApi.InputSerializer):
+        keep_photo_ids = serializers.ListField(
+            child=serializers.IntegerField(min_value=1),
+            required=False,
+            default=list,
+            help_text="The existing photos to keep; the others are removed.",
+        )
+
+        class Meta:
+            ref_name = "UpdateJobRequestInput"
 
     @extend_schema(
         responses={
@@ -226,6 +256,24 @@ class RequestDetailApi(APIView):
         if detail.view == services.OWNER_VIEW:
             return Response(OwnerRequestDetailSerializer(detail).data)
         return Response(WorkerRequestDetailSerializer(detail).data)
+
+    @extend_schema(
+        request={
+            "multipart/form-data": UpdateInputSerializer,
+            "application/json": UpdateInputSerializer,
+        },
+        responses={200: OwnerRequestDetailSerializer},
+    )
+    def patch(self, request, request_id: int):
+        serializer = self.UpdateInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        services.update_request(
+            request_id=request_id, client_user_id=request.user.id, **serializer.validated_data
+        )
+        detail = services.get_request_detail(
+            request_id=request_id, user_id=request.user.id, roles=["client"]
+        )
+        return Response(OwnerRequestDetailSerializer(detail).data)
 
 
 class ApplyApi(APIView):
@@ -495,9 +543,9 @@ class CompleteRequestApi(APIView):
 class RequestPhotoFileApi(APIView):
     """GET photos/request/{token}: the file of one request photo (A3.2).
 
-    The token is a signed link that the API gave only to the owner client and to the workers
-    of the request's trade while the request is open. A forged, changed or expired token
-    gives 404."""
+    The token is a signed link that the API gave only to the owner client, to the workers of
+    the request's trade while the approved request is open, and to the staff who review it.
+    A forged, changed or expired token gives 404."""
 
     authentication_classes: list = []  # the link itself is the proof; an <img> sends no JWT
     permission_classes = [AllowAny]
@@ -509,3 +557,85 @@ class RequestPhotoFileApi(APIView):
         if photo is None:
             raise NotFound("Photo not found.")
         return photo_response(photo.image)
+
+
+# ---------------------------------------------------------------------------------------------
+# Request moderation: staff screens. Staff never get the exact location, the client or a phone
+# number (FC2): only what they need to judge the request.
+# ---------------------------------------------------------------------------------------------
+
+
+class StaffRequestOutputSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    trade_id = serializers.IntegerField()
+    description = serializers.CharField()
+    general_area = serializers.CharField()
+    photos = RequestPhotoOutputSerializer(many=True)
+    moderation_status = serializers.ChoiceField(choices=JobRequest.ModerationStatus.choices)
+    rejection_reason = serializers.CharField(allow_blank=True)
+    reviewed_at = serializers.DateTimeField(allow_null=True)
+    created_at = serializers.DateTimeField()
+    updated_at = serializers.DateTimeField()
+
+    class Meta:
+        ref_name = "StaffJobRequest"
+
+
+class StaffRequestListApi(APIView):
+    """GET staff/requests?status=pending|approved|rejected (default pending)."""
+
+    permission_classes = [IsStaff]
+
+    class QuerySerializer(serializers.Serializer):
+        status = serializers.ChoiceField(
+            choices=JobRequest.ModerationStatus.choices,
+            required=False,
+            default=JobRequest.ModerationStatus.PENDING,
+        )
+
+        class Meta:
+            ref_name = "StaffRequestQuery"
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("status", str, enum=JobRequest.ModerationStatus.values, required=False)
+        ],
+        responses={200: StaffRequestOutputSerializer(many=True)},
+    )
+    def get(self, request):
+        query = self.QuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        requests_ = services.list_requests_for_staff(status=query.validated_data["status"])
+        return Response(StaffRequestOutputSerializer(requests_, many=True).data)
+
+
+class ApproveRequestApi(APIView):
+    """POST staff/requests/{request_id}/approve: workers of the trade nearby can now see it."""
+
+    permission_classes = [IsStaff]
+
+    @extend_schema(request=None, responses={200: StaffRequestOutputSerializer})
+    def post(self, request, request_id: int):
+        job_request = services.approve_request(request_id=request_id, staff_user_id=request.user.id)
+        return Response(StaffRequestOutputSerializer(job_request).data)
+
+
+class RejectRequestApi(APIView):
+    """POST staff/requests/{request_id}/reject: back to the client with a reason."""
+
+    permission_classes = [IsStaff]
+
+    class InputSerializer(serializers.Serializer):
+        rejection_reason = serializers.CharField(allow_blank=False, trim_whitespace=True)
+
+        class Meta:
+            ref_name = "RejectJobRequestInput"
+
+    @extend_schema(request=InputSerializer, responses={200: StaffRequestOutputSerializer})
+    def post(self, request, request_id: int):
+        serializer = self.InputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        job_request = services.reject_request(
+            request_id=request_id, staff_user_id=request.user.id, **serializer.validated_data
+        )
+        return Response(StaffRequestOutputSerializer(job_request).data)

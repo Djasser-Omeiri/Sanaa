@@ -1,3 +1,4 @@
+import { lazy } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthProvider.jsx'
 import { GuestOnly, RequireRole } from './auth/guards.jsx'
@@ -5,7 +6,7 @@ import { AppLayout } from './components/AppLayout.jsx'
 import Login from './pages/auth/Login.jsx'
 import Register from './pages/auth/Register.jsx'
 import { Home } from './pages/PublicPages.jsx'
-import { LocationPicker, PostRequest } from './pages/ClientPages.jsx'
+import { EditRequest, LocationPicker, PostRequest } from './pages/ClientPages.jsx'
 import { ClientWorkerPage } from './pages/client/WorkerPublicPage.jsx'
 import MyRequests from './pages/client/MyRequests.jsx'
 import ClientRequestDetail from './pages/client/RequestDetail.jsx'
@@ -19,10 +20,13 @@ import WorkerRequestDetail from './pages/worker/RequestDetail.jsx'
 import MyProfile from './pages/worker/MyProfile.jsx'
 import PostForm from './pages/worker/PostForm.jsx'
 import ProfileForm from './pages/worker/ProfileForm.jsx'
-import StaffDashboard from './pages/staff/Dashboard.jsx'
-import PendingPosts from './pages/staff/PendingPosts.jsx'
-import PostReview from './pages/staff/PostReview.jsx'
-import ReviewHistory from './pages/staff/ReviewHistory.jsx'
+// The staff screens are only used by staff: they are loaded on demand, not sent to every visitor.
+const StaffDashboard = lazy(() => import('./pages/staff/Dashboard.jsx'))
+const PendingPosts = lazy(() => import('./pages/staff/PendingPosts.jsx'))
+const PostReview = lazy(() => import('./pages/staff/PostReview.jsx'))
+const ReviewHistory = lazy(() => import('./pages/staff/ReviewHistory.jsx'))
+const RequestQueue = lazy(() => import('./pages/staff/RequestQueue.jsx'))
+const RequestReview = lazy(() => import('./pages/staff/RequestReview.jsx'))
 
 const SCREENS = {
   Public: [['/', 'Home'], ['/login', 'Login'], ['/register', 'Register']],
@@ -71,6 +75,7 @@ export default function App() {
               <Route path="requests/new" element={<PostRequest />} />
               <Route path="requests/:id" element={<ClientRequestDetail />} />
               <Route path="requests/:id/review" element={<ReviewForm />} />
+              <Route path="requests/:id/edit" element={<EditRequest />} />
             </Route>
           </Route>
 
@@ -95,6 +100,9 @@ export default function App() {
               <Route path="pending/:id" element={<PostReview />} />
               <Route path="history" element={<ReviewHistory />} />
               <Route path="history/:id" element={<PostReview />} />
+              <Route path="requests" element={<RequestQueue />} />
+              <Route path="requests/:id" element={<RequestReview />} />
+              <Route path="history/requests/:id" element={<RequestReview />} />
             </Route>
           </Route>
 

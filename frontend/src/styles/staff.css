@@ -33,3 +33,9 @@
   .staff-post-action .btn { width: 100%; }
   .staff-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Review history: worker posts / client requests switch above the status tabs */
+.kind-switch { margin-bottom: 12px; }
+.kind-switch .tabs button { padding: 9px 20px; font-size: 14px; font-weight: 600; }
+.kind-switch .tabs .active { border-color: var(--navy); background: var(--navy); }
+

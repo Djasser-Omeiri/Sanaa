@@ -58,3 +58,27 @@ export function confirmWorker(requestId, applicationId) {
 export function completeRequest(requestId) {
   return apiRequest(`requests/${requestId}/complete`, { method: 'POST' })
 }
+
+// ---- request moderation (staff approve client requests before workers see them) ----
+
+// The owner edits a request that is waiting for approval or was rejected; it goes back to "pending".
+// Same fields as createRequest, plus keep_photo_ids: the existing photos to keep (the others are removed).
+export function updateRequest(requestId, formData) {
+  return apiRequest(`requests/${requestId}`, { method: 'PATCH', body: formData })
+}
+
+// Staff: requests by moderation status, "pending" (oldest first), "approved" or "rejected" (latest
+// decision first). Never with the exact location or a phone number (FC2).
+export function listStaffRequests(status = 'pending') {
+  return apiRequest(`staff/requests?status=${status}`)
+}
+
+// Only pending requests can be decided (409 otherwise).
+export function approveRequest(requestId) {
+  return apiRequest(`staff/requests/${requestId}/approve`, { method: 'POST' })
+}
+
+// The reason is required; the client sees it and can edit and resend the request.
+export function rejectRequest(requestId, reason) {
+  return apiRequest(`staff/requests/${requestId}/reject`, { method: 'POST', body: { rejection_reason: reason.trim() } })
+}

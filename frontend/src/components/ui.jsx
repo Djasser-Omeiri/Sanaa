@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { Globe, ImagePlus, MapPin, Star } from 'lucide-react'
 import logoUrl from '../assets/sanaa-logo.png'
 import { useTranslation } from 'react-i18next'
+import { stageOf } from '../utils/moderation.js'
 
 
 // Colour of each status; the label comes from the translations (status.*).
@@ -30,6 +31,15 @@ export function Badge({ tone = 'blue', children }) {
 export function StatusBadge({ status }) {
   const { t } = useTranslation()
   return <Badge tone={STATUS_TONES[status] ?? 'gray'}>{t(`status.${status}`, { defaultValue: status })}</Badge>
+}
+
+// A client request: "Waiting for approval" / "Rejected" while staff review it, then its job status.
+export function RequestBadge({ request }) {
+  const { t } = useTranslation()
+  const stage = stageOf(request)
+  if (stage === 'pending') return <Badge tone="amber">{t('requestModeration.badge.pending')}</Badge>
+  if (stage === 'rejected') return <Badge tone="red">{t('requestModeration.badge.rejected')}</Badge>
+  return <StatusBadge status={request.status} />
 }
 
 export function Avatar({ initials, size = 'md' }) {

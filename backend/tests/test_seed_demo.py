@@ -29,11 +29,15 @@ def test_seed_demo_builds_the_demo_and_is_safe_to_run_twice():
 
     amine = login("0555100001")
     requests = amine.get(reverse("request-mine")).data["results"]
-    assert sorted(item["status"] for item in requests) == [
-        "completed",
-        "open",
-        "worker_confirmed",
+    assert sorted((item["status"], item["moderation_status"]) for item in requests) == [
+        ("completed", "approved"),
+        ("open", "approved"),
+        ("open", "pending"),  # request moderation: one request waits for the staff
+        ("worker_confirmed", "approved"),
     ]
+    staff = login("0555100000")
+    queue = staff.get(reverse("staff-requests")).data
+    assert [item["description"] for item in queue] == ["A socket sparks in the living room."]
 
     lydia = login("0555100002")
     open_request = next(

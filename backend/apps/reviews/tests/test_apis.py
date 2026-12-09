@@ -6,6 +6,7 @@ from django.urls import reverse
 from apps.accounts import services as account_services
 from apps.jobs import selectors as job_selectors
 from apps.jobs import services as job_services
+from apps.jobs.tests.factories import approve
 from apps.reviews import services as review_services
 from apps.reviews.models import Review
 from apps.workers import selectors as worker_selectors
@@ -53,6 +54,7 @@ def make_request_for(client, worker, *, status: str = "completed"):
         longitude=Decimal("3.058900"),
         general_area="Bab Ezzouar",
     )
+    approve(job_request)  # request moderation: workers only apply to approved requests
     if status == "open":
         return job_request
 

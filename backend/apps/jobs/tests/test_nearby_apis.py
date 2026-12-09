@@ -25,6 +25,7 @@ def requests_around(client_auth, trade_id):
                 latitude=lat,
                 longitude="3.200000",
                 general_area="Bab Ezzouar",
+                moderation_status=JobRequest.ModerationStatus.APPROVED,
             )
         )
     return made

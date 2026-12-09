@@ -93,3 +93,25 @@ p.status-line { font-size: 13px; font-weight: 500; }
   .review-card .form-footer .btn, .next-step .btn { width: 100%; }
 }
 
+/* Request moderation: staff approve client requests before workers can see them */
+.moderation-banner { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; padding: 16px 18px; border: 1px solid; border-radius: var(--radius); }
+.moderation-banner > svg { flex: none; align-self: flex-start; margin-top: 2px; }
+.moderation-banner > div { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 3px; }
+.moderation-banner p { color: var(--navy); font-size: 13px; }
+.moderation-banner .btn { flex: none; }
+.moderation-banner.pending { border-color: #fde68a; background: #fffbeb; color: var(--amber); }
+.moderation-banner.rejected { border-color: #fecaca; background: #fef2f2; color: var(--red); }
+.moderation-banner b { color: inherit; }
+.request-card.stage-pending, .dash .request-card.stage-pending { border-inline-start: 4px solid var(--amber); }
+.request-card.stage-rejected, .dash .request-card.stage-rejected { border-inline-start: 4px solid var(--red); }
+.request-status-pending { color: var(--amber) !important; }
+.request-status-rejected { color: var(--red) !important; }
+.request-card-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; }
+.request-card .request-card-actions .btn { flex: 1 1 auto; margin-top: 0; }
+.rejection-banner + .form-grid { margin-top: 18px; }
+.review-note { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  .moderation-banner { flex-wrap: wrap; }
+  .moderation-banner .btn { width: 100%; }
+}
+

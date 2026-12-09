@@ -3,11 +3,16 @@ from uuid import uuid4
 
 from django.db import models
 
-from common.models import BaseModel
+from common.models import BaseModel, Moderated
 
 
-class JobRequest(BaseModel):
-    """A job that a client publishes (FP2). Example: "my kitchen tap is leaking"."""
+class JobRequest(Moderated):
+    """A job that a client publishes (FP2). Example: "my kitchen tap is leaking".
+
+    Request moderation: a new request starts "pending" (moderation_status, from Moderated).
+    Workers only see approved requests; staff approve them, or reject them with a reason that
+    the client sees. The client can then edit the request, which sends it back to "pending".
+    """
 
     class Status(models.TextChoices):
         OPEN = "open"  # workers can see it and apply
@@ -36,6 +41,8 @@ class JobRequest(BaseModel):
             models.Index(fields=["client_user_id", "-created_at"], name="jobreq_client_idx"),
             # GET requests/nearby (task C2.2): open requests of a trade in a latitude range
             models.Index(fields=["status", "trade_id", "latitude"], name="jobreq_nearby_idx"),
+            # GET staff/requests: the moderation queue, oldest first
+            models.Index(fields=["moderation_status", "updated_at"], name="jobreq_moderation_idx"),
         ]
 
     def __str__(self) -> str:

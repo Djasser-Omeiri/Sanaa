@@ -1,12 +1,13 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useOutletContext } from 'react-router-dom'
-import { CheckCircle2, ClipboardList, Clock, FilePlus, Search } from 'lucide-react'
+import { CheckCircle2, ClipboardList, Clock, FilePlus, Hourglass, Search } from 'lucide-react'
 import { listMyRequests } from '../../api/requests.js'
 import { Page } from '../../components/AppLayout.jsx'
 import { EmptyState, ErrorState, LoadingState } from '../../components/StatusViews.jsx'
 import { Button } from '../../components/ui.jsx'
 import { useLoad } from '../../hooks/useLoad.js'
 import { loadTrades } from '../../hooks/useTrades.js'
+import { stageOf } from '../../utils/moderation.js'
 import { RequestCard } from './MyRequests.jsx'
 
 // The client's home: the three main actions, their requests by status and the latest ones.
@@ -31,15 +32,16 @@ export default function ClientDashboard() {
   if (status === 'loading') recent = <LoadingState />
   else if (status === 'error') recent = <ErrorState error={error} onRetry={retry} />
   else {
-    const count = (s) => data.requests.filter((r) => r.status === s).length
+    const count = (...stages) => data.requests.filter((r) => stages.includes(stageOf(r))).length
     const stats = [
+      [Hourglass, count('pending', 'rejected'), t('clientHome.inReview'), 'amber'],
       [Clock, count('open'), t('clientHome.open'), 'blue'],
       [CheckCircle2, count('worker_confirmed'), t('clientHome.confirmed'), 'green'],
       [ClipboardList, count('completed'), t('clientHome.completed'), 'navy'],
     ]
     recent = (
       <>
-        <div className="stats-grid three">
+        <div className="stats-grid">
           {stats.map(([Icon, value, label, tone]) => (
             <Link key={label} className={`card stat stat-link tone-${tone}`} to="/client/requests"><Icon size={26} aria-hidden="true" /><strong>{value}</strong><span>{label}</span></Link>
           ))}

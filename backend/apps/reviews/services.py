@@ -1,9 +1,11 @@
 from django.db import transaction
 from django.db.models import QuerySet
 
+# Reviews moves into the jobs service (section 5): it reaches workers only through jobs.clients
+# and announces a new review through jobs.events (M1.3).
+from apps.jobs import clients as job_clients
+from apps.jobs import events as job_events
 from apps.jobs import selectors as job_selectors
-from apps.workers import selectors as worker_selectors
-from apps.workers import services as worker_services
 from common.exceptions import ApplicationError, Conflict, Forbidden, NotFound
 
 from . import selectors
@@ -46,7 +48,18 @@ def create_review(
         rating=rating,
         comment=(comment or "").strip(),
     )
-    worker_services.update_score(user_id=worker_user_id, rating=rating)
+    # Temporary: the score is still updated here, in the same transaction (GP B3.3). M4.6 makes
+    # workers update it from the review.created event, and M4.7 removes this call.
+    job_clients.update_worker_score(user_id=worker_user_id, rating=rating)
+    job_events.publish_on_commit(
+        job_events.REVIEW_CREATED,
+        {
+            "review_id": review.id,
+            "request_id": request_id,
+            "worker_user_id": worker_user_id,
+            "rating": rating,
+        },
+    )
     return review
 
 
@@ -65,7 +78,7 @@ def get_review_for_request(*, request_id: int, client_user_id: int) -> Review:
 
 def list_reviews_for_worker(*, worker_id: int) -> QuerySet[Review]:
     """The reviews of one worker profile, newest first (FP11)."""
-    worker_user_id = worker_selectors.get_user_id_for_profile(profile_id=worker_id)
+    worker_user_id = job_clients.get_user_id_for_profile(profile_id=worker_id)
     if worker_user_id is None:
         raise NotFound("Worker profile not found.")
     return selectors.list_reviews_for_worker(worker_user_id=worker_user_id)

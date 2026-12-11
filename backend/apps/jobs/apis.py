@@ -12,7 +12,7 @@ from rest_framework.views import APIView
 
 from common.exceptions import NotFound
 from common.pagination import paginated_response
-from common.permissions import IsClient, IsStaff, IsWorker
+from common.permissions import IsClient, IsStaff, IsWorker, token_roles
 from common.photo_urls import photo_id_from_token, photo_response, photo_url
 
 from . import selectors, services
@@ -616,7 +616,9 @@ class ApproveRequestApi(APIView):
 
     @extend_schema(request=None, responses={200: StaffRequestOutputSerializer})
     def post(self, request, request_id: int):
-        job_request = services.approve_request(request_id=request_id, staff_user_id=request.user.id)
+        job_request = services.approve_request(
+            request_id=request_id, staff_user_id=request.user.id, roles=token_roles(request)
+        )
         return Response(StaffRequestOutputSerializer(job_request).data)
 
 
@@ -636,6 +638,9 @@ class RejectRequestApi(APIView):
         serializer = self.InputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         job_request = services.reject_request(
-            request_id=request_id, staff_user_id=request.user.id, **serializer.validated_data
+            request_id=request_id,
+            staff_user_id=request.user.id,
+            roles=token_roles(request),
+            **serializer.validated_data,
         )
         return Response(StaffRequestOutputSerializer(job_request).data)

@@ -106,7 +106,9 @@ class Command(BaseCommand):
                 general_area=area,
             )
             if approve:  # request moderation: workers only see approved requests
-                job_services.approve_request(request_id=job_request.id, staff_user_id=staff.id)
+                job_services.approve_request(
+                    request_id=job_request.id, staff_user_id=staff.id, roles=["staff"]
+                )
             return job_request
 
         def hire(job_request, client, worker):

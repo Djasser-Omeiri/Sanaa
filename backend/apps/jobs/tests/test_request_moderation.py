@@ -374,18 +374,34 @@ def test_a_bad_photo_in_an_edit_changes_nothing(client_auth, request_data):
 
 
 # ---- services: the staff check does not rely on the API ----
+# The roles come from the token, as the API passes them (M1.3): no call to accounts.
 def test_a_non_staff_user_cannot_approve_in_the_service(client_auth, pending_request):
     with pytest.raises(Forbidden):
-        services.approve_request(request_id=pending_request.id, staff_user_id=client_auth.user.id)
+        services.approve_request(
+            request_id=pending_request.id, staff_user_id=client_auth.user.id, roles=["client"]
+        )
     with pytest.raises(Forbidden):
         services.reject_request(
             request_id=pending_request.id,
             staff_user_id=client_auth.user.id,
             rejection_reason="x",
+            roles=["client"],
         )
 
 
 def test_reviewing_a_decided_request_in_the_service_gives_conflict(staff_auth, pending_request):
-    services.approve_request(request_id=pending_request.id, staff_user_id=staff_auth.user.id)
+    services.approve_request(
+        request_id=pending_request.id, staff_user_id=staff_auth.user.id, roles=["staff"]
+    )
     with pytest.raises(Conflict):
-        services.approve_request(request_id=pending_request.id, staff_user_id=staff_auth.user.id)
+        services.approve_request(
+            request_id=pending_request.id, staff_user_id=staff_auth.user.id, roles=["staff"]
+        )
+
+
+def test_staff_roles_come_from_the_caller_not_from_the_database(client_auth, pending_request):
+    """The service trusts the roles it is given (from the verified token), like workers (M1.2)."""
+    job_request = services.approve_request(
+        request_id=pending_request.id, staff_user_id=client_auth.user.id, roles=["staff"]
+    )
+    assert job_request.moderation_status == "approved"

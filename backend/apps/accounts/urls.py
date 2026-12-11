@@ -8,3 +8,8 @@ urlpatterns = [
     path("auth/refresh", apis.RefreshApi.as_view(), name="auth-refresh"),
     path("me", apis.MeApi.as_view(), name="me"),
 ]
+
+# Mounted under /internal/ by config/urls.py, outside /api/v1/ (M1.1).
+internal_urlpatterns = [
+    path("users", apis.InternalUsersApi.as_view(), name="internal-users"),
+]

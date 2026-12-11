@@ -48,7 +48,9 @@ def create_profile_for(user, **over):
         "trade_ids": [Trade.objects.get(name="Plumber").id],
     }
     data.update(over)
-    return services.create_profile(user_id=user.id, **data)
+    # The roles the user's token would carry, so a client is still refused.
+    roles = [role.name for role in user.roles.all()]
+    return services.create_profile(user_id=user.id, roles=roles, **data)
 
 
 def create_post_for(user, **over):
@@ -124,6 +126,7 @@ def test_update_profile_changes_fields_and_trades():
     carpenter = Trade.objects.get(name="Carpenter")
 
     updated = services.update_profile(
+        roles=["worker"],
         user_id=worker.id,
         bio="Now I build cabinets.",
         base_latitude=Decimal("36.750000"),
@@ -141,7 +144,7 @@ def test_update_profile_changes_fields_and_trades():
 def test_update_requires_an_existing_profile():
     worker = make_user()
     with pytest.raises(NotFound):
-        services.update_profile(user_id=worker.id, bio="Nothing to update.")
+        services.update_profile(roles=["worker"], user_id=worker.id, bio="Nothing to update.")
 
 
 def test_update_score_starts_from_the_first_rating():
@@ -336,7 +339,7 @@ def test_approve_pending_post(media_root):
     post = create_post_for(worker)
     staff = make_staff()
 
-    approved = services.approve_post(post_id=post.id, staff_user_id=staff.id)
+    approved = services.approve_post(roles=["staff"], post_id=post.id, staff_user_id=staff.id)
 
     assert approved.moderation_status == "approved"
     assert approved.rejection_reason == ""
@@ -351,6 +354,7 @@ def test_reject_pending_post_stores_reason(media_root):
     staff = make_staff()
 
     rejected = services.reject_post(
+        roles=["staff"],
         post_id=post.id,
         staff_user_id=staff.id,
         rejection_reason="  Photos are too dark.  ",
@@ -369,13 +373,17 @@ def test_review_requires_pending_post_and_a_reason(media_root):
     staff = make_staff()
 
     with pytest.raises(ApplicationError):
-        services.reject_post(post_id=post.id, staff_user_id=staff.id, rejection_reason="  ")
+        services.reject_post(
+            roles=["staff"], post_id=post.id, staff_user_id=staff.id, rejection_reason="  "
+        )
 
-    services.approve_post(post_id=post.id, staff_user_id=staff.id)
+    services.approve_post(roles=["staff"], post_id=post.id, staff_user_id=staff.id)
     with pytest.raises(Conflict):
-        services.approve_post(post_id=post.id, staff_user_id=staff.id)
+        services.approve_post(roles=["staff"], post_id=post.id, staff_user_id=staff.id)
     with pytest.raises(Conflict):
-        services.reject_post(post_id=post.id, staff_user_id=staff.id, rejection_reason="Too late.")
+        services.reject_post(
+            roles=["staff"], post_id=post.id, staff_user_id=staff.id, rejection_reason="Too late."
+        )
 
 
 def test_non_staff_cannot_review_a_post(media_root):
@@ -384,10 +392,13 @@ def test_non_staff_cannot_review_a_post(media_root):
     post = create_post_for(worker)
 
     with pytest.raises(Forbidden):
-        services.approve_post(post_id=post.id, staff_user_id=worker.id)
+        services.approve_post(roles=["worker"], post_id=post.id, staff_user_id=worker.id)
     with pytest.raises(Forbidden):
         services.reject_post(
-            post_id=post.id, staff_user_id=worker.id, rejection_reason="Not allowed."
+            roles=["worker"],
+            post_id=post.id,
+            staff_user_id=worker.id,
+            rejection_reason="Not allowed.",
         )
 
 
@@ -396,7 +407,9 @@ def test_resubmit_post_clears_review_fields(media_root):
     create_profile_for(worker)
     post = create_post_for(worker)
     staff = make_staff()
-    services.reject_post(post_id=post.id, staff_user_id=staff.id, rejection_reason="Blurry photos.")
+    services.reject_post(
+        roles=["staff"], post_id=post.id, staff_user_id=staff.id, rejection_reason="Blurry photos."
+    )
 
     resubmitted = services.resubmit_post(user_id=worker.id, post_id=post.id)
 
@@ -416,7 +429,7 @@ def test_resubmit_requires_rejected_post(media_root):
 
     staff = make_staff()
     approved = create_post_for(worker, title="Approved")
-    services.approve_post(post_id=approved.id, staff_user_id=staff.id)
+    services.approve_post(roles=["staff"], post_id=approved.id, staff_user_id=staff.id)
 
     with pytest.raises(Conflict):
         services.resubmit_post(user_id=worker.id, post_id=approved.id)
@@ -426,7 +439,9 @@ def test_public_selector_returns_only_approved_posts(media_root):
     worker = make_user()
     profile = create_profile_for(worker)
     approved = create_post_for(worker, title="Approved")
-    services.approve_post(post_id=approved.id, staff_user_id=make_staff(phone="0555000098").id)
+    services.approve_post(
+        roles=["staff"], post_id=approved.id, staff_user_id=make_staff(phone="0555000098").id
+    )
     create_post_for(worker, title="Pending")
 
     assert list(selectors.list_approved_posts_for_profile(profile_id=profile.id)) == [approved]
@@ -435,6 +450,7 @@ def test_public_selector_returns_only_approved_posts(media_root):
 def make_search_worker(phone, latitude, longitude, trade_id, staff=None, status="approved"):
     user = make_user(phone=phone)
     services.create_profile(
+        roles=["worker"],
         user_id=user.id,
         base_latitude=Decimal(latitude),
         base_longitude=Decimal(longitude),
@@ -448,10 +464,13 @@ def make_search_worker(phone, latitude, longitude, trade_id, staff=None, status=
         photos=make_photos(),
     )
     if status == "approved":
-        services.approve_post(post_id=post.id, staff_user_id=staff.id)
+        services.approve_post(roles=["staff"], post_id=post.id, staff_user_id=staff.id)
     elif status == "rejected":
         services.reject_post(
-            post_id=post.id, staff_user_id=staff.id, rejection_reason="Not good enough."
+            roles=["staff"],
+            post_id=post.id,
+            staff_user_id=staff.id,
+            rejection_reason="Not good enough.",
         )
     return user
 

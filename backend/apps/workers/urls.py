@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import apis
+from . import apis, internal
 
 urlpatterns = [
     path("photos/post/<str:token>", apis.PostPhotoFileApi.as_view(), name="post-photo"),
@@ -28,5 +28,26 @@ urlpatterns = [
         "workers/<int:worker_id>/posts",
         apis.PublicPostsApi.as_view(),
         name="public-worker-posts",
+    ),
+]
+
+# Mounted under /internal/ by config/urls.py, outside /api/v1/ (M1.2, section 5).
+internal_urlpatterns = [
+    path("trades/exists", internal.TradesExistsApi.as_view(), name="internal-trades-exists"),
+    path("workers/profiles", internal.ProfilesApi.as_view(), name="internal-worker-profiles"),
+    path(
+        "workers/profiles/<int:profile_id>/user",
+        internal.ProfileUserApi.as_view(),
+        name="internal-profile-user",
+    ),
+    path(
+        "workers/<int:user_id>/can-apply",
+        internal.CanApplyApi.as_view(),
+        name="internal-can-apply",
+    ),
+    path(
+        "workers/<int:user_id>/search-area",
+        internal.SearchAreaApi.as_view(),
+        name="internal-search-area",
     ),
 ]

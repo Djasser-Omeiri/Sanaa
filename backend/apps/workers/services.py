@@ -1,11 +1,10 @@
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from decimal import Decimal
 
 from django.core.files.uploadedfile import UploadedFile
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from apps.accounts import selectors as account_selectors
 from common.exceptions import ApplicationError, Conflict, Forbidden, NotFound
 from common.images import strip_metadata
 
@@ -22,13 +21,15 @@ MAX_TITLE_LENGTH = 120
 MAX_DESCRIPTION_LENGTH = 2000
 
 
-def _ensure_worker(*, user_id: int) -> None:
-    if not account_selectors.user_has_role(user_id=user_id, role=WORKER_ROLE):
+# The roles come from the caller's token (request.auth["roles"]), so workers does not
+# ask accounts any more (M1.2). Refuse when the role is not in the list, even if it is empty.
+def _ensure_worker(*, roles: Collection[str]) -> None:
+    if WORKER_ROLE not in roles:
         raise Forbidden("Only workers can have a worker profile.")
 
 
-def _ensure_staff(*, user_id: int) -> None:
-    if not account_selectors.user_has_role(user_id=user_id, role=STAFF_ROLE):
+def _ensure_staff(*, roles: Collection[str]) -> None:
+    if STAFF_ROLE not in roles:
         raise Forbidden("Only staff can review portfolio posts.")
 
 
@@ -136,13 +137,14 @@ def _clean_rejection_reason(*, rejection_reason: str) -> str:
 def create_profile(
     *,
     user_id: int,
+    roles: Collection[str],
     base_latitude: Decimal,
     base_longitude: Decimal,
     trade_ids: Iterable[int],
     bio: str = "",
     search_radius_km: int = 10,
 ) -> WorkerProfile:
-    _ensure_worker(user_id=user_id)
+    _ensure_worker(roles=roles)
     if selectors.get_profile(user_id=user_id) is not None:
         raise Conflict("Worker profile already exists.")
 
@@ -170,13 +172,14 @@ def create_profile(
 def update_profile(
     *,
     user_id: int,
+    roles: Collection[str],
     bio: str | None = None,
     base_latitude: Decimal | None = None,
     base_longitude: Decimal | None = None,
     search_radius_km: int | None = None,
     trade_ids: Iterable[int] | None = None,
 ) -> WorkerProfile:
-    _ensure_worker(user_id=user_id)
+    _ensure_worker(roles=roles)
     profile = selectors.get_profile(user_id=user_id)
     if profile is None:
         raise NotFound("Worker profile not found.")
@@ -306,8 +309,8 @@ def resubmit_post(*, user_id: int, post_id: int) -> PortfolioPost:
 
 
 @transaction.atomic
-def approve_post(*, post_id: int, staff_user_id: int) -> PortfolioPost:
-    _ensure_staff(user_id=staff_user_id)
+def approve_post(*, post_id: int, staff_user_id: int, roles: Collection[str]) -> PortfolioPost:
+    _ensure_staff(roles=roles)
     post = _get_post_for_review(post_id=post_id)
     post.moderation_status = PortfolioPost.ModerationStatus.APPROVED
     post.rejection_reason = ""
@@ -326,8 +329,10 @@ def approve_post(*, post_id: int, staff_user_id: int) -> PortfolioPost:
 
 
 @transaction.atomic
-def reject_post(*, post_id: int, staff_user_id: int, rejection_reason: str) -> PortfolioPost:
-    _ensure_staff(user_id=staff_user_id)
+def reject_post(
+    *, post_id: int, staff_user_id: int, rejection_reason: str, roles: Collection[str]
+) -> PortfolioPost:
+    _ensure_staff(roles=roles)
     reason = _clean_rejection_reason(rejection_reason=rejection_reason)
     post = _get_post_for_review(post_id=post_id)
     post.moderation_status = PortfolioPost.ModerationStatus.REJECTED

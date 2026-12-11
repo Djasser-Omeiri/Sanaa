@@ -59,6 +59,7 @@ def test_two_workers_can_apply_to_the_same_request(
     from apps.workers import services as worker_services
 
     worker_services.create_profile(
+        roles=["worker"],
         user_id=other_worker_auth.user.id,
         base_latitude=Decimal("36.7"),
         base_longitude=Decimal("3.2"),

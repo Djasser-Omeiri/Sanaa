@@ -76,6 +76,7 @@ class Command(BaseCommand):
         for name, phone, trade, bio, latitude, longitude in WORKERS:
             worker = self._register(name=name, phone=phone, role="worker")
             worker_services.create_profile(
+                roles=["worker"],
                 user_id=worker.id,
                 bio=bio,
                 base_latitude=Decimal(latitude),
@@ -89,7 +90,7 @@ class Command(BaseCommand):
                 description=f"A finished {trade.lower()} job.",
                 photos=photos(),
             )
-            worker_services.approve_post(post_id=post.id, staff_user_id=staff.id)
+            worker_services.approve_post(roles=["staff"], post_id=post.id, staff_user_id=staff.id)
             workers.append(worker)
 
         karim, _, samir = workers

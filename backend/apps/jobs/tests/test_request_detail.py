@@ -87,6 +87,7 @@ def test_worker_who_applied_still_sees_it_after_it_closes(
     request_with_photo, approved_worker, other_worker_auth, trade_id
 ):
     worker_services.create_profile(
+        roles=["worker"],
         user_id=other_worker_auth.user.id,
         base_latitude=Decimal("36.7"),
         base_longitude=Decimal("3.2"),

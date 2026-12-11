@@ -43,6 +43,7 @@ def my_two_applications(approved_worker, open_request, second_request):
 @pytest.fixture
 def someone_elses_application(other_worker_auth, open_request, trade_id):
     worker_services.create_profile(
+        roles=["worker"],
         user_id=other_worker_auth.user.id,
         base_latitude=Decimal("36.7"),
         base_longitude=Decimal("3.2"),

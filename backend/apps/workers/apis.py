@@ -5,13 +5,12 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts import services as account_services
 from common.exceptions import NotFound
 from common.pagination import DefaultPagination, paginated_response
-from common.permissions import IsClient, IsStaff, IsWorker
+from common.permissions import IsClient, IsStaff, IsWorker, token_roles
 from common.photo_urls import photo_id_from_token, photo_response, photo_url
 
-from . import selectors, services
+from . import clients, selectors, services
 from .models import PortfolioPost, PostPhoto, Trade, WorkerProfile
 
 MAX_PHOTO_SIZE_MB = 5
@@ -271,9 +270,7 @@ class WorkerSearchApi(APIView):
         )
         paginator = DefaultPagination()
         page = paginator.paginate_queryset(results, request, view=self)
-        summaries = account_services.get_summaries(
-            user_ids=[result.profile.user_id for result in page]
-        )
+        summaries = clients.get_user_names(user_ids=[result.profile.user_id for result in page])
         data = WorkerSearchOutputSerializer(page, many=True, context={"summaries": summaries}).data
         return paginator.get_paginated_response(data)
 
@@ -285,7 +282,9 @@ class WorkerProfileApi(APIView):
     def post(self, request):
         serializer = ProfileCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        profile = services.create_profile(user_id=request.user.id, **serializer.validated_data)
+        profile = services.create_profile(
+            user_id=request.user.id, roles=token_roles(request), **serializer.validated_data
+        )
         return Response(WorkerProfileOutputSerializer(profile).data, status=status.HTTP_201_CREATED)
 
     @extend_schema(responses={200: WorkerProfileOutputSerializer})
@@ -299,7 +298,9 @@ class WorkerProfileApi(APIView):
     def patch(self, request):
         serializer = ProfileUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        profile = services.update_profile(user_id=request.user.id, **serializer.validated_data)
+        profile = services.update_profile(
+            user_id=request.user.id, roles=token_roles(request), **serializer.validated_data
+        )
         return Response(WorkerProfileOutputSerializer(profile).data)
 
 
@@ -376,7 +377,9 @@ class ApprovePostApi(APIView):
 
     @extend_schema(request=None, responses={200: PortfolioPostOutputSerializer})
     def post(self, request, post_id: int):
-        post = services.approve_post(post_id=post_id, staff_user_id=request.user.id)
+        post = services.approve_post(
+            post_id=post_id, staff_user_id=request.user.id, roles=token_roles(request)
+        )
         return Response(PortfolioPostOutputSerializer(post).data)
 
 
@@ -390,6 +393,7 @@ class RejectPostApi(APIView):
         post = services.reject_post(
             post_id=post_id,
             staff_user_id=request.user.id,
+            roles=token_roles(request),
             **serializer.validated_data,
         )
         return Response(PortfolioPostOutputSerializer(post).data)
@@ -404,7 +408,7 @@ class PublicWorkerProfileApi(APIView):
         profile = selectors.get_public_profile(profile_id=worker_id)
         if profile is None:
             raise NotFound("Worker profile not found.")
-        summary = account_services.get_summaries(user_ids=[profile.user_id]).get(profile.user_id)
+        summary = clients.get_user_names(user_ids=[profile.user_id]).get(profile.user_id)
         return Response(
             PublicWorkerProfileOutputSerializer(profile, context={"summary": summary}).data
         )

@@ -35,6 +35,7 @@ def plumber_trade_id() -> int:
 def make_worker(*, phone: str):
     worker = make_user(role="worker", phone=phone)
     worker_services.create_profile(
+        roles=["worker"],
         user_id=worker.id,
         bio="I repair pipes.",
         base_latitude=Decimal("36.753800"),

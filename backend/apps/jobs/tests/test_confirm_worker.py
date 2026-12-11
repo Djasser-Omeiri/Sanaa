@@ -15,6 +15,7 @@ pytestmark = pytest.mark.django_db
 
 def make_worker_with_trade(auth, trade_id):
     worker_services.create_profile(
+        roles=["worker"],
         user_id=auth.user.id,
         base_latitude=Decimal("36.7"),
         base_longitude=Decimal("3.2"),

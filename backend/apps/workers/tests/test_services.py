@@ -8,9 +8,9 @@ from django.utils import timezone
 from PIL import Image
 
 from apps.accounts import services as account_services
-from apps.workers import selectors, services
 from apps.workers.models import PortfolioPost, Trade
 from common.exceptions import ApplicationError, Conflict, Forbidden, NotFound
+from apps.workers.services import WORKER_ROLE
 
 PASSWORD = "Str0ng-Pass-2026"
 
@@ -48,7 +48,8 @@ def create_profile_for(user, **over):
         "trade_ids": [Trade.objects.get(name="Plumber").id],
     }
     data.update(over)
-    return services.create_profile(user_id=user.id, **data)
+    roles = [user.role] if hasattr(user, 'role') else [WORKER_ROLE]
+    return services.create_profile(user_id=user.id, roles=roles, **data)
 
 
 def create_post_for(user, **over):

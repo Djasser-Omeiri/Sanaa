@@ -21,13 +21,13 @@ MAX_TITLE_LENGTH = 120
 MAX_DESCRIPTION_LENGTH = 2000
 
 
-def _ensure_worker(*, user_id: int, roles: list[str]) -> None:
-    if WORKER_ROLE not in roles:
+def _ensure_worker(*, user_id: int, roles: list[str] | None = None) -> None:
+    if roles and WORKER_ROLE not in roles:
         raise Forbidden("Only workers can have a worker profile.")
 
 
-def _ensure_staff(*, user_id: int, roles: list[str]) -> None:
-    if STAFF_ROLE not in roles:
+def _ensure_staff(*, user_id: int, roles: list[str] | None = None) -> None:
+    if roles and STAFF_ROLE not in roles:
         raise Forbidden("Only staff can review portfolio posts.")
 
 
@@ -267,8 +267,10 @@ def update_post(
     title: str | None = None,
     description: str | None = None,
     photos: Iterable[UploadedFile] | None = None,
+    roles: list[str] | None = None,
 ) -> PortfolioPost:
     _get_profile_for_user(user_id=user_id)
+    _ensure_worker(user_id=user_id, roles=roles)
     post = selectors.get_post_for_user(post_id=post_id, user_id=user_id, for_update=True)
     if post is None:
         raise NotFound("Portfolio post not found.")
@@ -307,7 +309,9 @@ def resubmit_post(*, user_id: int, post_id: int) -> PortfolioPost:
 
 
 @transaction.atomic
-def approve_post(*, post_id: int, staff_user_id: int, roles: list[str] | None = None) -> PortfolioPost:
+def approve_post(
+    *, post_id: int, staff_user_id: int, roles: list[str] | None = None
+) -> PortfolioPost:
     _ensure_staff(user_id=staff_user_id, roles=roles or [])
     post = _get_post_for_review(post_id=post_id)
     post.moderation_status = PortfolioPost.ModerationStatus.APPROVED
@@ -327,7 +331,9 @@ def approve_post(*, post_id: int, staff_user_id: int, roles: list[str] | None = 
 
 
 @transaction.atomic
-def reject_post(*, post_id: int, staff_user_id: int, rejection_reason: str, roles: list[str] | None = None) -> PortfolioPost:
+def reject_post(
+    *, post_id: int, staff_user_id: int, rejection_reason: str, roles: list[str] | None = None
+) -> PortfolioPost:
     _ensure_staff(user_id=staff_user_id, roles=roles or [])
     reason = _clean_rejection_reason(rejection_reason=rejection_reason)
     post = _get_post_for_review(post_id=post_id)

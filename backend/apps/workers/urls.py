@@ -30,3 +30,11 @@ urlpatterns = [
         name="public-worker-posts",
     ),
 ]
+
+# Mounted under /internal/ by config/urls.py, outside /api/v1/ (M1.2).
+internal_urlpatterns = [
+    path("trades/exists", apis.TradesExistsApi.as_view(), name="trades-exists"),
+    path("workers/<int:user_id>/can-apply", apis.CanApplyApi.as_view(), name="can-apply"),
+    path("workers/<int:user_id>/search-area", apis.SearchAreaApi.as_view(), name="search-area"),
+    path("workers/profiles/<int:profile_id>/user", apis.ProfilesApi.as_view(), name="profiles"),
+]

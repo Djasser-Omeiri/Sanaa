@@ -6,7 +6,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts import services as account_services
+from apps.accounts.clients import get_user_names
 from common.exceptions import NotFound
 from common.pagination import DefaultPagination, paginated_response
 from common.permissions import IsClient, IsStaff, IsWorker
@@ -272,9 +272,8 @@ class WorkerSearchApi(APIView):
         )
         paginator = DefaultPagination()
         page = paginator.paginate_queryset(results, request, view=self)
-        summaries = account_services.get_summaries(
-            user_ids=[result.profile.user_id for result in page]
-        )
+        user_ids = [result.profile.user_id for result in page]
+        summaries = {uid: get_user_names(user_ids=[uid])[0] for uid in user_ids}
         data = WorkerSearchOutputSerializer(page, many=True, context={"summaries": summaries}).data
         return paginator.get_paginated_response(data)
 
@@ -286,7 +285,14 @@ class WorkerProfileApi(APIView):
     def post(self, request):
         serializer = ProfileCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        profile = services.create_profile(user_id=request.user.id, roles=request.user.roles.values_list('name', flat=True), **serializer.validated_data)
+        roles = (
+            request.auth["roles"]
+            if hasattr(request.auth, "__getitem__")
+            else request.user.roles.values_list("name", flat=True)
+        )
+        profile = services.create_profile(
+            user_id=request.user.id, roles=roles, **serializer.validated_data
+        )
         return Response(WorkerProfileOutputSerializer(profile).data, status=status.HTTP_201_CREATED)
 
     @extend_schema(responses={200: WorkerProfileOutputSerializer})
@@ -300,7 +306,14 @@ class WorkerProfileApi(APIView):
     def patch(self, request):
         serializer = ProfileUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        profile = services.update_profile(user_id=request.user.id, roles=request.user.roles.values_list('name', flat=True), **serializer.validated_data)
+        roles = (
+            request.auth["roles"]
+            if hasattr(request.auth, "__getitem__")
+            else request.user.roles.values_list("name", flat=True)
+        )
+        profile = services.update_profile(
+            user_id=request.user.id, roles=roles, **serializer.validated_data
+        )
         return Response(WorkerProfileOutputSerializer(profile).data)
 
 
@@ -347,7 +360,14 @@ class WorkerPostApi(APIView):
     def patch(self, request):
         serializer = PortfolioPostUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        post = services.update_post(user_id=request.user.id, roles=request.user.roles.values_list('name', flat=True), **serializer.validated_data)
+        roles = (
+            request.auth["roles"]
+            if hasattr(request.auth, "__getitem__")
+            else request.user.roles.values_list("name", flat=True)
+        )
+        post = services.update_post(
+            user_id=request.user.id, roles=roles, **serializer.validated_data
+        )
         return Response(PortfolioPostOutputSerializer(post).data)
 
 
@@ -377,7 +397,12 @@ class ApprovePostApi(APIView):
 
     @extend_schema(request=None, responses={200: PortfolioPostOutputSerializer})
     def post(self, request, post_id: int):
-        post = services.approve_post(post_id=post_id, staff_user_id=request.user.id, roles=request.user.roles.values_list('name', flat=True))
+        roles = (
+            request.auth["roles"]
+            if hasattr(request.auth, "__getitem__")
+            else request.user.roles.values_list("name", flat=True)
+        )
+        post = services.approve_post(post_id=post_id, staff_user_id=request.user.id, roles=roles)
         return Response(PortfolioPostOutputSerializer(post).data)
 
 
@@ -388,10 +413,15 @@ class RejectPostApi(APIView):
     def post(self, request, post_id: int):
         serializer = RejectPostSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        roles = (
+            request.auth["roles"]
+            if hasattr(request.auth, "__getitem__")
+            else request.user.roles.values_list("name", flat=True)
+        )
         post = services.reject_post(
             post_id=post_id,
             staff_user_id=request.user.id,
-            roles=request.user.roles.values_list('name', flat=True),
+            roles=roles,
             **serializer.validated_data,
         )
         return Response(PortfolioPostOutputSerializer(post).data)
@@ -406,7 +436,7 @@ class PublicWorkerProfileApi(APIView):
         profile = selectors.get_public_profile(profile_id=worker_id)
         if profile is None:
             raise NotFound("Worker profile not found.")
-        summary = account_services.get_summaries(user_ids=[profile.user_id]).get(profile.user_id)
+        summary = get_user_names(user_ids=[profile.user_id]).get(profile.user_id)
         return Response(
             PublicWorkerProfileOutputSerializer(profile, context={"summary": summary}).data
         )
@@ -448,7 +478,19 @@ class TradesExistsApi(APIView):
     @extend_schema(exclude=True)
     def get(self, request):
         ids = request.query_params.get("ids", "")
-        existing = selectors.existing_trade_ids(trade_ids=ids.split(",") if ids else [])
+        if not ids:
+            return Response({"existing": []})
+        parts = ids.split(",")
+        try:
+            trade_ids = [int(part) for part in parts]
+        except ValueError:
+            from rest_framework import status
+
+            return Response(
+                {"error": "ids must be a comma-separated list of positive integers."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        existing = selectors.existing_trade_ids(trade_ids=trade_ids)
         return Response({"existing": list(existing)})
 
 
@@ -472,6 +514,7 @@ class SearchAreaApi(APIView):
         area = selectors.get_search_area(user_id=int(user_id)) if user_id else None
         if area is None:
             from rest_framework import status
+
             return Response(status=status.HTTP_404_NOT_FOUND)
         return Response(
             {
@@ -490,18 +533,43 @@ class ProfilesApi(APIView):
     @extend_schema(exclude=True)
     def get(self, request, ids: str):
         user_ids = [int(x) for x in ids.split(",") if x.strip()]
-        profiles = []
-        for uid in user_ids:
-            profile = selectors.get_profile(user_id=uid)
-            if profile is not None:
-                profiles.append(
-                    {
-                        "user_id": profile.user_id,
-                        "profile_id": profile.id,
-                        "bio": profile.bio,
-                        "trade_names": ",".join(t.name for t in profile.trades.all()),
-                        "score": profile.score,
-                        "review_count": profile.review_count,
-                    }
-                )
-        return Response(profiles)
+        if not user_ids:
+            return Response([])
+        profiles = selectors.get_profiles(user_ids=user_ids)
+        result = []
+        for profile in profiles:
+            summary = get_user_names(user_ids=[profile.user_id]).get(profile.user_id)
+            result.append(
+                {
+                    "user_id": profile.user_id,
+                    "profile_id": profile.id,
+                    "bio": profile.bio,
+                    "trade_names": ",".join(t.name for t in profile.trades.all()),
+                    "score": profile.score,
+                    "review_count": profile.review_count,
+                    "user_full_name": summary.get("full_name") if summary else None,
+                    "user_phone": summary.get("phone") if summary else None,
+                }
+            )
+        return Response(result)
+
+
+class WorkerUserApi(APIView):
+    authentication_classes = []
+    permission_classes = [InternalOnly]
+
+    @extend_schema(exclude=True)
+    def get(self, request, profile_id: int):
+        profile = selectors.get_profile(profile_id=profile_id)
+        if profile is None:
+            from rest_framework import status
+
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        summary = get_user_names(user_ids=[profile.user_id]).get(profile.user_id)
+        return Response(
+            {
+                "user_id": profile.user_id,
+                "full_name": summary.get("full_name") if summary else None,
+                "phone": summary.get("phone") if summary else None,
+            }
+        )

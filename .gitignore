@@ -26,3 +26,6 @@ frontend/build/
 Thumbs.db
 
 *.pdf
+
+# real env files of each server (M6.2): never committed
+infra/env/*.env

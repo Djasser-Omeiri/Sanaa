@@ -7,6 +7,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenRefreshView
 
+from common.exceptions import ApplicationError
+from common.internal import InternalOnly
+
 from . import selectors, services
 from .identifiers import is_valid_phone, normalize_email, normalize_phone
 from .models import RoleName, User
@@ -139,3 +142,41 @@ class MeApi(APIView):
         serializer.is_valid(raise_exception=True)
         user = services.update_me(user_id=request.user.id, **serializer.validated_data)
         return Response(UserOutputSerializer(user).data)
+
+
+# ---- Internal endpoints (M1.1): for other services only, outside /api/v1/ ----
+class InternalUserSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    full_name = serializers.CharField()
+    phone = serializers.CharField(allow_null=True)
+
+
+_MAX_ID = 2**63 - 1  # the biggest value of the id column (bigint)
+
+
+def _parse_ids(raw: str) -> list[int]:
+    message = "ids must be a comma-separated list of positive integers."
+    try:
+        ids = [int(part) for part in raw.split(",") if part.strip()]
+    except ValueError:
+        raise ApplicationError(message) from None
+    if any(not 1 <= user_id <= _MAX_ID for user_id in ids):
+        raise ApplicationError(message)  # a bigger number would crash the database query
+    return ids
+
+
+@extend_schema(exclude=True)
+class InternalUsersApi(APIView):
+    """GET /internal/users?ids=1,2: id, full name and phone of these users.
+
+    Jobs reads these fields today in _confirmed_worker and list_applicants. It takes a list,
+    so a page of applicants is one call and not one call per applicant.
+    """
+
+    authentication_classes = []
+    permission_classes = [InternalOnly]
+
+    def get(self, request):
+        ids = _parse_ids(request.query_params.get("ids", ""))
+        users = selectors.get_users_by_ids(user_ids=ids)
+        return Response(InternalUserSerializer(users, many=True).data)

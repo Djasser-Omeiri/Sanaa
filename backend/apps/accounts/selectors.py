@@ -11,6 +11,14 @@ def get_user(*, user_id: int) -> User:
         raise NotFound("User not found.") from None
 
 
+def get_users_by_ids(*, user_ids) -> list[User]:
+    """These users, ordered by id, in one query. Unknown ids are simply left out."""
+    ids = set(user_ids)
+    if not ids:
+        return []
+    return list(User.objects.filter(id__in=ids).order_by("id"))
+
+
 def get_user_by_identifier(*, identifier: str) -> User | None:
     """Find a user by phone number or email. Returns None when nobody matches."""
     identifier = identifier.strip()

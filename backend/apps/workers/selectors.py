@@ -143,10 +143,3 @@ def search_workers(
             found.append((distance, profile.id, WorkerSearchResult(profile, distance)))
     found.sort(key=lambda item: (item[0], item[1]))
     return [result for _, _, result in found]
-
-
-def get_profiles(*, user_ids) -> list[WorkerProfile]:
-    """Fetch profiles for these user ids in one query."""
-    from django.db.models import Q
-    profiles = WorkerProfile.objects.filter(user_id__in=user_ids)
-    return list(profiles)

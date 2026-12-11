@@ -154,6 +154,10 @@ class PublicWorkerProfileOutputSerializer(serializers.ModelSerializer):
     @extend_schema_field(serializers.CharField())
     def get_full_name(self, profile):
         summary = self.context.get("summary")
+        if summary is None:
+            return ""
+        if isinstance(summary, dict):
+            return summary.get("full_name", "")
         return summary.full_name if summary else ""
 
 

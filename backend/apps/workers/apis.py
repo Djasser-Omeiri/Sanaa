@@ -1,3 +1,4 @@
+from common.internal import InternalOnly
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_field
 from rest_framework import serializers, status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -285,7 +286,7 @@ class WorkerProfileApi(APIView):
     def post(self, request):
         serializer = ProfileCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        profile = services.create_profile(user_id=request.user.id, **serializer.validated_data)
+        profile = services.create_profile(user_id=request.user.id, roles=request.user.roles.values_list('name', flat=True), **serializer.validated_data)
         return Response(WorkerProfileOutputSerializer(profile).data, status=status.HTTP_201_CREATED)
 
     @extend_schema(responses={200: WorkerProfileOutputSerializer})
@@ -299,7 +300,7 @@ class WorkerProfileApi(APIView):
     def patch(self, request):
         serializer = ProfileUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        profile = services.update_profile(user_id=request.user.id, **serializer.validated_data)
+        profile = services.update_profile(user_id=request.user.id, roles=request.user.roles.values_list('name', flat=True), **serializer.validated_data)
         return Response(WorkerProfileOutputSerializer(profile).data)
 
 
@@ -346,7 +347,7 @@ class WorkerPostApi(APIView):
     def patch(self, request):
         serializer = PortfolioPostUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        post = services.update_post(user_id=request.user.id, **serializer.validated_data)
+        post = services.update_post(user_id=request.user.id, roles=request.user.roles.values_list('name', flat=True), **serializer.validated_data)
         return Response(PortfolioPostOutputSerializer(post).data)
 
 
@@ -376,7 +377,7 @@ class ApprovePostApi(APIView):
 
     @extend_schema(request=None, responses={200: PortfolioPostOutputSerializer})
     def post(self, request, post_id: int):
-        post = services.approve_post(post_id=post_id, staff_user_id=request.user.id)
+        post = services.approve_post(post_id=post_id, staff_user_id=request.user.id, roles=request.user.roles.values_list('name', flat=True))
         return Response(PortfolioPostOutputSerializer(post).data)
 
 
@@ -390,6 +391,7 @@ class RejectPostApi(APIView):
         post = services.reject_post(
             post_id=post_id,
             staff_user_id=request.user.id,
+            roles=request.user.roles.values_list('name', flat=True),
             **serializer.validated_data,
         )
         return Response(PortfolioPostOutputSerializer(post).data)
@@ -436,3 +438,70 @@ class PostPhotoFileApi(APIView):
         if photo is None:
             raise NotFound("Photo not found.")
         return photo_response(photo.image)
+
+
+# ---- Internal endpoints (M1.2): for other services only, outside /api/v1/ ----
+class TradesExistsApi(APIView):
+    authentication_classes = []
+    permission_classes = [InternalOnly]
+
+    @extend_schema(exclude=True)
+    def get(self, request):
+        ids = request.query_params.get("ids", "")
+        existing = selectors.existing_trade_ids(trade_ids=ids.split(",") if ids else [])
+        return Response({"existing": list(existing)})
+
+
+class CanApplyApi(APIView):
+    authentication_classes = []
+    permission_classes = [InternalOnly]
+
+    @extend_schema(exclude=True)
+    def get(self, request, user_id: int, trade_id: int):
+        allowed = selectors.can_apply_to_trade(user_id=user_id, trade_id=trade_id)
+        return Response({"allowed": allowed})
+
+
+class SearchAreaApi(APIView):
+    authentication_classes = []
+    permission_classes = [InternalOnly]
+
+    @extend_schema(exclude=True)
+    def get(self, request):
+        user_id = request.query_params.get("user_id", "")
+        area = selectors.get_search_area(user_id=int(user_id)) if user_id else None
+        if area is None:
+            from rest_framework import status
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        return Response(
+            {
+                "trade_ids": ",".join(str(t) for t in area["trade_ids"]),
+                "latitude": str(area["latitude"]),
+                "longitude": str(area["longitude"]),
+                "radius_km": str(area["radius_km"]),
+            }
+        )
+
+
+class ProfilesApi(APIView):
+    authentication_classes = []
+    permission_classes = [InternalOnly]
+
+    @extend_schema(exclude=True)
+    def get(self, request, ids: str):
+        user_ids = [int(x) for x in ids.split(",") if x.strip()]
+        profiles = []
+        for uid in user_ids:
+            profile = selectors.get_profile(user_id=uid)
+            if profile is not None:
+                profiles.append(
+                    {
+                        "user_id": profile.user_id,
+                        "profile_id": profile.id,
+                        "bio": profile.bio,
+                        "trade_names": ",".join(t.name for t in profile.trades.all()),
+                        "score": profile.score,
+                        "review_count": profile.review_count,
+                    }
+                )
+        return Response(profiles)

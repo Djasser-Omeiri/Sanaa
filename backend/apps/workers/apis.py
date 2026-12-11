@@ -6,7 +6,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.clients import get_user_names
+from .clients import get_user_names
 from common.exceptions import NotFound
 from common.pagination import DefaultPagination, paginated_response
 from common.permissions import IsClient, IsStaff, IsWorker
@@ -270,10 +270,8 @@ class WorkerSearchApi(APIView):
             longitude=filters.validated_data["lng"],
             radius_km=filters.validated_data["radius_km"],
         )
-        paginator = DefaultPagination()
-        page = paginator.paginate_queryset(results, request, view=self)
         user_ids = [result.profile.user_id for result in page]
-        summaries = {uid: get_user_names(user_ids=[uid])[0] for uid in user_ids}
+        summaries = get_user_names(user_ids=user_ids)
         data = WorkerSearchOutputSerializer(page, many=True, context={"summaries": summaries}).data
         return paginator.get_paginated_response(data)
 
@@ -285,11 +283,7 @@ class WorkerProfileApi(APIView):
     def post(self, request):
         serializer = ProfileCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        roles = (
-            request.auth["roles"]
-            if hasattr(request.auth, "__getitem__")
-            else request.user.roles.values_list("name", flat=True)
-        )
+        roles = request.auth["roles"]
         profile = services.create_profile(
             user_id=request.user.id, roles=roles, **serializer.validated_data
         )
@@ -306,11 +300,7 @@ class WorkerProfileApi(APIView):
     def patch(self, request):
         serializer = ProfileUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        roles = (
-            request.auth["roles"]
-            if hasattr(request.auth, "__getitem__")
-            else request.user.roles.values_list("name", flat=True)
-        )
+        roles = request.auth["roles"]
         profile = services.update_profile(
             user_id=request.user.id, roles=roles, **serializer.validated_data
         )
@@ -360,11 +350,7 @@ class WorkerPostApi(APIView):
     def patch(self, request):
         serializer = PortfolioPostUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        roles = (
-            request.auth["roles"]
-            if hasattr(request.auth, "__getitem__")
-            else request.user.roles.values_list("name", flat=True)
-        )
+        roles = request.auth["roles"]
         post = services.update_post(
             user_id=request.user.id, roles=roles, **serializer.validated_data
         )
@@ -397,11 +383,7 @@ class ApprovePostApi(APIView):
 
     @extend_schema(request=None, responses={200: PortfolioPostOutputSerializer})
     def post(self, request, post_id: int):
-        roles = (
-            request.auth["roles"]
-            if hasattr(request.auth, "__getitem__")
-            else request.user.roles.values_list("name", flat=True)
-        )
+        roles = request.auth["roles"]
         post = services.approve_post(post_id=post_id, staff_user_id=request.user.id, roles=roles)
         return Response(PortfolioPostOutputSerializer(post).data)
 
@@ -413,11 +395,7 @@ class RejectPostApi(APIView):
     def post(self, request, post_id: int):
         serializer = RejectPostSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        roles = (
-            request.auth["roles"]
-            if hasattr(request.auth, "__getitem__")
-            else request.user.roles.values_list("name", flat=True)
-        )
+        roles = request.auth["roles"]
         post = services.reject_post(
             post_id=post_id,
             staff_user_id=request.user.id,
@@ -436,7 +414,9 @@ class PublicWorkerProfileApi(APIView):
         profile = selectors.get_public_profile(profile_id=worker_id)
         if profile is None:
             raise NotFound("Worker profile not found.")
-        summary = get_user_names(user_ids=[profile.user_id]).get(profile.user_id)
+        user_ids = [profile.user_id]
+        summaries = get_user_names(user_ids=user_ids)
+        summary = summaries.get(profile.user_id)
         return Response(
             PublicWorkerProfileOutputSerializer(profile, context={"summary": summary}).data
         )
@@ -536,9 +516,10 @@ class ProfilesApi(APIView):
         if not user_ids:
             return Response([])
         profiles = selectors.get_profiles(user_ids=user_ids)
+        summaries = get_user_names(user_ids=user_ids)
         result = []
         for profile in profiles:
-            summary = get_user_names(user_ids=[profile.user_id]).get(profile.user_id)
+            summary = summaries.get(profile.user_id)
             result.append(
                 {
                     "user_id": profile.user_id,
@@ -565,7 +546,8 @@ class WorkerUserApi(APIView):
             from rest_framework import status
 
             return Response(status=status.HTTP_404_NOT_FOUND)
-        summary = get_user_names(user_ids=[profile.user_id]).get(profile.user_id)
+        summaries = get_user_names(user_ids=[profile.user_id])
+        summary = summaries.get(profile.user_id)
         return Response(
             {
                 "user_id": profile.user_id,

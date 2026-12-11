@@ -21,13 +21,13 @@ MAX_TITLE_LENGTH = 120
 MAX_DESCRIPTION_LENGTH = 2000
 
 
-def _ensure_worker(*, user_id: int, roles: list[str] | None = None) -> None:
-    if roles and WORKER_ROLE not in roles:
+def _ensure_worker(*, user_id: int, roles: list[str]) -> None:
+    if WORKER_ROLE not in roles:
         raise Forbidden("Only workers can have a worker profile.")
 
 
-def _ensure_staff(*, user_id: int, roles: list[str] | None = None) -> None:
-    if roles and STAFF_ROLE not in roles:
+def _ensure_staff(*, user_id: int, roles: list[str]) -> None:
+    if STAFF_ROLE not in roles:
         raise Forbidden("Only staff can review portfolio posts.")
 
 
@@ -140,9 +140,9 @@ def create_profile(
     trade_ids: Iterable[int],
     bio: str = "",
     search_radius_km: int = 10,
-    roles: list[str] | None = None,
+    roles: list[str],
 ) -> WorkerProfile:
-    _ensure_worker(user_id=user_id, roles=roles or [])
+    _ensure_worker(user_id=user_id, roles=roles)
     if selectors.get_profile(user_id=user_id) is not None:
         raise Conflict("Worker profile already exists.")
 
@@ -175,9 +175,9 @@ def update_profile(
     base_longitude: Decimal | None = None,
     search_radius_km: int | None = None,
     trade_ids: Iterable[int] | None = None,
-    roles: list[str] | None = None,
+    roles: list[str],
 ) -> WorkerProfile:
-    _ensure_worker(user_id=user_id, roles=roles or [])
+    _ensure_worker(user_id=user_id, roles=roles)
     profile = selectors.get_profile(user_id=user_id)
     if profile is None:
         raise NotFound("Worker profile not found.")
@@ -267,7 +267,7 @@ def update_post(
     title: str | None = None,
     description: str | None = None,
     photos: Iterable[UploadedFile] | None = None,
-    roles: list[str] | None = None,
+    roles: list[str],
 ) -> PortfolioPost:
     _get_profile_for_user(user_id=user_id)
     _ensure_worker(user_id=user_id, roles=roles)
@@ -309,10 +309,8 @@ def resubmit_post(*, user_id: int, post_id: int) -> PortfolioPost:
 
 
 @transaction.atomic
-def approve_post(
-    *, post_id: int, staff_user_id: int, roles: list[str] | None = None
-) -> PortfolioPost:
-    _ensure_staff(user_id=staff_user_id, roles=roles or [])
+def approve_post(*, post_id: int, staff_user_id: int, roles: list[str]) -> PortfolioPost:
+    _ensure_staff(user_id=staff_user_id, roles=roles)
     post = _get_post_for_review(post_id=post_id)
     post.moderation_status = PortfolioPost.ModerationStatus.APPROVED
     post.rejection_reason = ""
@@ -332,9 +330,9 @@ def approve_post(
 
 @transaction.atomic
 def reject_post(
-    *, post_id: int, staff_user_id: int, rejection_reason: str, roles: list[str] | None = None
+    *, post_id: int, staff_user_id: int, rejection_reason: str, roles: list[str]
 ) -> PortfolioPost:
-    _ensure_staff(user_id=staff_user_id, roles=roles or [])
+    _ensure_staff(user_id=staff_user_id, roles=roles)
     reason = _clean_rejection_reason(rejection_reason=rejection_reason)
     post = _get_post_for_review(post_id=post_id)
     post.moderation_status = PortfolioPost.ModerationStatus.REJECTED

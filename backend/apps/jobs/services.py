@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -6,13 +7,12 @@ from typing import NamedTuple
 from django.db import transaction
 from django.utils import timezone
 
-from apps.accounts import selectors as account_selectors  # allowed: accounts comes before jobs
-from apps.workers import selectors as worker_selectors  # allowed: workers comes before jobs
 from common.exceptions import ApplicationError, Conflict, Forbidden, NotFound
 from common.images import strip_metadata
-from common.photo_urls import photo_url
 
-from . import selectors
+# clients is the only door to accounts and workers (M1.3); events announces what happened.
+from . import clients, events, selectors
+from .clients import PortfolioPost
 from .models import Application, JobRequest, RequestPhoto
 
 MAX_PHOTOS = 3  # a request has 0 to 3 photos (FP2)
@@ -31,7 +31,7 @@ def create_request(
 ) -> JobRequest:
     """A client publishes a job request (FP2). It starts "open" and "pending": workers only see
     it once the staff approve it (request moderation)."""
-    if trade_id not in worker_selectors.existing_trade_ids(trade_ids=[trade_id]):
+    if trade_id not in clients.existing_trade_ids(trade_ids=[trade_id]):
         raise NotFound("Trade not found.")
     if len(photos) > MAX_PHOTOS:
         raise ApplicationError(f"A request accepts at most {MAX_PHOTOS} photos.")
@@ -99,7 +99,7 @@ def get_request_detail(*, request_id: int, user_id: int, roles: list[str]) -> Re
     if "worker" in roles and is_approved:
         is_open = job_request.status == JobRequest.Status.OPEN
         my_application = selectors.get_application(request_id=request_id, worker_user_id=user_id)
-        can_apply = is_open and worker_selectors.can_apply_to_trade(
+        can_apply = is_open and clients.can_apply_to_trade(
             user_id=user_id, trade_id=job_request.trade_id
         )
         if my_application is not None or can_apply:
@@ -117,7 +117,9 @@ def _confirmed_worker(*, request_id: int) -> ConfirmedWorker | None:
     application = selectors.get_confirmed_application(request_id=request_id)
     if application is None:
         return None
-    user = account_selectors.get_user(user_id=application.worker_user_id)
+    user = clients.get_user(user_id=application.worker_user_id)
+    if user is None:
+        raise NotFound("User not found.")
     return ConfirmedWorker(
         worker_user_id=application.worker_user_id, full_name=user.full_name, phone=user.phone
     )
@@ -135,13 +137,20 @@ def apply_to_request(*, request_id: int, worker_user_id: int) -> Application:
     if job_request.status != JobRequest.Status.OPEN:
         raise Conflict("This request is no longer open.")
     # False when the worker has no profile yet, or the profile lacks the request's trade.
-    if not worker_selectors.can_apply_to_trade(
-        user_id=worker_user_id, trade_id=job_request.trade_id
-    ):
+    if not clients.can_apply_to_trade(user_id=worker_user_id, trade_id=job_request.trade_id):
         raise Forbidden("Your worker profile does not include the trade of this request.")
     if selectors.application_exists(request_id=request_id, worker_user_id=worker_user_id):
         raise Conflict("You already applied to this request.")
-    return Application.objects.create(request=job_request, worker_user_id=worker_user_id)
+    application = Application.objects.create(request=job_request, worker_user_id=worker_user_id)
+    events.publish_on_commit(
+        events.APPLICATION_CREATED,
+        {
+            "request_id": job_request.id,
+            "client_user_id": job_request.client_user_id,
+            "worker_user_id": worker_user_id,
+        },
+    )
+    return application
 
 
 def list_nearby_requests_for_worker(
@@ -152,7 +161,7 @@ def list_nearby_requests_for_worker(
     radius_km replaces the radius saved on the worker profile for this one search.
     """
     # Trades, base location and radius come from the workers module (task B1.1).
-    search_area = worker_selectors.get_search_area(user_id=worker_user_id)
+    search_area = clients.get_search_area(user_id=worker_user_id)
     if search_area is None:
         raise NotFound("Create your worker profile first.")
     return selectors.list_nearby_requests(
@@ -165,23 +174,9 @@ def list_nearby_requests_for_worker(
 
 # ---------------------------------------------------------------------------------------------
 # C2.3: the applicants of a request, for the client who owns it (FP8)
-# The data comes from three modules (jobs, accounts, workers). It is copied into these small
-# plain classes, so no model object of another module leaves this file.
+# The data comes from three modules (jobs, accounts, workers), through clients (M1.3): one call
+# for all the users and one for all the profiles, whatever the number of applicants.
 # ---------------------------------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class PortfolioPhoto:
-    id: int
-    image_url: str
-
-
-@dataclass(frozen=True)
-class PortfolioPostSummary:
-    id: int
-    title: str
-    description: str
-    photos: list[PortfolioPhoto]
 
 
 @dataclass(frozen=True)
@@ -194,33 +189,11 @@ class Applicant:
     phone: str | None  # visible here only because the caller owns the request (FP8)
     bio: str
     trades: list[str]
-    portfolio: list[PortfolioPostSummary]  # approved posts only
+    portfolio: list[PortfolioPost]  # approved posts only
     # From the worker profile (task B3.1). score is the average rating from 1 to 5, or None
     # while the worker has no review yet (a 0 would look like a bad rating).
     score: float | None = None
     review_count: int = 0
-
-
-def _approved_portfolio(*, profile_id: int) -> list[PortfolioPostSummary]:
-    return [
-        PortfolioPostSummary(
-            id=post.id,
-            title=post.title,
-            description=post.description,
-            photos=[
-                PortfolioPhoto(id=p.id, image_url=photo_url("post", p.id))
-                for p in post.photos.all()
-            ],
-        )
-        for post in worker_selectors.list_approved_posts_for_profile(profile_id=profile_id)
-    ]
-
-
-def _score(profile) -> float | None:
-    """The worker score rounded to 2 decimals, or None when there is no review yet."""
-    if profile is None or profile.review_count == 0:
-        return None
-    return round(profile.score, 2)
 
 
 def list_applicants(*, request_id: int, client_user_id: int) -> list[Applicant]:
@@ -234,13 +207,17 @@ def list_applicants(*, request_id: int, client_user_id: int) -> list[Applicant]:
     if job_request.client_user_id != client_user_id:
         raise Forbidden("Only the client who created this request can see its applicants.")
 
+    applications = list(selectors.list_applications_for_request(request_id=request_id))
+    worker_ids = [application.worker_user_id for application in applications]
+    users = clients.get_users(user_ids=worker_ids)
+    profiles = clients.get_profiles(user_ids=worker_ids)
+
     applicants = []
-    # NOTE: accounts and workers can only return one worker at a time for now, so this asks
-    # them once per applicant. A request has few applicants, so this is fine for the MVP;
-    # it can switch to one call with a list of ids when those modules offer one.
-    for application in selectors.list_applications_for_request(request_id=request_id):
-        user = account_selectors.get_user(user_id=application.worker_user_id)
-        profile = worker_selectors.get_profile(user_id=application.worker_user_id)
+    for application in applications:
+        user = users.get(application.worker_user_id)
+        if user is None:
+            raise NotFound("User not found.")
+        profile = profiles.get(application.worker_user_id)  # None: no worker profile yet
         applicants.append(
             Applicant(
                 application_id=application.id,
@@ -250,9 +227,9 @@ def list_applicants(*, request_id: int, client_user_id: int) -> list[Applicant]:
                 full_name=user.full_name,
                 phone=user.phone,
                 bio=profile.bio if profile else "",
-                trades=[trade.name for trade in profile.trades.all()] if profile else [],
-                portfolio=_approved_portfolio(profile_id=profile.id) if profile else [],
-                score=_score(profile),
+                trades=profile.trades if profile else [],
+                portfolio=profile.portfolio if profile else [],
+                score=profile.score if profile else None,
                 review_count=profile.review_count if profile else 0,
             )
         )
@@ -289,14 +266,28 @@ def confirm_worker(*, request_id: int, application_id: int, client_user_id: int)
 
     application.status = Application.Status.CONFIRMED
     application.save(update_fields=["status", "updated_at"])
+    others = job_request.applications.exclude(id=application.id)
+    not_selected_ids = list(others.values_list("worker_user_id", flat=True))
     # .update() writes all the other applications in one query (it does not call save(),
     # so updated_at is set here by hand).
-    job_request.applications.exclude(id=application.id).update(
-        status=Application.Status.NOT_SELECTED, updated_at=timezone.now()
-    )
+    others.update(status=Application.Status.NOT_SELECTED, updated_at=timezone.now())
     job_request.status = JobRequest.Status.WORKER_CONFIRMED
     job_request.confirmed_at = timezone.now()
     job_request.save(update_fields=["status", "confirmed_at", "updated_at"])
+
+    events.publish_on_commit(
+        events.APPLICATION_CONFIRMED,
+        {
+            "request_id": job_request.id,
+            "client_user_id": job_request.client_user_id,
+            "worker_user_id": application.worker_user_id,
+        },
+    )
+    for worker_user_id in not_selected_ids:
+        events.publish_on_commit(
+            events.APPLICATION_NOT_SELECTED,
+            {"request_id": job_request.id, "worker_user_id": worker_user_id},
+        )
     return application
 
 
@@ -323,6 +314,16 @@ def complete_request(*, request_id: int, client_user_id: int) -> JobRequest:
     job_request.status = JobRequest.Status.COMPLETED
     job_request.completed_at = timezone.now()
     job_request.save(update_fields=["status", "completed_at", "updated_at"])
+
+    confirmed = selectors.get_confirmed_application(request_id=request_id)
+    events.publish_on_commit(
+        events.REQUEST_COMPLETED,
+        {
+            "request_id": job_request.id,
+            "client_user_id": job_request.client_user_id,
+            "worker_user_id": confirmed.worker_user_id,
+        },
+    )
     return job_request
 
 
@@ -361,7 +362,7 @@ def update_request(
         raise Forbidden("Only the client who created this request can change it.")
     if job_request.moderation_status not in EDITABLE_MODERATION:
         raise Conflict("Only a pending or rejected request can be changed.")
-    if trade_id not in worker_selectors.existing_trade_ids(trade_ids=[trade_id]):
+    if trade_id not in clients.existing_trade_ids(trade_ids=[trade_id]):
         raise NotFound("Trade not found.")
 
     current = {photo.id: photo for photo in job_request.photos.all()}
@@ -394,8 +395,10 @@ def update_request(
     return job_request
 
 
-def _ensure_staff(*, user_id: int) -> None:
-    if not account_selectors.user_has_role(user_id=user_id, role=STAFF_ROLE):
+# The roles come from the caller's token (request.auth["roles"]), so jobs does not ask
+# accounts (M1.3, as M1.2 does for workers).
+def _ensure_staff(*, roles: Collection[str]) -> None:
+    if STAFF_ROLE not in roles:
         raise Forbidden("Only staff can review job requests.")
 
 
@@ -426,9 +429,9 @@ def _decide(job_request: JobRequest, *, status: str, reason: str, staff_user_id:
 
 
 @transaction.atomic
-def approve_request(*, request_id: int, staff_user_id: int) -> JobRequest:
+def approve_request(*, request_id: int, staff_user_id: int, roles: Collection[str]) -> JobRequest:
     """Staff approve a pending request: workers of its trade nearby can now see it and apply."""
-    _ensure_staff(user_id=staff_user_id)
+    _ensure_staff(roles=roles)
     job_request = _get_request_for_review(request_id=request_id)
     return _decide(
         job_request,
@@ -439,9 +442,11 @@ def approve_request(*, request_id: int, staff_user_id: int) -> JobRequest:
 
 
 @transaction.atomic
-def reject_request(*, request_id: int, staff_user_id: int, rejection_reason: str) -> JobRequest:
+def reject_request(
+    *, request_id: int, staff_user_id: int, rejection_reason: str, roles: Collection[str]
+) -> JobRequest:
     """Staff reject a pending request with a reason; the client sees it and can edit the request."""
-    _ensure_staff(user_id=staff_user_id)
+    _ensure_staff(roles=roles)
     reason = rejection_reason.strip()
     if not reason:
         raise ApplicationError("A rejection reason is required.")

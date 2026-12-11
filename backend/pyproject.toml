@@ -30,11 +30,17 @@ source_modules = ["common"]
 forbidden_modules = ["apps"]
 
 [[tool.importlinter.contracts]]
-name = "jobs uses other modules only through services and selectors"
+# M1.3: jobs reaches accounts and workers only through jobs/clients.py (tests may create users).
+name = "jobs reaches accounts and workers only through jobs.clients"
 type = "forbidden"
 source_modules = ["apps.jobs"]
-forbidden_modules = ["apps.accounts.models", "apps.accounts.apis", "apps.workers.models", "apps.workers.apis"]
-allow_indirect_imports = true
+forbidden_modules = ["apps.accounts", "apps.workers"]
+ignore_imports = [
+    "apps.jobs.clients -> apps.accounts.**",
+    "apps.jobs.clients -> apps.workers.**",
+    "apps.jobs.tests.** -> apps.accounts.**",
+    "apps.jobs.tests.** -> apps.workers.**",
+]
 
 [[tool.importlinter.contracts]]
 # M1.2: workers reaches accounts only through workers/clients.py (tests may create users).
@@ -48,8 +54,24 @@ ignore_imports = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "reviews uses other modules only through services and selectors"
+# M1.3: reviews goes to the jobs service, so it reaches accounts and workers only through
+# jobs.clients too. The demo data command and the tests may still create users and profiles.
+name = "reviews reaches accounts and workers only through jobs.clients"
 type = "forbidden"
 source_modules = ["apps.reviews"]
-forbidden_modules = ["apps.accounts.models", "apps.accounts.apis", "apps.workers.models", "apps.workers.apis", "apps.jobs.models", "apps.jobs.apis"]
+forbidden_modules = ["apps.accounts", "apps.workers"]
+ignore_imports = [
+    "apps.jobs.clients -> apps.accounts.**",
+    "apps.jobs.clients -> apps.workers.**",
+    "apps.reviews.management.** -> apps.accounts.**",
+    "apps.reviews.management.** -> apps.workers.**",
+    "apps.reviews.tests.** -> apps.accounts.**",
+    "apps.reviews.tests.** -> apps.workers.**",
+]
+
+[[tool.importlinter.contracts]]
+name = "reviews uses jobs only through its selectors, clients and events"
+type = "forbidden"
+source_modules = ["apps.reviews"]
+forbidden_modules = ["apps.jobs.models", "apps.jobs.apis"]
 allow_indirect_imports = true

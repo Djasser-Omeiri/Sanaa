@@ -108,6 +108,27 @@ def list_approved_posts_for_profile(*, profile_id: int) -> QuerySet[PortfolioPos
     )
 
 
+def list_profiles_with_approved_posts(*, user_ids: Iterable[int]) -> list[WorkerProfile]:
+    """Profiles of these users with trades and approved posts (and their photos) loaded.
+
+    A fixed number of queries whatever the number of workers: used by the internal
+    profiles view, which jobs calls once for a whole list of applicants (M1.2).
+    """
+    ids = set(user_ids)
+    if not ids:
+        return []
+    approved_posts = PortfolioPost.objects.filter(
+        moderation_status=PortfolioPost.ModerationStatus.APPROVED
+    ).prefetch_related("photos")
+    return list(
+        WorkerProfile.objects.filter(user_id__in=ids)
+        .prefetch_related(
+            "trades", Prefetch("posts", queryset=approved_posts, to_attr="approved_posts")
+        )
+        .order_by("user_id")
+    )
+
+
 def get_public_profile(*, profile_id: int) -> WorkerProfile | None:
     approved_posts = list_approved_posts_for_profile(profile_id=profile_id)
     return (

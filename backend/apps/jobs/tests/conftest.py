@@ -57,6 +57,7 @@ def other_trade_id() -> int:
 
 def _make_profile(user_id: int, trade_ids: list[int]):
     return worker_services.create_profile(
+        roles=["worker"],
         user_id=user_id,
         base_latitude=Decimal("36.700000"),
         base_longitude=Decimal("3.200000"),

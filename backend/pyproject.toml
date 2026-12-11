@@ -37,11 +37,15 @@ forbidden_modules = ["apps.accounts.models", "apps.accounts.apis", "apps.workers
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
-name = "workers uses accounts only through services and selectors"
+# M1.2: workers reaches accounts only through workers/clients.py (tests may create users).
+name = "workers reaches accounts only through workers.clients"
 type = "forbidden"
 source_modules = ["apps.workers"]
-forbidden_modules = ["apps.accounts.models", "apps.accounts.apis"]
-allow_indirect_imports = true
+forbidden_modules = ["apps.accounts"]
+ignore_imports = [
+    "apps.workers.clients -> apps.accounts.**",
+    "apps.workers.tests.** -> apps.accounts.**",
+]
 
 [[tool.importlinter.contracts]]
 name = "reviews uses other modules only through services and selectors"

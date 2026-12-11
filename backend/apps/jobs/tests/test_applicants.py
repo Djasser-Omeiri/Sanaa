@@ -31,7 +31,7 @@ def portfolio(approved_worker):
         description="Full bathroom renovation",
         photos=[make_image(f"{i}.png") for i in range(3)],
     )
-    worker_services.approve_post(post_id=approved.id, staff_user_id=staff_id)
+    worker_services.approve_post(roles=["staff"], post_id=approved.id, staff_user_id=staff_id)
     pending = worker_services.create_post(
         user_id=approved_worker.user.id,
         title="Not checked yet",
@@ -47,6 +47,7 @@ def two_applications(open_request, approved_worker, other_worker_auth, trade_id,
     from decimal import Decimal
 
     worker_services.create_profile(
+        roles=["worker"],
         user_id=other_worker_auth.user.id,
         base_latitude=Decimal("36.7"),
         base_longitude=Decimal("3.2"),

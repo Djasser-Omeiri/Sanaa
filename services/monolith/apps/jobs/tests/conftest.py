@@ -2,11 +2,11 @@ from decimal import Decimal
 
 import pytest
 
-from apps.accounts import services as account_services
 from apps.jobs import services as job_services
 from apps.jobs.tests.factories import approve
 from apps.workers import selectors as worker_selectors
 from apps.workers import services as worker_services
+from tests import fake_auth
 
 PASSWORD = "Str0ng-Pass-2026"
 
@@ -18,7 +18,7 @@ def media_in_tmp(settings, tmp_path):
 
 
 def _register(role: str, phone: str):
-    return account_services.register_user(
+    return fake_auth.register_user(
         full_name=f"Test {role}", password=PASSWORD, role=role, phone=phone
     )
 

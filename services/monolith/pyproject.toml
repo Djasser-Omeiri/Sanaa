@@ -9,10 +9,11 @@ exclude = ["migrations"]
 select = ["E", "F", "I", "B"]
 
 [tool.ruff.lint.per-file-ignores]
-"config/settings/*.py" = ["F403", "F401"]
+"config/settings/*.py" = ["F403", "F401", "F405"]
 
 [tool.pytest.ini_options]
-DJANGO_SETTINGS_MODULE = "config.settings.dev"
+# --ds wins over a DJANGO_SETTINGS_MODULE set in the container (M3.1).
+addopts = "--ds=config.settings.test"
 python_files = ["test_*.py"]
 
 [tool.importlinter]
@@ -20,9 +21,11 @@ python_files = ["test_*.py"]
 root_packages = ["apps", "sanaa_common"]
 
 [[tool.importlinter.contracts]]
+# accounts left for the auth service in M3.1: the users are reached only through the
+# clients.py files, over HTTP.
 name = "Modules only call earlier modules"
 type = "layers"
-layers = ["apps.reviews", "apps.jobs", "apps.workers", "apps.accounts"]
+layers = ["apps.reviews", "apps.jobs", "apps.workers"]
 
 [[tool.importlinter.contracts]]
 name = "sanaa_common never imports a module of a service"
@@ -31,42 +34,24 @@ source_modules = ["sanaa_common"]
 forbidden_modules = ["apps"]
 
 [[tool.importlinter.contracts]]
-# M1.3: jobs reaches accounts and workers only through jobs/clients.py (tests may create users).
-name = "jobs reaches accounts and workers only through jobs.clients"
+# M1.3: jobs reaches workers only through jobs/clients.py (tests may create profiles).
+name = "jobs reaches workers only through jobs.clients"
 type = "forbidden"
 source_modules = ["apps.jobs"]
-forbidden_modules = ["apps.accounts", "apps.workers"]
+forbidden_modules = ["apps.workers"]
 ignore_imports = [
-    "apps.jobs.clients -> apps.accounts.**",
     "apps.jobs.clients -> apps.workers.**",
-    "apps.jobs.tests.** -> apps.accounts.**",
     "apps.jobs.tests.** -> apps.workers.**",
 ]
 
 [[tool.importlinter.contracts]]
-# M1.2: workers reaches accounts only through workers/clients.py (tests may create users).
-name = "workers reaches accounts only through workers.clients"
-type = "forbidden"
-source_modules = ["apps.workers"]
-forbidden_modules = ["apps.accounts"]
-ignore_imports = [
-    "apps.workers.clients -> apps.accounts.**",
-    "apps.workers.tests.** -> apps.accounts.**",
-]
-
-[[tool.importlinter.contracts]]
-# M1.3: reviews goes to the jobs service, so it reaches accounts and workers only through
-# jobs.clients too. The demo data command and the tests may still create users and profiles.
-name = "reviews reaches accounts and workers only through jobs.clients"
+# M1.3: reviews goes to the jobs service, so it reaches workers only through jobs.clients too.
+name = "reviews reaches workers only through jobs.clients"
 type = "forbidden"
 source_modules = ["apps.reviews"]
-forbidden_modules = ["apps.accounts", "apps.workers"]
+forbidden_modules = ["apps.workers"]
 ignore_imports = [
-    "apps.jobs.clients -> apps.accounts.**",
     "apps.jobs.clients -> apps.workers.**",
-    "apps.reviews.management.** -> apps.accounts.**",
-    "apps.reviews.management.** -> apps.workers.**",
-    "apps.reviews.tests.** -> apps.accounts.**",
     "apps.reviews.tests.** -> apps.workers.**",
 ]
 

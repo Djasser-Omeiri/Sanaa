@@ -31,6 +31,12 @@ Thumbs.db
 # real env files of each server (M6.2): never committed
 infra/env/*.env
 
+# the RS256 key pair of the tokens (M3.1): never committed, wherever it is
+infra/keys/*
+!infra/keys/README.md
+*.pem
+*.key
+
 # created by "pip install -e libs/sanaa_common" (M2.2)
 *.egg-info/
 build/

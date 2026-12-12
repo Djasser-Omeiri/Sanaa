@@ -26,7 +26,7 @@ class Role(BaseModel):
 
 class UserManager(BaseUserManager):
     def get_by_natural_key(self, identifier: str):
-        """Used by Django (admin login, createsuperuser): an email OR a phone number."""
+        """Used by Django (authenticate, createsuperuser): an email OR a phone number."""
         identifier = identifier.strip()
         if "@" in identifier:
             return self.get(email=normalize_email(identifier))
@@ -70,7 +70,8 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel):
     roles = models.ManyToManyField(Role, related_name="users", blank=True)
 
     is_active = models.BooleanField(default=True)
-    # is_staff only opens the Django admin site. It is not the SANAA "staff" role.
+    # is_staff and is_superuser are Django fields with no use here (no admin site since M3.1).
+    # They are not the SANAA "staff" role, which is in roles.
     is_staff = models.BooleanField(default=False)
 
     objects = UserManager()

@@ -4,8 +4,8 @@ Nothing else in jobs or reviews imports accounts or workers: an import-linter co
 it. Every function returns plain data (numbers, strings, small dataclasses), never a model of
 another module, so the rest of jobs does not change when the other modules move away.
 
-Today, in the monolith, each function calls the other module's selector directly. From M3.3
-each one becomes an HTTP call to an internal endpoint (section 5), and only this file changes:
+The user functions already call the auth service over HTTP (M3.1). The workers functions still
+call the workers selectors directly; they become HTTP calls in M3.3. Only this file changes:
 
     existing_trade_ids       -> GET /internal/trades/exists?ids=             (workers)
     can_apply_to_trade       -> GET /internal/workers/{user_id}/can-apply    (workers)
@@ -21,9 +21,9 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import TypedDict
 
+from sanaa_common import calls
 from sanaa_common.photo_urls import photo_url
 
-from apps.accounts import selectors as account_selectors
 from apps.workers import selectors as worker_selectors
 from apps.workers import services as worker_services
 
@@ -147,15 +147,22 @@ def update_worker_score(*, user_id: int, rating: int) -> None:
     worker_services.update_score(user_id=user_id, rating=rating)
 
 
-# ---- accounts (the auth service) ---------------------------------------------------------
+# ---- the auth service (M3.1) -------------------------------------------------------------
 
 
 def get_users(*, user_ids: Iterable[int]) -> dict[int, UserSummary]:
-    """{user_id: summary} for these users, in one call. Unknown ids are left out."""
-    users = account_selectors.get_users_by_ids(user_ids=user_ids)
+    """{user_id: summary} for these users, in one call to auth. Unknown ids are left out.
+
+    Raises ServiceUnavailable (503) when auth does not answer: a page that needs the names
+    does not show half of them.
+    """
+    ids = sorted(set(user_ids))
+    if not ids:
+        return {}
+    rows = calls.call_service("auth", "/internal/users", {"ids": ",".join(map(str, ids))}) or []
     return {
-        user.id: UserSummary(id=user.id, full_name=user.full_name, phone=user.phone)
-        for user in users
+        row["id"]: UserSummary(id=row["id"], full_name=row["full_name"], phone=row["phone"])
+        for row in rows
     }
 
 

@@ -1,10 +1,10 @@
 import pytest
-from django.apps import apps
 from django.urls import reverse
 from sanaa_common.exceptions import Forbidden, NotFound
 
 from apps.jobs import services
 from apps.workers import services as worker_services
+from tests import fake_auth
 
 from .factories import make_image
 
@@ -12,12 +12,9 @@ pytestmark = pytest.mark.django_db
 
 
 def make_staff_user_id() -> int:
-    """Staff accounts are made in the Django admin, never by registration, so the test builds
-    one directly (get_model avoids importing another module's models)."""
-    User = apps.get_model("accounts", "User")
-    Role = apps.get_model("accounts", "Role")
-    staff = User.objects.create_user(full_name="Staff", password="x", phone="0555000099")
-    staff.roles.add(Role.objects.get(name="staff"))
+    """A staff user of the fake auth service (M3.1): in the real system staff come from the
+    admin or "manage.py create_staff" in auth, never from registration."""
+    staff = fake_auth.create_user(full_name="Staff", phone="0555000099", roles=["staff"])
     return staff.id
 
 

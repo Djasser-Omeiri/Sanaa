@@ -149,23 +149,7 @@ def test_selectors():
     assert selectors.get_user_by_identifier(identifier="nobody@x.com") is None
 
 
-# ---- admin ----
-def test_admin_can_create_staff_user(client):
-    User.objects.create_superuser(email="root@x.com", full_name="Root", password=PASSWORD)
-    client.login(username="root@x.com", password=PASSWORD)
-    staff_role = Role.objects.get(name="staff")
-    r = client.post(
-        "/admin/accounts/user/add/",
-        {
-            "full_name": "Moderator",
-            "email": "mod@x.com",
-            "phone": "",
-            "new_password": PASSWORD,
-            "language": "fr",
-            "roles": [staff_role.id],
-            "is_active": "on",
-        },
-    )
-    assert r.status_code == 302, getattr(r, "context", None) and r.context["adminform"].form.errors
-    mod = User.objects.get(email="mod@x.com")
-    assert mod.check_password(PASSWORD) and selectors.user_has_role(user_id=mod.id, role="staff")
+# ---- no admin site (M3.1) ----
+def test_there_is_no_admin_site(client):
+    """Staff come from create_staff; the auth service has no admin page to protect."""
+    assert client.get("/admin/").status_code == 404

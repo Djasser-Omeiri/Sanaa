@@ -47,12 +47,21 @@ It also creates six requests in every state: open, with applicants, worker confi
 
 ## Tests and checks
 Run them from the `services/monolith` folder (or with `docker compose exec backend ...`). The tests need PostgreSQL.
+Outside Docker, install the shared library once in your virtual environment, from the
+repository root: `pip install -e libs/sanaa_common` (Docker does it by itself).
 
     python -m pytest -q          # unit tests, end-to-end tests of the main flow, privacy tests
     ruff check .
     black --check .
     lint-imports                 # the layer and module rules
     python manage.py makemigrations --check --dry-run
+
+The shared library has its own tests, which need neither PostgreSQL nor a service. From
+`libs/sanaa_common`:
+
+    python -m pytest -q
+    ruff check .
+    black --check .
     python manage.py spectacular --validate --fail-on-warn
 
 Frontend: `npm run lint` and `npm run build` in the `frontend` folder.
@@ -80,7 +89,7 @@ A modular monolith. Four apps in `services/monolith/apps`: `accounts`, `workers`
 
 - Layers inside a module: `urls` then `apis` (thin DRF views) then `services` (rules and writes) then `selectors` (reads) then `models`.
 - Between modules: only through `services` and `selectors`, with plain ids (no foreign keys across modules, no imports of another module's models).
-- Module order: `reviews` can use `jobs`, `jobs` can use `workers`, `workers` can use `accounts`. `common` never imports an app.
+- Module order: `reviews` can use `jobs`, `jobs` can use `workers`, `workers` can use `accounts`. `sanaa_common` (in `libs/`) never imports an app.
 - `import-linter` checks these rules (5 contracts) in the tests and must stay green.
 - Errors are JSON `{"message": ...}` with 400, 403, 404 or 409.
 - The score of a worker is the average rating weighted by the number of reviews; `workers.services.update_score` is called in the same transaction as the review.
@@ -88,7 +97,7 @@ A modular monolith. Four apps in `services/monolith/apps`: `accounts`, `workers`
 ## Privacy rules (FC2)
 - A phone number is shown only to the person it belongs to, to the client who owns a request (the phones of the applicants and of the confirmed worker), and to nobody else. The public worker pages never show a phone.
 - The exact position of a request is shown only to the client who created it. Workers see the general area only. The base position of a worker is shown only to the worker.
-- Uploaded photos lose their metadata (EXIF, GPS position, camera) when they are saved (`common/images.py`), their file names are random, and they are never served from a public folder: the API gives a signed link (valid one hour) only to a user allowed to see the photo, and a small Django view serves the file for that link (`common/photo_urls.py`). A forged or expired link gives 404.
+- Uploaded photos lose their metadata (EXIF, GPS position, camera) when they are saved (`sanaa_common/images.py`), their file names are random, and they are never served from a public folder: the API gives a signed link (valid one hour) only to a user allowed to see the photo, and a small Django view serves the file for that link (`sanaa_common/photo_urls.py`). A forged or expired link gives 404.
 - `services/monolith/tests/test_privacy.py` checks all of this on every endpoint.
 
 ## Deployment
@@ -98,7 +107,7 @@ The microservices are deployed on the team's PCs (`docs/servers.md`), with one c
 per server in `infra/compose/` (task M6.2).
 
 ## Project structure
-    services/monolith/       the Django monolith: config/ (settings), common/ (shared helpers),
+    services/monolith/       the Django monolith: config/ (settings),
                              apps/ (accounts, workers, jobs, reviews), tests/ (end-to-end and privacy tests)
     services/auth/, workers/, jobs/, notifications/
                              the future services (empty until their task)

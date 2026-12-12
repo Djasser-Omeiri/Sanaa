@@ -6,9 +6,8 @@ import pytest
 from django.db import OperationalError
 from django.http import HttpResponse
 from django.test import RequestFactory
-
-from common import health
-from common.middleware import RequestIdLogFilter, RequestIdMiddleware, get_request_id
+from sanaa_common import health
+from sanaa_common.middleware import RequestIdLogFilter, RequestIdMiddleware, get_request_id
 
 
 # ---- /health ----

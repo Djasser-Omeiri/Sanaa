@@ -2,9 +2,8 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
-
-from common.pagination import paginated_response
-from common.permissions import IsClient
+from sanaa_common.pagination import paginated_response
+from sanaa_common.permissions import IsClient
 
 from . import services
 from .models import Review

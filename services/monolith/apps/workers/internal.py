@@ -1,17 +1,16 @@
 """Internal endpoints of workers (M1.2): for other services only, never for the browser.
 
 They answer what jobs asks workers today (section 5 of the plan). Each view has no user
-token: only a service that sends the shared X-Service-Token gets in (common.internal).
+token: only a service that sends the shared X-Service-Token gets in (sanaa_common.internal).
 They are mounted under /internal/ by config/urls.py and left out of the public schema.
 """
 
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
-
-from common.exceptions import NotFound
-from common.internal import InternalOnly, parse_id, parse_ids
-from common.photo_urls import photo_url
+from sanaa_common.exceptions import NotFound
+from sanaa_common.internal import InternalOnly, parse_id, parse_ids
+from sanaa_common.photo_urls import photo_url
 
 from . import selectors
 

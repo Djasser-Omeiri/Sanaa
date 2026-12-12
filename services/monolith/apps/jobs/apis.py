@@ -9,11 +9,10 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-
-from common.exceptions import NotFound
-from common.pagination import paginated_response
-from common.permissions import IsClient, IsStaff, IsWorker, token_roles
-from common.photo_urls import photo_id_from_token, photo_response, photo_url
+from sanaa_common.exceptions import NotFound
+from sanaa_common.pagination import paginated_response
+from sanaa_common.permissions import IsClient, IsStaff, IsWorker, token_roles
+from sanaa_common.photo_urls import photo_id_from_token, photo_response, photo_url
 
 from . import selectors, services
 from .models import Application, JobRequest

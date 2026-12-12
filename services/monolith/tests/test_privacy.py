@@ -181,7 +181,7 @@ def test_uploaded_photos_lose_their_gps_data():
 
 @pytest.mark.parametrize("image_format", ["PNG", "WEBP", "JPEG"])
 def test_stripping_keeps_the_picture_in_every_accepted_format(image_format):
-    from common.images import strip_metadata
+    from sanaa_common.images import strip_metadata
 
     buffer = BytesIO()
     Image.new("RGB", (20, 10), (200, 30, 30)).save(buffer, format=image_format)
@@ -192,7 +192,7 @@ def test_stripping_keeps_the_picture_in_every_accepted_format(image_format):
 
 
 def test_stripping_keeps_palette_images():
-    from common.images import strip_metadata
+    from sanaa_common.images import strip_metadata
 
     buffer = BytesIO()
     Image.new("P", (8, 8)).save(buffer, format="PNG")
@@ -212,8 +212,8 @@ def damaged_jpeg_with_gps(cut: int) -> bytes:
 
 @pytest.mark.parametrize("cut", [1, 200])
 def test_a_photo_that_cannot_be_re_encoded_is_rejected_never_stored_as_it_is(cut):
-    from common.exceptions import ApplicationError
-    from common.images import strip_metadata
+    from sanaa_common.exceptions import ApplicationError
+    from sanaa_common.images import strip_metadata
 
     upload = SimpleUploadedFile("t.jpg", damaged_jpeg_with_gps(cut), content_type="image/jpeg")
     with pytest.raises(ApplicationError):
@@ -221,8 +221,8 @@ def test_a_photo_that_cannot_be_re_encoded_is_rejected_never_stored_as_it_is(cut
 
 
 def test_a_file_that_is_not_a_supported_image_is_rejected():
-    from common.exceptions import ApplicationError
-    from common.images import strip_metadata
+    from sanaa_common.exceptions import ApplicationError
+    from sanaa_common.images import strip_metadata
 
     with pytest.raises(ApplicationError):
         strip_metadata(SimpleUploadedFile("notes.txt", b"not an image"))

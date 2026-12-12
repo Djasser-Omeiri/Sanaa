@@ -1,4 +1,4 @@
-from common.exceptions import NotFound
+from sanaa_common.exceptions import NotFound
 
 from .identifiers import normalize_email, normalize_phone
 from .models import User

@@ -1,0 +1,21 @@
+sequenceDiagram
+    actor Client
+    participant Jobs as Jobs Service
+    participant JobsDB as Jobs Database
+    participant Outbox as Outbox Loop
+    participant Rabbit as RabbitMQ
+    participant Notif as Notifications Service
+    participant NotifDB as Notifications Database
+    actor Worker
+
+    Client->>Jobs: Confirm a job
+    Jobs->>JobsDB: Save confirmation + outbox row (one transaction)
+    Jobs-->>Client: Success
+    Outbox->>JobsDB: Read unsent rows
+    Outbox--)Rabbit: Publish application.confirmed
+    Outbox->>JobsDB: Set sent_at
+    Rabbit--)Notif: Deliver application.confirmed
+    Notif->>NotifDB: Save event_id + notification (one transaction)
+    Notif->>Rabbit: ACK
+    Worker->>Notif: GET /api/v1/notifications
+    Notif-->>Worker: Notification

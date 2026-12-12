@@ -1,6 +1,11 @@
+# The local stack (task M2.3): the monolith, one database per future service, RabbitMQ,
+# Consul and Traefik, all on one machine. Start everything with: docker compose up --build
+# Every value comes from .env (copy .env.example); nothing secret is written here.
+# Image versions are pinned (never "latest"); Traefik must stay on version 3.
+
 services:
-  db:
-    image: postgres:16
+  db: # the monolith's database
+    image: postgres:16.16
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -13,6 +18,7 @@ services:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       retries: 10
+    networks: [sanaa]
 
   backend: # the monolith, moved to services/monolith in M2.1 (same service name)
     build: ./services/monolith
@@ -25,10 +31,140 @@ services:
       - media:/app/media
     ports:
       - "8080:8080"
+    healthcheck: # GET /health (M1.1): 200 when the database answers; the image has no curl
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
     depends_on:
       db:
         condition: service_healthy
+    networks: [sanaa]
+
+  # One PostgreSQL per future service (section 3: each service owns its database).
+  # Not published: only the containers of the stack reach them.
+  auth-db:
+    image: postgres:16.16
+    environment:
+      POSTGRES_DB: auth
+      POSTGRES_USER: auth
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD in .env (see .env.example)}
+    volumes:
+      - auth-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auth -d auth"]
+      interval: 5s
+      retries: 10
+    networks: [sanaa]
+
+  workers-db:
+    image: postgres:16.16
+    environment:
+      POSTGRES_DB: workers
+      POSTGRES_USER: workers
+      POSTGRES_PASSWORD: ${WORKERS_DB_PASSWORD:?set WORKERS_DB_PASSWORD in .env (see .env.example)}
+    volumes:
+      - workers-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U workers -d workers"]
+      interval: 5s
+      retries: 10
+    networks: [sanaa]
+
+  jobs-db:
+    image: postgres:16.16
+    environment:
+      POSTGRES_DB: jobs
+      POSTGRES_USER: jobs
+      POSTGRES_PASSWORD: ${JOBS_DB_PASSWORD:?set JOBS_DB_PASSWORD in .env (see .env.example)}
+    volumes:
+      - jobs-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobs -d jobs"]
+      interval: 5s
+      retries: 10
+    networks: [sanaa]
+
+  notifications-db:
+    image: postgres:16.16
+    environment:
+      POSTGRES_DB: notifications
+      POSTGRES_USER: notifications
+      POSTGRES_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD:?set NOTIFICATIONS_DB_PASSWORD in .env (see .env.example)}
+    volumes:
+      - notifications-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notifications -d notifications"]
+      interval: 5s
+      retries: 10
+    networks: [sanaa]
+
+  # RabbitMQ with its management page (15672). entrypoint.sh fills the user and password of
+  # infra/rabbitmq/definitions.json from .env, then RabbitMQ loads it at startup: the sanaa
+  # user and virtual host, the exchanges and the three queues exist before any service runs.
+  rabbitmq:
+    image: rabbitmq:4.4.1-management
+    hostname: rabbitmq # a fixed node name, so the data volume is reused after a recreate
+    entrypoint: ["sh", "/etc/rabbitmq/entrypoint.sh"]
+    environment:
+      RABBITMQ_USER: ${RABBITMQ_USER:?set RABBITMQ_USER in .env (see .env.example)}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in .env (see .env.example)}
+    volumes:
+      - ./infra/rabbitmq/entrypoint.sh:/etc/rabbitmq/entrypoint.sh:ro
+      - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-sanaa.conf:ro
+      - ./infra/rabbitmq/definitions.json:/etc/rabbitmq/definitions.template.json:ro
+      - rabbitmq-data:/var/lib/rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [sanaa]
+
+  # Consul in development mode, with its page on 8500 (the services register in M5.1).
+  consul:
+    image: hashicorp/consul:2.1.1
+    command: agent -dev -client=0.0.0.0 -ui
+    ports:
+      - "8500:8500"
+    healthcheck:
+      test: ["CMD", "consul", "members"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [sanaa]
+
+  # Traefik: the only address the React app needs (port 80). For now its routes are the
+  # static file infra/traefik/routes.yml (every /api/v1 path to the monolith); M5.2 switches
+  # to the Consul catalog. Dashboard on 8081.
+  traefik:
+    image: traefik:v3.8.2
+    volumes:
+      - ./infra/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./infra/traefik/routes.yml:/etc/traefik/routes.yml:ro
+    ports:
+      - "80:80"
+      - "8081:8081"
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [sanaa]
+
+networks:
+  sanaa:
+    name: sanaa
 
 volumes:
   pgdata:
   media:
+  auth-data:
+  workers-data:
+  jobs-data:
+  notifications-data:
+  rabbitmq-data:

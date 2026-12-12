@@ -1,0 +1,106 @@
+# M2.4: the checks of one Python service. Each service has a small workflow
+# (ci-monolith.yml, later ci-auth.yml, ci-workers.yml...) that calls this one.
+#
+# The checks run only when the service's folder, the shared library or the CI files change.
+# Otherwise the "checks" job is skipped, and GitHub counts a skipped job as passed, so the
+# check can still be required on main.
+name: Python service checks
+
+on:
+  workflow_call:
+    inputs:
+      service:
+        description: folder name under services/ (monolith, auth, workers, jobs, notifications)
+        required: true
+        type: string
+      python-version:
+        required: false
+        type: string
+        default: "3.13"
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.filter.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: filter
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: >-
+          .github/scripts/changed.sh
+          '^(services/${{ inputs.service }}/|libs/sanaa_common/|\.github/workflows/(ci-${{ inputs.service }}|python-service)\.yml$|\.github/scripts/)'
+
+  checks:
+    name: checks
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: services/${{ inputs.service }}
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: sanaa
+          POSTGRES_USER: sanaa
+          POSTGRES_PASSWORD: sanaa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sanaa -d sanaa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Test values only: CI has no real secrets.
+      SECRET_KEY: ci-only-secret-key
+      INTERNAL_SERVICE_TOKEN: ci-only-internal-token
+      DATABASE_URL: postgres://sanaa:sanaa@localhost:5432/sanaa
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+          cache: pip
+          cache-dependency-path: services/${{ inputs.service }}/requirements.txt
+
+      - name: Install the shared library and the requirements
+        run: |
+          python -m pip install --upgrade pip
+          # libs/sanaa_common arrives with M2.2; install it as soon as it exists.
+          if [ -f ../../libs/sanaa_common/pyproject.toml ]; then
+            pip install ../../libs/sanaa_common
+          fi
+          pip install -r requirements.txt
+
+      - name: ruff
+        run: ruff check .
+
+      - name: black
+        run: black --check .
+
+      - name: import-linter (module and layer rules)
+        run: lint-imports
+
+      - name: No missing migration
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Tests
+        run: python -m pytest -q
+
+      - name: The OpenAPI schema is valid
+        run: python manage.py spectacular --validate --fail-on-warn --file "$RUNNER_TEMP/schema.yml"

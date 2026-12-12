@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sanaa-common"
+version = "0.1.0"
+description = "The code shared by the SANAA services: errors, permissions, pagination, photo links, health, request id, calls between services and test tokens."
+requires-python = ">=3.12"
+dependencies = [
+    "Django>=6.0",
+    "djangorestframework>=3.15",
+    "drf-spectacular>=0.27",
+    "pillow>=11.0",
+    "requests>=2.32",
+    "PyJWT[crypto]>=2.9",
+]
+
+[project.optional-dependencies]
+# Only to run the library's own tests (libs/sanaa_common/tests).
+test = ["pytest>=8", "pytest-django>=4.9", "djangorestframework-simplejwt>=5.3"]
+
+[tool.setuptools]
+packages = ["sanaa_common"]
+
+[tool.black]
+line-length = 100
+target-version = ["py312"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["sanaa_common"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "tests.settings"
+python_files = ["test_*.py"]
+pythonpath = ["."]

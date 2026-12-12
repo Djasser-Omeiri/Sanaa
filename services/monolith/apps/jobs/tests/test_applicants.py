@@ -1,10 +1,10 @@
 import pytest
 from django.apps import apps
 from django.urls import reverse
+from sanaa_common.exceptions import Forbidden, NotFound
 
 from apps.jobs import services
 from apps.workers import services as worker_services
-from common.exceptions import Forbidden, NotFound
 
 from .factories import make_image
 

@@ -60,7 +60,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
-    "common.middleware.RequestIdMiddleware",  # first, so every log line has the id (M1.1)
+    "sanaa_common.middleware.RequestIdMiddleware",  # first, so every log line has the id (M1.1)
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -141,18 +141,18 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-    "EXCEPTION_HANDLER": "common.exception_handler.exception_handler",
+    "EXCEPTION_HANDLER": "sanaa_common.exception_handler.exception_handler",
 }
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
 }
 
-# Logging (M1.1): every line carries the request id set by common.middleware.
+# Logging (M1.1): every line carries the request id set by sanaa_common.middleware.
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "filters": {"request_id": {"()": "common.middleware.RequestIdLogFilter"}},
+    "filters": {"request_id": {"()": "sanaa_common.middleware.RequestIdLogFilter"}},
     "formatters": {
         "default": {
             "format": "%(asctime)s %(levelname)s [%(request_id)s] %(name)s: %(message)s",

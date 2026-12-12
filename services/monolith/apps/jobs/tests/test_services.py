@@ -1,10 +1,10 @@
 from pathlib import Path
 
 import pytest
+from sanaa_common.exceptions import ApplicationError, NotFound
 
 from apps.jobs import selectors, services
 from apps.jobs.models import JobRequest, RequestPhoto
-from common.exceptions import ApplicationError, NotFound
 
 from .factories import UNKNOWN_TRADE_ID, make_image
 

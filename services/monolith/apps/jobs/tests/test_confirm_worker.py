@@ -27,9 +27,9 @@ def make_worker_with_trade(auth, trade_id):
 
 @pytest.fixture
 def third_worker_auth():
-    from apps.accounts import services as account_services
+    from tests import fake_auth
 
-    return account_services.register_user(
+    return fake_auth.register_user(
         full_name="Third worker", password="Str0ng-Pass-2026", role="worker", phone="0555000005"
     )
 

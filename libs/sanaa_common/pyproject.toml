@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sanaa-common"
-version = "0.1.0"
+version = "0.2.0"
 description = "The code shared by the SANAA services: errors, permissions, pagination, photo links, health, request id, calls between services and test tokens."
 requires-python = ">=3.12"
 dependencies = [

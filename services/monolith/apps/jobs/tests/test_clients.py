@@ -1,4 +1,4 @@
-"""M1.3: jobs/clients.py is the only door to accounts and workers, and returns plain data."""
+"""M1.3: jobs/clients.py is the only door to auth and workers, and returns plain data."""
 
 from decimal import Decimal
 
@@ -81,11 +81,11 @@ def test_get_user_id_for_profile(approved_worker):
 def test_applicants_list_makes_one_call_to_users_and_one_to_profiles(
     monkeypatch, open_request, client_auth, trade_id, number_of_applicants
 ):
-    from apps.accounts import services as account_services
     from apps.workers import services as worker_services
+    from tests import fake_auth
 
     for index in range(number_of_applicants):
-        auth = account_services.register_user(
+        auth = fake_auth.register_user(
             full_name=f"Worker {index}",
             password="Str0ng-Pass-2026",
             role="worker",

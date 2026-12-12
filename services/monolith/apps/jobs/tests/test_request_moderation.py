@@ -1,13 +1,12 @@
 from types import SimpleNamespace
 
 import pytest
-from django.apps import apps
 from django.urls import reverse
 from sanaa_common.exceptions import ApplicationError, Conflict, Forbidden
 
-from apps.accounts import services as account_services
 from apps.jobs import services
 from apps.jobs.models import JobRequest
+from tests import fake_auth
 
 from .factories import make_image
 
@@ -24,13 +23,10 @@ def login(api_client, auth):
 
 @pytest.fixture
 def staff_auth():
-    """Staff accounts are made in the Django admin, so the test builds one directly
-    (get_model avoids importing another module's models)."""
-    User = apps.get_model("accounts", "User")
-    Role = apps.get_model("accounts", "Role")
-    staff = User.objects.create_user(full_name="Staff", password="x", phone="0555000098")
-    staff.roles.add(Role.objects.get(name="staff"))
-    access, _ = account_services.issue_tokens(user=staff)
+    """A staff user of the fake auth service (M3.1): in the real system staff come from the
+    admin or "manage.py create_staff" in auth, never from registration."""
+    staff = fake_auth.create_user(full_name="Staff", phone="0555000098", roles=["staff"])
+    access, _ = fake_auth.issue_tokens(user=staff)
     return SimpleNamespace(user=staff, access=access)
 
 

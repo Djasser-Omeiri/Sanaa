@@ -1,18 +1,32 @@
 """The only door from workers to the other services (M1.2).
 
-Nothing else in workers imports accounts: an import-linter contract checks it. Today, in
-the monolith, this file calls accounts directly. From M3.1 it calls
-GET /internal/users?ids= on the auth service instead, and the rest of workers does not change.
+Nothing else in workers imports another service: an import-linter contract checks it. Since
+M3.1 the names come from the auth service, GET /internal/users?ids=, and the rest of workers
+did not change.
 """
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 
-from apps.accounts import services as account_services
+from sanaa_common import calls
 
 
-def get_user_names(*, user_ids: Iterable[int]) -> dict:
-    """{user_id: summary with .full_name} for these users, in one call. Unknown ids are left out.
+@dataclass(frozen=True)
+class UserName:
+    """What workers shows about a user: the name only, never the phone number."""
 
-    Call it once for a whole page, never once per worker.
+    user_id: int
+    full_name: str
+
+
+def get_user_names(*, user_ids: Iterable[int]) -> dict[int, UserName]:
+    """{user_id: UserName} for these users, in one call to auth. Unknown ids are left out.
+
+    Call it once for a whole page, never once per worker. Raises ServiceUnavailable (503)
+    when auth does not answer.
     """
-    return account_services.get_summaries(user_ids=user_ids)
+    ids = sorted(set(user_ids))
+    if not ids:
+        return {}
+    rows = calls.call_service("auth", "/internal/users", {"ids": ",".join(map(str, ids))}) or []
+    return {row["id"]: UserName(user_id=row["id"], full_name=row["full_name"]) for row in rows}

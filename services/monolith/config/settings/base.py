@@ -1,4 +1,3 @@
-from datetime import timedelta
 from pathlib import Path
 
 import environ
@@ -44,7 +43,8 @@ INTERNAL_SERVICE_TOKEN = env("INTERNAL_SERVICE_TOKEN", default="")
 # Application definition
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    # No accounts and no admin since M3.1: the users live in the auth service (which has no
+    # admin page either). django.contrib.auth stays only for DRF's AnonymousUser and permissions.
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -53,7 +53,6 @@ INSTALLED_APPS = [
     "rest_framework",
     "drf_spectacular",
     "corsheaders",
-    "apps.accounts",
     "apps.workers",
     "apps.jobs",
     "apps.reviews",
@@ -95,7 +94,6 @@ WSGI_APPLICATION = "config.wsgi.application"
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
 DATABASES = {"default": env.db("DATABASE_URL")}
-AUTH_USER_MODEL = "accounts.User"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 
@@ -138,15 +136,24 @@ MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework_simplejwt.authentication.JWTAuthentication"],
+    # M3.1: the user comes from the token alone (no users table here); auth signs the tokens.
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework_simplejwt.authentication.JWTStatelessUserAuthentication"
+    ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "EXCEPTION_HANDLER": "sanaa_common.exception_handler.exception_handler",
 }
+# RS256 (M3.1): this service only verifies tokens, with the public key (added by prod.py,
+# dev.py or test.py). TokenUser turns the user id of the token back into a number.
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "ALGORITHM": "RS256",
+    "TOKEN_USER_CLASS": "sanaa_common.authentication.TokenUser",
 }
+JWT_PUBLIC_KEY_FILE = env("JWT_PUBLIC_KEY_FILE", default="")
+
+# Where the other services are (M3.1). Consul replaces this in M5.4.
+SERVICE_URLS = {"auth": env("AUTH_URL", default="http://localhost:8001")}
 
 # Logging (M1.1): every line carries the request id set by sanaa_common.middleware.
 LOGGING = {

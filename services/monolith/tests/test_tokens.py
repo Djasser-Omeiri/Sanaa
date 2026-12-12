@@ -1,0 +1,98 @@
+"""M3.1: the monolith accepts the auth service's tokens alone, with the public key.
+
+No users table, no call to auth: JWTStatelessUserAuthentication builds the user from the
+token, and sanaa_common.authentication.TokenUser gives its id back as a number.
+"""
+
+from datetime import timedelta
+
+import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
+from django.db import connection
+from sanaa_common import calls
+from sanaa_common.testing import TEST_PRIVATE_KEY, make_token
+
+from apps.jobs.models import JobRequest
+from apps.workers.models import Trade
+
+pytestmark = pytest.mark.django_db
+
+
+def bearer(token):
+    return {"HTTP_AUTHORIZATION": f"Bearer {token}"}
+
+
+def test_there_is_no_users_table_here():
+    tables = connection.introspection.table_names()
+    assert not any(table.startswith("accounts_") for table in tables)
+
+
+def test_a_token_of_auth_is_accepted_without_calling_auth(api_client, monkeypatch):
+    called = []
+    monkeypatch.setattr(calls, "call_service", lambda *args, **kwargs: called.append(args))
+    r = api_client.get("/api/v1/trades", **bearer(make_token(7, ["client"])))
+    assert r.status_code == 200
+    assert called == []  # the token was checked here, with the public key only
+
+
+def test_the_owner_of_a_request_is_recognised_from_the_token(api_client):
+    """Auth writes the id as text ("7"). jobs compares it with the stored number in Python
+    (client_user_id != user_id, 7 places), so TokenUser must give 7, not "7"; otherwise every
+    client would be refused their own request."""
+    claims = jwt.decode(make_token(7, ["client"]), options={"verify_signature": False})
+    assert claims["user_id"] == "7"
+    created = api_client.post(
+        "/api/v1/requests",
+        {
+            "trade_id": Trade.objects.get(name="Plumber").id,
+            "description": "Leaking pipe.",
+            "latitude": "36.753800",
+            "longitude": "3.058900",
+            "general_area": "Bab Ezzouar",
+        },
+        format="json",
+        **bearer(make_token(7, ["client"])),
+    )
+    assert created.status_code == 201, created.data
+    assert JobRequest.objects.get().client_user_id == 7
+    mine = api_client.get(
+        f"/api/v1/requests/{created.data['id']}", **bearer(make_token(7, ["client"]))
+    )
+    assert mine.status_code == 200
+    assert mine.data["latitude"] == "36.753800"  # the owner view, with the exact position
+
+
+def test_the_roles_of_the_token_decide(api_client):
+    assert (
+        api_client.get("/api/v1/staff/posts", **bearer(make_token(1, ["staff"]))).status_code == 200
+    )
+    assert (
+        api_client.get("/api/v1/staff/posts", **bearer(make_token(1, ["client"]))).status_code
+        == 403
+    )
+
+
+def test_no_token_is_refused(api_client):
+    assert api_client.get("/api/v1/trades").status_code == 401
+
+
+def test_an_expired_token_is_refused(api_client):
+    token = make_token(7, ["client"], lifetime=timedelta(seconds=-1))
+    assert api_client.get("/api/v1/trades", **bearer(token)).status_code == 401
+
+
+def test_a_tampered_token_is_refused(api_client):
+    header, _, signature = make_token(7, ["client"]).split(".")
+    claims = jwt.decode(make_token(7, ["client"]), options={"verify_signature": False})
+    claims["roles"] = ["staff"]
+    payload = jwt.encode(claims, TEST_PRIVATE_KEY, algorithm="RS256").split(".")[1]
+    tampered = f"{header}.{payload}.{signature}"  # new payload, old signature
+    assert api_client.get("/api/v1/staff/posts", **bearer(tampered)).status_code == 401
+
+
+def test_a_token_signed_with_another_key_is_refused(api_client):
+    claims = jwt.decode(make_token(7, ["staff"]), options={"verify_signature": False})
+    other = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    forged = jwt.encode(claims, other, algorithm="RS256")
+    assert api_client.get("/api/v1/trades", **bearer(forged)).status_code == 401

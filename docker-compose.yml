@@ -1,5 +1,6 @@
-# The local stack (task M2.3): the monolith, one database per future service, RabbitMQ,
-# Consul and Traefik, all on one machine. Start everything with: docker compose up --build
+# The local stack (task M2.3): the monolith, the auth service (M3.1), one database per
+# service, RabbitMQ, Consul and Traefik, all on one machine.
+# Start everything with: docker compose up --build
 # Every value comes from .env (copy .env.example); nothing secret is written here.
 # Image versions are pinned (never "latest"); Traefik must stay on version 3.
 
@@ -28,6 +29,9 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      AUTH_URL: http://auth:8001 # the users' names and phones (M3.1)
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key # verifies the tokens of auth (M3.1)
+    secrets: [jwt_public_key] # only the public key: the monolith can verify, never sign
     volumes:
       - ./services/monolith:/app
       - ./libs/sanaa_common:/tmp/sanaa_common # a change in the library is seen at once (M2.2)
@@ -45,7 +49,37 @@ services:
         condition: service_healthy
     networks: [sanaa]
 
-  # One PostgreSQL per future service (section 3: each service owns its database).
+  # The auth service (M3.1): register, log in, refresh, me and the internal users endpoint.
+  # gunicorn with the prod settings, like on a server: no code mount (a change needs
+  # --build). It migrates its database at start.
+  auth:
+    build:
+      context: .
+      dockerfile: services/auth/Dockerfile
+    command: >-
+      sh -c "python manage.py migrate --noinput &&
+      exec gunicorn config.wsgi:application --bind 0.0.0.0:8001 --workers 3"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://auth:${AUTH_DB_PASSWORD}@auth-db:5432/auth
+      ALLOWED_HOSTS: localhost,127.0.0.1,auth # "auth": the name the other containers use
+      JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_private_key
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key
+    secrets: [jwt_private_key, jwt_public_key] # the only container with the private key
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    depends_on:
+      auth-db:
+        condition: service_healthy
+    networks: [sanaa]
+
+  # One PostgreSQL per service (section 3: each service owns its database).
   # Not published: only the containers of the stack reach them.
   auth-db:
     image: postgres:16.16
@@ -142,8 +176,8 @@ services:
     networks: [sanaa]
 
   # Traefik: the only address the React app needs (port 80). For now its routes are the
-  # static file infra/traefik/routes.yml (every /api/v1 path to the monolith); M5.2 switches
-  # to the Consul catalog. Dashboard on 8081.
+  # static file infra/traefik/routes.yml (auth paths to auth, the rest to the monolith);
+  # M5.2 switches to the Consul catalog. Dashboard on 8081.
   traefik:
     image: traefik:v3.8.2
     volumes:
@@ -158,6 +192,14 @@ services:
       timeout: 5s
       retries: 10
     networks: [sanaa]
+
+# The RS256 key pair (M3.1), made once with: python scripts/make_jwt_keys.py
+# Both files are git-ignored. If one is missing, docker compose up stops and names it.
+secrets:
+  jwt_private_key:
+    file: ./infra/keys/jwt_private.pem
+  jwt_public_key:
+    file: ./infra/keys/jwt_public.pem
 
 networks:
   sanaa:

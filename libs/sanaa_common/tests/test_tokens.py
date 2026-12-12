@@ -18,6 +18,20 @@ def test_make_token_is_accepted_without_a_users_table(api_client):
     assert r.json() == {"user_id": 7, "roles": ["worker", "client"]}
 
 
+def test_the_id_is_text_in_the_token_and_a_number_in_the_service(api_client):
+    """SimpleJWT writes "7"; the services compare with numbers, so TokenUser converts it."""
+    claims = jwt.decode(make_token(7, ["worker"]), TEST_PUBLIC_KEY, algorithms=["RS256"])
+    assert claims["user_id"] == "7"
+    assert api_client.get("/whoami", **auth_header(7, ["worker"])).json()["user_id"] == 7
+
+
+def test_a_token_without_a_valid_user_id_is_refused(api_client):
+    claims = jwt.decode(make_token(7, ["worker"]), TEST_PUBLIC_KEY, algorithms=["RS256"])
+    claims["user_id"] = "not-a-number"
+    token = jwt.encode(claims, TEST_PRIVATE_KEY, algorithm="RS256")
+    assert api_client.get("/whoami", HTTP_AUTHORIZATION=f"Bearer {token}").status_code == 401
+
+
 def test_the_roles_reach_the_permissions(api_client):
     assert api_client.get("/worker-only", **auth_header(7, ["worker"])).status_code == 200
     assert api_client.get("/worker-only", **auth_header(7, ["client"])).status_code == 403

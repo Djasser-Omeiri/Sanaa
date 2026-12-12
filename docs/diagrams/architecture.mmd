@@ -1,0 +1,40 @@
+flowchart TB
+    browser["Browser - React App"]
+    traefik["Traefik"]
+    consul["Consul"]
+    rabbit["RabbitMQ - sanaa.events"]
+
+    auth["Auth Service"]
+    workers["Workers Service"]
+    jobs["Jobs Service"]
+    notif["Notifications Service"]
+
+    authdb[("Auth Database")]
+    workersdb[("Workers Database")]
+    jobsdb[("Jobs Database")]
+    notifdb[("Notifications Database")]
+
+    browser --> traefik
+    traefik --> auth
+    traefik --> workers
+    traefik --> jobs
+    traefik --> notif
+    traefik -->|"reads routes"| consul
+
+    jobs -->|"internal HTTP"| workers
+    jobs -->|"internal HTTP"| auth
+    workers -->|"internal HTTP"| auth
+
+    jobs -.->|"job and review events"| rabbit
+    rabbit -.->|"job and review events"| notif
+    rabbit -.->|"review.created"| workers
+
+    auth --> authdb
+    workers --> workersdb
+    jobs --> jobsdb
+    notif --> notifdb
+
+    auth -->|"register + health check"| consul
+    workers -->|"register + health check"| consul
+    jobs -->|"register + health check"| consul
+    notif -->|"register + health check"| consul

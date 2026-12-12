@@ -1,5 +1,8 @@
 # SANAA (صنعة)
 
+[![CI monolith](https://github.com/Djasser-Omeiri/Sanaa/actions/workflows/ci-monolith.yml/badge.svg)](https://github.com/Djasser-Omeiri/Sanaa/actions/workflows/ci-monolith.yml)
+[![CI frontend](https://github.com/Djasser-Omeiri/Sanaa/actions/workflows/ci-frontend.yml/badge.svg)](https://github.com/Djasser-Omeiri/Sanaa/actions/workflows/ci-frontend.yml)
+
 A marketplace that connects clients with local manual workers (plumbers, electricians, painters...).
 A client posts a request, workers nearby apply, the client picks one, the job is done and the client
 leaves a review that updates the worker's score.
@@ -53,6 +56,24 @@ Run them from the `services/monolith` folder (or with `docker compose exec backe
     python manage.py spectacular --validate --fail-on-warn
 
 Frontend: `npm run lint` and `npm run build` in the `frontend` folder.
+
+### Continuous integration (M2.4)
+GitHub Actions runs the same checks on every pull request and on every push to `main`
+(`.github/workflows`). Each part of the repository has its own workflow, and its checks run
+only when that part changes:
+
+| Workflow | Runs when this changes | Checks |
+|---|---|---|
+| `ci-monolith.yml` | `services/monolith/`, `libs/sanaa_common/`, the CI files | ruff, black, import-linter, migrations, pytest (PostgreSQL 16), OpenAPI schema |
+| `ci-frontend.yml` | `frontend/`, the CI files | `npm ci`, `npm run lint`, `npm run build` |
+
+The Python checks live in `python-service.yml`. When a service appears (auth, workers, jobs,
+notifications), copy `ci-monolith.yml` to `ci-<service>.yml` and change `service: monolith`;
+add its badge above.
+
+When nothing of a part changed, its `checks` job is skipped, and GitHub counts a skipped
+job as passed. So `main` can require the checks of every part: `monolith / checks` and
+`checks` (frontend), plus one line per new service.
 
 ## Architecture
 A modular monolith. Four apps in `services/monolith/apps`: `accounts`, `workers`, `jobs`, `reviews`.

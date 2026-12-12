@@ -1,0 +1,78 @@
+flowchart TB
+    browser["Browser"]
+
+    subgraph pc1["PC 1 - Djasser"]
+        subgraph s1["S1 - Infrastructure"]
+            traefik["Traefik : 80<br/>dashboard : 8081"]
+            react["React static app : 8080"]
+            rabbit["RabbitMQ : 5672<br/>management : 15672"]
+            consul["Consul : 8500"]
+        end
+        subgraph s5["S5 - Notifications"]
+            notif["notifications : 8004"]
+            ncons["notifications-consumer"]
+            ndb[("notifications-db")]
+        end
+    end
+
+    subgraph pc2["PC 2 - Salah"]
+        subgraph s2["S2 - Auth"]
+            auth["auth : 8001"]
+            adb[("auth-db")]
+        end
+    end
+
+    subgraph pc3["PC 3 - Kamel"]
+        subgraph s3["S3 - Workers"]
+            w1["workers : 8002"]
+            w2["workers 2nd instance : 8012"]
+            wcons["workers-consumer"]
+            wdb[("workers-db")]
+            wmedia[("workers-media")]
+        end
+    end
+
+    subgraph pc4["PC 4 - Sami"]
+        subgraph s4["S4 - Jobs"]
+            jobs["jobs : 8003"]
+            outbox["outbox"]
+            jdb[("jobs-db")]
+            jmedia[("jobs-media")]
+        end
+    end
+
+    browser -->|":80"| traefik
+    traefik --> react
+    traefik -->|":8001"| auth
+    traefik -->|":8002"| w1
+    traefik -->|":8012"| w2
+    traefik -->|":8003"| jobs
+    traefik -->|"localhost :8004"| notif
+
+    jobs -->|":8001"| auth
+    jobs -->|":8002"| w1
+    jobs -->|":8012"| w2
+    w1 -->|":8001"| auth
+    w2 -->|":8001"| auth
+
+    outbox -.->|":5672"| rabbit
+    rabbit -.->|"workers.q :5672"| wcons
+    rabbit -.->|"notifications.q"| ncons
+
+    auth -->|":8500"| consul
+    w1 -->|":8500"| consul
+    w2 -->|":8500"| consul
+    jobs -->|":8500"| consul
+    notif -->|":8500"| consul
+
+    auth --> adb
+    w1 --> wdb
+    w2 --> wdb
+    wcons --> wdb
+    w1 --> wmedia
+    w2 --> wmedia
+    jobs --> jdb
+    outbox --> jdb
+    jobs --> jmedia
+    notif --> ndb
+    ncons --> ndb

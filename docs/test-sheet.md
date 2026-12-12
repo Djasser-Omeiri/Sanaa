@@ -8,14 +8,22 @@ Copy the empty table into a new file (or a sheet) for each run; keep this one cl
 
 ## Before you start
 
-1. Start the system. On the monolith (today):
-   - `docker compose up --build`, then in a second terminal
-     `docker compose exec backend python manage.py migrate` and
+1. Start the system (the local stack of M2.3, from the project root):
+   - `.env`: copy the new lines of `.env.example` into your `.env` (`RABBITMQ_USER`,
+     `RABBITMQ_PASSWORD`, `RABBITMQ_URL`, `CONSUL_HOST`, `AUTH_DB_PASSWORD`,
+     `WORKERS_DB_PASSWORD`, `JOBS_DB_PASSWORD`, `NOTIFICATIONS_DB_PASSWORD`) and replace every
+     `change-me` with a real value. The password in `RABBITMQ_URL` must be the same as
+     `RABBITMQ_PASSWORD`. If `docker compose up` stops with "set ... in .env", a line is missing.
+   - `docker compose up --build -d`, then `docker compose ps`: wait until every line shows
+     **(healthy)**.
+   - Create the tables and the demo data:
+     `docker compose exec backend python manage.py migrate`, then
      `docker compose exec backend python manage.py seed_demo`
-   - frontend: `cd frontend`, `npm install`, create `frontend/.env.local` with
-     `VITE_API_URL=http://localhost:8080/api/v1` and `VITE_USE_MOCK_AUTH=false`, then
-     `npm run dev` and open http://localhost:5173
-   - after the split, start the stack as its README says and open the address of Traefik.
+   - Frontend: `cd frontend`, `npm install`, create `frontend/.env.local` with
+     `VITE_API_URL=http://localhost/api/v1` (the API through Traefik, port 80) and
+     `VITE_USE_MOCK_AUTH=false`, then `npm run dev` and open http://localhost:5173
+   - After the split (M3.6) and on the real servers (M6.4), start the stack as the README says;
+     the API address stays the address of Traefik.
 2. Use **two different browsers** (or one normal window and one private window), so two
    people can be logged in at the same time. Log out between roles in the same window.
 3. Demo accounts from `seed_demo` (password of every account: `Demo-Pass-2026`):

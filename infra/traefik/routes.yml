@@ -1,0 +1,17 @@
+# Traefik dynamic configuration (task M2.3): static path routes.
+# Every /api/v1 path goes to the monolith ("backend" container). There is no /media route:
+# photos come through /api/v1/photos/... (GP task A3.2). Any other path, such as /internal,
+# matches no router and gets a 404. Task M5.2 replaces this file with the Consul catalog.
+
+http:
+  routers:
+    api:
+      entryPoints: [web]
+      rule: "PathPrefix(`/api/v1`)"
+      service: backend
+
+  services:
+    backend:
+      loadBalancer:
+        servers:
+          - url: "http://backend:8080"

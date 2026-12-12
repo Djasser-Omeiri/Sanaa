@@ -22,14 +22,50 @@ as before.
 ## Run it on your machine
 1. Install Docker Desktop and Git.
 2. `git clone <repository url>` then `cd sanaa`
-3. Copy `.env.example` to `.env` (`Copy-Item .env.example .env` on Windows, `cp` on Linux or macOS).
-4. `docker compose up --build`
+3. Copy `.env.example` to `.env` (`Copy-Item .env.example .env` on Windows, `cp` on Linux or macOS),
+   then replace every `change-me` value (see "The local stack" below).
+4. `docker compose up --build` (from the repository root). Wait until `docker compose ps` shows
+   every container healthy.
 5. In a second terminal: `docker compose exec backend python manage.py migrate`
 6. Optional demo data: `docker compose exec backend python manage.py seed_demo`
 7. API documentation: http://localhost:8080/api/docs/
 8. Frontend: `cd frontend`, then `npm install`, then create `frontend/.env.local` with
-   `VITE_API_URL=http://localhost:8080/api/v1` and `VITE_USE_MOCK_AUTH=false`, then `npm run dev`
-   and open http://localhost:5173
+   `VITE_API_URL=http://localhost/api/v1` (the API through Traefik) and `VITE_USE_MOCK_AUTH=false`,
+   then `npm run dev` and open http://localhost:5173
+
+### The local stack
+`docker compose up` starts the whole infrastructure of the microservices on one machine
+(task M2.3). Until the services exist, Traefik sends every `/api/v1` path to the monolith.
+
+| Container | Image (pinned) | Address on your PC | What |
+|---|---|---|---|
+| `traefik` | `traefik:v3.8.2` | http://localhost (API: `/api/v1/...`) | the entry point; must stay on Traefik **v3** |
+| | | http://localhost:8081/dashboard/ | Traefik dashboard: the routers and services |
+| `consul` | `hashicorp/consul:2.1.1` | http://localhost:8500 | Consul page: the registered services (M5.1) |
+| `rabbitmq` | `rabbitmq:4.4.1-management` | http://localhost:15672 | RabbitMQ page (log in with `RABBITMQ_USER` / `RABBITMQ_PASSWORD`); AMQP on 5672 |
+| `backend` | built from `services/monolith` | http://localhost:8080 | the monolith (API docs: `/api/docs/`) |
+| `db` | `postgres:16.16` | localhost:5432 | the monolith's database |
+| `auth-db`, `workers-db`, `jobs-db`, `notifications-db` | `postgres:16.16` | not published | one database per future service |
+
+RabbitMQ loads `infra/rabbitmq/definitions.json` at startup: the `sanaa` user and virtual
+host (the default `guest` user does not exist), the topic exchange `sanaa.events`, the
+fanout exchange `sanaa.dlx`, and the quorum queues `notifications.q`, `workers.q` and
+`dead.q`. They exist before any service runs, so an event published early waits in its
+queue.
+
+The variables of `.env` (copy `.env.example`; never commit `.env`):
+
+| Variable | Used by | Meaning |
+|---|---|---|
+| `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS` | backend | Django settings |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `DATABASE_URL` | db, backend | the monolith's database |
+| `INTERNAL_SERVICE_TOKEN` | the services | secret for calls between services (M1.1) |
+| `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | rabbitmq | the RabbitMQ user (letters, digits, `-` and `_` only) |
+| `RABBITMQ_URL` | jobs, notifications (later) | `amqp://<user>:<password>@rabbitmq:5672/sanaa` |
+| `CONSUL_HOST` | the services (later) | where the services register and find each other |
+| `AUTH_DB_PASSWORD`, `WORKERS_DB_PASSWORD`, `JOBS_DB_PASSWORD`, `NOTIFICATIONS_DB_PASSWORD` | the four service databases | each database's password (user and database are named after the service) |
+
+If a variable is missing, `docker compose up` stops at once and names it.
 
 ### Demo accounts
 `seed_demo` fills an empty database (running it twice changes nothing). The password of every account is `Demo-Pass-2026`.

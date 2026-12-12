@@ -1,0 +1,26 @@
+# Traefik static configuration (task M2.3).
+# Port 80 is the only address the React app knows; the dashboard is on 8081 (local only).
+# Routes come from routes.yml for now; task M5.2 switches to the Consul catalog.
+
+entryPoints:
+  web:
+    address: ":80"
+  traefik:
+    address: ":8081"
+
+api:
+  dashboard: true
+  insecure: true # dashboard on the "traefik" entry point (8081); never published on the servers
+
+ping:
+  entryPoint: traefik # GET :8081/ping, used by the container healthcheck
+
+providers:
+  file:
+    filename: /etc/traefik/routes.yml
+    watch: true
+
+log:
+  level: INFO
+
+accessLog: {}

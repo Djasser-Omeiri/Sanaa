@@ -1,0 +1,120 @@
+{
+  "users": [
+    {
+      "name": "__RABBITMQ_USER__",
+      "password": "__RABBITMQ_PASSWORD__",
+      "tags": [
+        "administrator"
+      ]
+    }
+  ],
+  "vhosts": [
+    {
+      "name": "sanaa"
+    }
+  ],
+  "permissions": [
+    {
+      "user": "__RABBITMQ_USER__",
+      "vhost": "sanaa",
+      "configure": ".*",
+      "write": ".*",
+      "read": ".*"
+    }
+  ],
+  "exchanges": [
+    {
+      "name": "sanaa.events",
+      "vhost": "sanaa",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "sanaa.dlx",
+      "vhost": "sanaa",
+      "type": "fanout",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "dead.q",
+      "vhost": "sanaa",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "notifications.q",
+      "vhost": "sanaa",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 3,
+        "x-dead-letter-exchange": "sanaa.dlx"
+      }
+    },
+    {
+      "name": "workers.q",
+      "vhost": "sanaa",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 3,
+        "x-dead-letter-exchange": "sanaa.dlx"
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "sanaa.dlx",
+      "vhost": "sanaa",
+      "destination": "dead.q",
+      "destination_type": "queue",
+      "routing_key": "",
+      "arguments": {}
+    },
+    {
+      "source": "sanaa.events",
+      "vhost": "sanaa",
+      "destination": "notifications.q",
+      "destination_type": "queue",
+      "routing_key": "application.*",
+      "arguments": {}
+    },
+    {
+      "source": "sanaa.events",
+      "vhost": "sanaa",
+      "destination": "notifications.q",
+      "destination_type": "queue",
+      "routing_key": "request.completed",
+      "arguments": {}
+    },
+    {
+      "source": "sanaa.events",
+      "vhost": "sanaa",
+      "destination": "notifications.q",
+      "destination_type": "queue",
+      "routing_key": "review.created",
+      "arguments": {}
+    },
+    {
+      "source": "sanaa.events",
+      "vhost": "sanaa",
+      "destination": "workers.q",
+      "destination_type": "queue",
+      "routing_key": "review.created",
+      "arguments": {}
+    }
+  ]
+}

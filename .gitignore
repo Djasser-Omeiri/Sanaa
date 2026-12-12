@@ -11,8 +11,9 @@ __pycache__/
 .coverage
 htmlcov/
 
-backend/media/
-backend/staticfiles/
+# uploaded photos and collected static files of every service: never committed
+services/*/media/
+services/*/staticfiles/
 *.sqlite3
 *.log
 

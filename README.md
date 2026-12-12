@@ -6,6 +6,11 @@ leaves a review that updates the worker's score.
 
 Stack: Django 6 + Django REST Framework + JWT (backend), PostgreSQL, React + Vite (frontend), Docker Compose.
 
+The GP project (the modular monolith) is frozen in the tag `v1.0-monolith`. It is now being
+split into four services (auth, workers, jobs, notifications) behind Traefik, with RabbitMQ
+and Consul. Until the services exist, the monolith runs from `services/monolith`, exactly
+as before.
+
 ## Roles
 - **Client** posts requests (with photos and a position), sees the applicants, confirms one worker, marks the job completed, reviews the worker.
 - **Worker** builds a profile and a portfolio, finds open requests nearby, applies.
@@ -38,7 +43,7 @@ Stack: Django 6 + Django REST Framework + JWT (backend), PostgreSQL, React + Vit
 It also creates six requests in every state: open, with applicants, worker confirmed and completed with a review.
 
 ## Tests and checks
-Run them from the `backend` folder (or with `docker compose exec backend ...`). The tests need PostgreSQL.
+Run them from the `services/monolith` folder (or with `docker compose exec backend ...`). The tests need PostgreSQL.
 
     python -m pytest -q          # unit tests, end-to-end tests of the main flow, privacy tests
     ruff check .
@@ -50,7 +55,7 @@ Run them from the `backend` folder (or with `docker compose exec backend ...`). 
 Frontend: `npm run lint` and `npm run build` in the `frontend` folder.
 
 ## Architecture
-A modular monolith. Four apps in `backend/apps`: `accounts`, `workers`, `jobs`, `reviews`.
+A modular monolith. Four apps in `services/monolith/apps`: `accounts`, `workers`, `jobs`, `reviews`.
 
 - Layers inside a module: `urls` then `apis` (thin DRF views) then `services` (rules and writes) then `selectors` (reads) then `models`.
 - Between modules: only through `services` and `selectors`, with plain ids (no foreign keys across modules, no imports of another module's models).
@@ -63,27 +68,27 @@ A modular monolith. Four apps in `backend/apps`: `accounts`, `workers`, `jobs`, 
 - A phone number is shown only to the person it belongs to, to the client who owns a request (the phones of the applicants and of the confirmed worker), and to nobody else. The public worker pages never show a phone.
 - The exact position of a request is shown only to the client who created it. Workers see the general area only. The base position of a worker is shown only to the worker.
 - Uploaded photos lose their metadata (EXIF, GPS position, camera) when they are saved (`common/images.py`), their file names are random, and they are never served from a public folder: the API gives a signed link (valid one hour) only to a user allowed to see the photo, and a small Django view serves the file for that link (`common/photo_urls.py`). A forged or expired link gives 404.
-- `backend/tests/test_privacy.py` checks all of this on every endpoint.
+- `services/monolith/tests/test_privacy.py` checks all of this on every endpoint.
 
-## Deployment with HTTPS
-Only the reverse proxy (Caddy) is open to the internet. It gets and renews the HTTPS certificate by itself, sends `/api` to the backend (photos included) and serves the built React app. The database and the backend have no published port.
-
-1. Point a domain name to the server and open ports 80 and 443.
-2. Build the frontend: `cd frontend && npm ci && npm run build` (creates `frontend/dist`).
-3. In `.env` set a long random `SECRET_KEY`, `DEBUG=False`, a strong `POSTGRES_PASSWORD`, and the `DOMAIN`, `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` lines shown in `.env.example`. For the frontend build, `VITE_API_URL` is `https://<domain>/api/v1`.
-4. `docker compose -f docker-compose.prod.yml --env-file .env up -d --build`
-5. `docker compose -f docker-compose.prod.yml exec backend python manage.py migrate`
-
-The production file runs `gunicorn` with `config.settings.prod` and `HTTPS_ONLY=true`: plain HTTP is redirected to HTTPS, cookies are secure and HSTS is sent. Note that `manage.py` and `wsgi.py` use `config.settings.dev` (which forces `DEBUG=True`) when nothing else is set, so never start the production backend without `DJANGO_SETTINGS_MODULE=config.settings.prod`.
-
-### Try the production setup on your own computer
-No server and no domain are needed. In `.env` use `DOMAIN=localhost`, `ALLOWED_HOSTS=localhost`, `CORS_ALLOWED_ORIGINS=https://localhost`, `CSRF_TRUSTED_ORIGINS=https://localhost` and `DEBUG=False`, build the frontend with `VITE_API_URL=https://localhost/api/v1`, then run steps 4 and 5 and open https://localhost. Caddy makes its own local certificate, so the browser shows a warning the first time: continue anyway. Ports 80 and 443 must be free.
+## Deployment
+The single-server HTTPS deployment of the GP project (Caddy and `docker-compose.prod.yml`)
+is kept in the tag `v1.0-monolith`: `git checkout v1.0-monolith` and follow its README.
+The microservices are deployed on the team's PCs (`docs/servers.md`), with one compose file
+per server in `infra/compose/` (task M6.2).
 
 ## Project structure
-    backend/    Django project: config/ (settings), common/ (shared helpers), apps/ (accounts, workers, jobs, reviews), tests/ (end-to-end and privacy tests)
-    frontend/   React app (Vite)
-    deploy/     Caddyfile of the reverse proxy
-    docs/       project documents
+    services/monolith/       the Django monolith: config/ (settings), common/ (shared helpers),
+                             apps/ (accounts, workers, jobs, reviews), tests/ (end-to-end and privacy tests)
+    services/auth/, workers/, jobs/, notifications/
+                             the future services (empty until their task)
+    libs/                    sanaa_common, the code shared by the services (M2.2)
+    infra/                   traefik/, rabbitmq/, compose/ (one file per server), env/ (*.env.example)
+    scripts/                 seed_demo.py and smoke.py (M3.6, M7.2)
+    frontend/                React app (Vite)
+    deploy/                  Caddyfile of the GP reverse proxy (removed when Traefik takes over)
+    docs/                    project documents, servers.md, proof of the deployment
+
+Each folder has a README that says who owns it.
 
 ## Git workflow
-`main` is stable. Work on `feature/<task-id>-name`, open a pull request, get one review before merging (squash merge). One task is one pull request.
+`main` is stable. Work on `feature/<task-id>-name` (for example `feature/M2.1-repository-layout`), open a pull request whose description repeats the task's "Done when" line, and get Djasser's review before merging. One task is one pull request.

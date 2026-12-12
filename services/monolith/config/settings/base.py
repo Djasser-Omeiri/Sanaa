@@ -6,7 +6,8 @@ import environ
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 env = environ.Env()
-environ.Env.read_env(BASE_DIR.parent / ".env")
+# the .env file is at the repository root, two levels above services/monolith (M2.1)
+environ.Env.read_env(BASE_DIR.parent.parent / ".env")
 
 
 # Quick-start development settings - unsuitable for production

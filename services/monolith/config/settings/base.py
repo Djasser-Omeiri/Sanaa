@@ -53,7 +53,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "drf_spectacular",
     "corsheaders",
-    "apps.workers",
+    # workers left for the workers service in M3.2: reached through apps/jobs/clients.py.
     "apps.jobs",
     "apps.reviews",
 ]
@@ -152,8 +152,11 @@ SIMPLE_JWT = {
 }
 JWT_PUBLIC_KEY_FILE = env("JWT_PUBLIC_KEY_FILE", default="")
 
-# Where the other services are (M3.1). Consul replaces this in M5.4.
-SERVICE_URLS = {"auth": env("AUTH_URL", default="http://localhost:8001")}
+# Where the other services are (M3.1, M3.2). Consul replaces this in M5.4.
+SERVICE_URLS = {
+    "auth": env("AUTH_URL", default="http://localhost:8001"),
+    "workers": env("WORKERS_URL", default="http://localhost:8002"),  # M3.2
+}
 
 # Logging (M1.1): every line carries the request id set by sanaa_common.middleware.
 LOGGING = {

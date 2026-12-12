@@ -5,7 +5,7 @@ from decimal import Decimal
 import pytest
 
 from apps.jobs import clients, services
-from apps.workers import selectors as worker_selectors
+from tests import fake_workers
 
 # fixture: approved_worker gets one approved post (3 photos) and one pending post
 from .test_applicants import portfolio  # noqa: F401
@@ -40,7 +40,7 @@ def test_get_profiles_returns_plain_profiles_with_approved_posts_only(
     assert list(profiles) == [approved_worker.user.id]  # the client has no worker profile
     profile = profiles[approved_worker.user.id]
     assert isinstance(profile, clients.WorkerProfileSummary)
-    assert profile.profile_id == worker_selectors.get_profile(user_id=approved_worker.user.id).id
+    assert profile.profile_id == fake_workers.get_profile(user_id=approved_worker.user.id).id
     assert profile.trades and all(isinstance(name, str) for name in profile.trades)
     assert profile.score is None and profile.review_count == 0  # no review yet
     assert [post.title for post in profile.portfolio] == ["New bathroom"]  # not the pending one
@@ -71,7 +71,7 @@ def test_trades_and_can_apply(approved_worker, trade_id, other_trade_id):
 
 
 def test_get_user_id_for_profile(approved_worker):
-    profile_id = worker_selectors.get_profile(user_id=approved_worker.user.id).id
+    profile_id = fake_workers.get_profile(user_id=approved_worker.user.id).id
     assert clients.get_user_id_for_profile(profile_id=profile_id) == approved_worker.user.id
     assert clients.get_user_id_for_profile(profile_id=999_999) is None
 
@@ -81,7 +81,6 @@ def test_get_user_id_for_profile(approved_worker):
 def test_applicants_list_makes_one_call_to_users_and_one_to_profiles(
     monkeypatch, open_request, client_auth, trade_id, number_of_applicants
 ):
-    from apps.workers import services as worker_services
     from tests import fake_auth
 
     for index in range(number_of_applicants):
@@ -91,7 +90,7 @@ def test_applicants_list_makes_one_call_to_users_and_one_to_profiles(
             role="worker",
             phone=f"05550001{index:02d}",
         )
-        worker_services.create_profile(
+        fake_workers.create_profile(
             roles=["worker"],
             user_id=auth.user.id,
             base_latitude=Decimal("36.7"),

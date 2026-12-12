@@ -1,0 +1,35 @@
+[tool.black]
+line-length = 100
+
+[tool.ruff]
+line-length = 100
+exclude = ["migrations"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"config/settings/*.py" = ["F403", "F401", "F405"]
+
+[tool.pytest.ini_options]
+# --ds wins over the DJANGO_SETTINGS_MODULE of the container (prod), so tests always use the
+# test settings and the public test key, also with "docker compose exec workers python -m pytest".
+addopts = "--ds=config.settings.test"
+python_files = ["test_*.py"]
+
+[tool.importlinter]
+root_packages = ["apps", "sanaa_common"]
+
+[[tool.importlinter.contracts]]
+name = "sanaa_common never imports a module of a service"
+type = "forbidden"
+source_modules = ["sanaa_common"]
+forbidden_modules = ["apps"]
+
+[[tool.importlinter.contracts]]
+# M1.2: workers reaches other services only through workers/clients.py (over HTTP).
+name = "workers reaches other services only through workers.clients"
+type = "forbidden"
+source_modules = ["apps.workers"]
+forbidden_modules = ["sanaa_common.calls"]
+ignore_imports = ["apps.workers.clients -> sanaa_common.calls"]

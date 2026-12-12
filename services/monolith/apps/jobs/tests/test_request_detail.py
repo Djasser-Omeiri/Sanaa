@@ -6,7 +6,7 @@ from sanaa_common.exceptions import Forbidden, NotFound
 
 from apps.jobs import services
 from apps.jobs.models import Application, JobRequest
-from apps.workers import services as worker_services
+from tests import fake_workers
 
 from .factories import approve, make_image
 
@@ -86,7 +86,7 @@ def test_worker_with_the_trade_cannot_see_a_closed_request(open_request, approve
 def test_worker_who_applied_still_sees_it_after_it_closes(
     request_with_photo, approved_worker, other_worker_auth, trade_id
 ):
-    worker_services.create_profile(
+    fake_workers.create_profile(
         roles=["worker"],
         user_id=other_worker_auth.user.id,
         base_latitude=Decimal("36.7"),

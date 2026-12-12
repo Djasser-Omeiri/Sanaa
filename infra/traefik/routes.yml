@@ -1,6 +1,8 @@
-# Traefik dynamic configuration (tasks M2.3 and M3.1): static path routes.
-# /api/v1/auth/* and /api/v1/me go to the auth service (M3.1); every other /api/v1 path goes
-# to the monolith ("backend" container). There is no /media route: photos come through
+# Traefik dynamic configuration (tasks M2.3, M3.1 and M3.2): static path routes.
+# /api/v1/auth/* and /api/v1/me go to the auth service (M3.1); /api/v1/trades,
+# /api/v1/workers/... (except the reviews of a worker), /api/v1/staff/posts/... and
+# /api/v1/photos/post/... go to the workers service (M3.2); every other /api/v1 path goes to
+# the monolith ("backend" container). There is no /media route: photos come through
 # /api/v1/photos/... (GP task A3.2). Any other path, such as /internal, matches no router
 # and gets a 404.
 # Task M5.2 replaces this file with the Consul catalog.
@@ -14,6 +16,25 @@ http:
       priority: 100 # above the /api/v1 catch-all
       service: auth
 
+    # The reviews of a worker stay with the reviews (the monolith, then jobs in M3.3), so this
+    # rule has a higher priority than the workers rule below.
+    worker-reviews:
+      entryPoints: [web]
+      rule: "PathRegexp(`^/api/v1/workers/[0-9]+/reviews/?$`)"
+      priority: 300
+      service: backend
+
+    workers:
+      entryPoints: [web]
+      # Exact paths or a "/" after them, so /api/v1/tradesX or /api/v1/workersX never match.
+      rule: >-
+        Path(`/api/v1/trades`) ||
+        Path(`/api/v1/workers`) || PathPrefix(`/api/v1/workers/`) ||
+        Path(`/api/v1/staff/posts`) || PathPrefix(`/api/v1/staff/posts/`) ||
+        PathPrefix(`/api/v1/photos/post/`)
+      priority: 200
+      service: workers
+
     api:
       entryPoints: [web]
       rule: "PathPrefix(`/api/v1`)"
@@ -25,6 +46,11 @@ http:
       loadBalancer:
         servers:
           - url: "http://auth:8001"
+
+    workers:
+      loadBalancer:
+        servers:
+          - url: "http://workers:8002"
 
     backend:
       loadBalancer:

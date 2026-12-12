@@ -6,7 +6,7 @@ from sanaa_common.exceptions import Conflict, Forbidden, NotFound
 
 from apps.jobs import services
 from apps.jobs.models import Application, JobRequest
-from apps.workers import services as worker_services
+from tests import fake_workers
 
 from .factories import approve
 
@@ -14,7 +14,7 @@ pytestmark = pytest.mark.django_db
 
 
 def make_worker_with_trade(auth, trade_id):
-    worker_services.create_profile(
+    fake_workers.create_profile(
         roles=["worker"],
         user_id=auth.user.id,
         base_latitude=Decimal("36.7"),

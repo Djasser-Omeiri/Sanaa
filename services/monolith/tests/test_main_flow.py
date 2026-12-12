@@ -5,8 +5,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from PIL import Image
 
-from apps.workers.models import Trade
-from tests import fake_auth
+from tests import fake_auth, fake_workers
 
 PASSWORD = "Str0ng-Pass-2026"
 LATITUDE, LONGITUDE = "36.753800", "3.058900"
@@ -68,41 +67,33 @@ def make_staff(actor: Actor):
 
 
 def worker_with_approved_post(make_actor, staff, *, phone: str, name: str) -> Actor:
-    """Register a worker, create the profile and one post, and let staff approve the post."""
+    """A worker with a profile and one approved post.
+
+    Profiles and posts live in the workers service since M3.2: the fake workers service holds
+    them here, and the workers service tests the real endpoints (its tests/test_story.py).
+    """
     worker = make_actor()
     register(worker, role="worker", phone=phone, name=name)
-    profile = worker.http.post(
-        reverse("worker-profile"),
-        {
-            "bio": "I repair pipes.",
-            "base_latitude": LATITUDE,
-            "base_longitude": LONGITUDE,
-            "search_radius_km": 15,
-            "trade_ids": [Trade.objects.get(name="Plumber").id],
-        },
-        format="json",
+    profile = fake_workers.create_profile(
+        user_id=worker.user_id,
+        bio="I repair pipes.",
+        base_latitude=LATITUDE,
+        base_longitude=LONGITUDE,
+        search_radius_km=15,
+        trade_ids=[fake_workers.trade_id("Plumber")],
     )
-    assert profile.status_code == 201, profile.data
-    worker.profile_id = profile.data["id"]
-    post = worker.http.post(
-        reverse("worker-posts"),
-        {
-            "title": "Bathroom pipes",
-            "description": "Fixed a leaking pipe.",
-            "photos": [image("1.png"), image("2.png"), image("3.png")],
-        },
-        format="multipart",
+    worker.profile_id = profile.id
+    post = fake_workers.create_post(
+        user_id=worker.user_id, title="Bathroom pipes", description="Fixed a leaking pipe."
     )
-    assert post.status_code == 201, post.data
-    approved = staff.http.post(reverse("staff-post-approve", args=[post.data["id"]]))
-    assert approved.status_code == 200, approved.data
+    fake_workers.approve_post(post_id=post.id, staff_user_id=staff.user_id)
     return worker
 
 
 def create_request(client: Actor, staff: Actor, **over) -> int:
     """The client posts a request; it waits for the staff, who approve it (request moderation)."""
     data = {
-        "trade_id": Trade.objects.get(name="Plumber").id,
+        "trade_id": fake_workers.trade_id("Plumber"),
         "description": "The kitchen tap is leaking.",
         "latitude": LATITUDE,
         "longitude": LONGITUDE,
@@ -133,7 +124,7 @@ def confirm_and_complete(client: Actor, worker: Actor, request_id: int):
     assert done.data["status"] == "completed"
 
 
-def test_main_flow_from_request_to_review_and_score(make_actor):
+def test_main_flow_from_request_to_review_and_score(make_actor, fake_services):
     staff = make_actor()
     make_staff(staff)
     client = make_actor()
@@ -195,12 +186,13 @@ def test_main_flow_from_request_to_review_and_score(make_actor):
     assert mine.status_code == 200 and mine.data["rating"] == 5
     assert outsider.http.get(review_url).status_code == 403
 
-    # The public page shows the score and the portfolio, and never a phone number.
-    public = outsider.http.get(reverse("public-worker-profile", args=[worker.profile_id]))
-    assert public.status_code == 200
-    assert public.data["score"] == 5.0 and public.data["review_count"] == 1
-    assert len(public.data["portfolio"]) == 1
-    assert worker.phone not in str(public.data)
+    # The review updated the score in the workers service (temporary internal call, M3.2;
+    # the review.created event replaces it in M4.6). The public page is tested there.
+    score_update = ("POST", "workers", f"/internal/workers/{worker.user_id}/score-update")
+    assert fake_services.calls.count(score_update) == 1
+    profile = fake_workers.get_profile(user_id=worker.user_id)
+    assert profile.score == 5.0 and profile.review_count == 1
+    # The public list of reviews stays here, with the reviews, and shows no phone number.
     reviews = outsider.http.get(reverse("worker-reviews", args=[worker.profile_id]))
     assert reviews.data["count"] == 1
     assert reviews.data["results"][0]["rating"] == 5
@@ -222,9 +214,9 @@ def test_score_is_the_average_weighted_by_the_number_of_reviews(make_actor):
         )
         assert review.status_code == 201, review.data
 
-    public = client.http.get(reverse("public-worker-profile", args=[worker.profile_id]))
-    assert public.data["review_count"] == 3
-    assert public.data["score"] == 3.0
+    profile = fake_workers.get_profile(user_id=worker.user_id)
+    assert profile.review_count == 3
+    assert profile.score == 3.0
 
     # The next applicants list already shows the new score and count.
     request_id = create_request(client, staff)
@@ -233,37 +225,5 @@ def test_score_is_the_average_weighted_by_the_number_of_reviews(make_actor):
     assert applicant["score"] == 3.0 and applicant["review_count"] == 3
 
 
-def test_pending_portfolio_is_hidden_until_staff_approves_it(make_actor):
-    staff = make_actor()
-    make_staff(staff)
-    worker = make_actor()
-    register(worker, role="worker", phone="0555000002", name="Karim Plumber")
-    profile = worker.http.post(
-        reverse("worker-profile"),
-        {
-            "bio": "Pipes.",
-            "base_latitude": LATITUDE,
-            "base_longitude": LONGITUDE,
-            "search_radius_km": 15,
-            "trade_ids": [Trade.objects.get(name="Plumber").id],
-        },
-        format="json",
-    )
-    post = worker.http.post(
-        reverse("worker-posts"),
-        {"title": "Pipes", "description": "Done.", "photos": [image(), image(), image()]},
-        format="multipart",
-    )
-    public_posts = reverse("public-worker-posts", args=[profile.data["id"]])
-    assert worker.http.get(public_posts).data == []
-
-    reject = staff.http.post(
-        reverse("staff-post-reject", args=[post.data["id"]]),
-        {"rejection_reason": "Photos are too dark."},
-        format="json",
-    )
-    assert reject.status_code == 200, reject.data
-    own = worker.http.get(reverse("worker-posts")).data["results"][0]
-    assert own["moderation_status"] == "rejected"
-    assert own["rejection_reason"] == "Photos are too dark."
-    assert worker.http.get(public_posts).data == []
+# The portfolio moderation (pending posts hidden until staff approve them) moved to the
+# workers service with the posts in M3.2: services/workers/tests/test_story.py.

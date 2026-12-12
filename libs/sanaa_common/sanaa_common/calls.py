@@ -1,8 +1,8 @@
 """Calls from one service to another (M2.2, section 7 step 2).
 
-call_service is the only way a service talks to another one. The clients.py of each service
-wrap it in functions with the same names and arguments as today's selectors, so the rest of
-the code does not know that a network is involved.
+call_service (GET) and post_service (POST, M3.2) are the only ways a service talks to another
+one. The clients.py of each service wrap them in functions with the same names and arguments
+as today's selectors, so the rest of the code does not know that a network is involved.
 
 Where a service lives: settings.SERVICE_URLS, for example
     SERVICE_URLS = {"auth": "http://100.x.y.z:8001", "workers": "http://100.x.y.z:8002"}
@@ -43,32 +43,49 @@ def service_url(service: str) -> str:
     return url.rstrip("/")
 
 
+def _headers() -> dict:
+    headers = {SERVICE_TOKEN_HEADER: getattr(settings, "INTERNAL_SERVICE_TOKEN", "")}
+    request_id = get_request_id()
+    if request_id != "-":  # "-" means: not inside a request (a command, a test)
+        headers[REQUEST_ID_HEADER] = request_id
+    return headers
+
+
+def _send(method: str, service: str, path: str, **kwargs):
+    url = service_url(service) + path
+    message = f"The {service} service is not available. Try again later."
+    send = requests.get if method == "GET" else requests.post
+    try:
+        response = send(url, headers=_headers(), timeout=TIMEOUT, **kwargs)
+    except requests.RequestException as exc:
+        logger.warning("Call to %s %s %s failed: %s", service, method, path, exc)
+        raise ServiceUnavailable(message) from None
+
+    if response.status_code == 404:
+        return None
+    if response.status_code >= 400:
+        logger.warning("Call to %s %s %s answered %s", service, method, path, response.status_code)
+        raise ServiceUnavailable(message)
+    try:
+        return response.json()
+    except ValueError:
+        logger.warning("Call to %s %s %s did not answer JSON", service, method, path)
+        raise ServiceUnavailable(message) from None
+
+
 def call_service(service: str, path: str, params: dict | None = None):
     """GET path on another service and return the decoded JSON, or None for a 404.
 
     Raises ServiceUnavailable (503) when the service does not answer in time or answers
     with an error.
     """
-    url = service_url(service) + path
-    headers = {SERVICE_TOKEN_HEADER: getattr(settings, "INTERNAL_SERVICE_TOKEN", "")}
-    request_id = get_request_id()
-    if request_id != "-":  # "-" means: not inside a request (a command, a test)
-        headers[REQUEST_ID_HEADER] = request_id
+    return _send("GET", service, path, params=params)
 
-    message = f"The {service} service is not available. Try again later."
-    try:
-        response = requests.get(url, params=params, headers=headers, timeout=TIMEOUT)
-    except requests.RequestException as exc:
-        logger.warning("Call to %s %s failed: %s", service, path, exc)
-        raise ServiceUnavailable(message) from None
 
-    if response.status_code == 404:
-        return None
-    if response.status_code >= 400:
-        logger.warning("Call to %s %s answered %s", service, path, response.status_code)
-        raise ServiceUnavailable(message)
-    try:
-        return response.json()
-    except ValueError:
-        logger.warning("Call to %s %s did not answer JSON", service, path)
-        raise ServiceUnavailable(message) from None
+def post_service(service: str, path: str, data: dict | None = None):
+    """POST data (as JSON) to another service; same rules as call_service (M3.2).
+
+    Never retried: a write that may have happened is not sent twice. Returns the decoded JSON
+    answer, or None for a 404.
+    """
+    return _send("POST", service, path, json=data or {})

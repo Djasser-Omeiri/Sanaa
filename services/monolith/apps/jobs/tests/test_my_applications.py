@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from apps.jobs import selectors, services
 from apps.jobs.models import Application, JobRequest
-from apps.workers import services as worker_services
+from tests import fake_workers
 
 from .factories import approve
 
@@ -42,7 +42,7 @@ def my_two_applications(approved_worker, open_request, second_request):
 
 @pytest.fixture
 def someone_elses_application(other_worker_auth, open_request, trade_id):
-    worker_services.create_profile(
+    fake_workers.create_profile(
         roles=["worker"],
         user_id=other_worker_auth.user.id,
         base_latitude=Decimal("36.7"),

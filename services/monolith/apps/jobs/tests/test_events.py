@@ -11,13 +11,13 @@ from sanaa_common.exceptions import Conflict, Forbidden
 
 from apps.jobs import events, services
 from apps.jobs.models import Application
-from apps.workers import services as worker_services
+from tests import fake_workers
 
 pytestmark = pytest.mark.django_db
 
 
 def give_profile(auth, trade_id):
-    worker_services.create_profile(
+    fake_workers.create_profile(
         roles=["worker"],
         user_id=auth.user.id,
         base_latitude=Decimal("36.7"),

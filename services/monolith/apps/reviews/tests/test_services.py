@@ -8,9 +8,7 @@ from apps.jobs import services as job_services
 from apps.jobs.tests.factories import approve
 from apps.reviews import services
 from apps.reviews.models import Review
-from apps.workers import selectors as worker_selectors
-from apps.workers import services as worker_services
-from tests import fake_auth
+from tests import fake_auth, fake_workers
 
 PASSWORD = "Str0ng-Pass-2026"
 
@@ -24,12 +22,12 @@ def make_user(*, role: str, phone: str):
 
 
 def plumber_trade_id() -> int:
-    return worker_selectors.list_trades().get(name="Plumber").id
+    return fake_workers.trade_id("Plumber")
 
 
 def make_worker(*, phone: str):
     worker = make_user(role="worker", phone=phone)
-    worker_services.create_profile(
+    fake_workers.create_profile(
         roles=["worker"],
         user_id=worker.id,
         bio="I repair pipes.",
@@ -85,7 +83,7 @@ def test_create_review_uses_the_request_ids_and_updates_the_score():
     assert review.worker_user_id == worker.id
     assert review.rating == 4
     assert review.comment == "Great work."
-    profile = worker_selectors.get_profile(user_id=worker.id)
+    profile = fake_workers.get_profile(user_id=worker.id)
     assert profile.score == 4
     assert profile.review_count == 1
 
@@ -102,7 +100,7 @@ def test_create_review_accepts_an_empty_comment():
     )
 
     assert review.comment == ""
-    assert worker_selectors.get_profile(user_id=worker.id).score == 5
+    assert fake_workers.get_profile(user_id=worker.id).score == 5
 
 
 def test_each_review_updates_the_weighted_average():
@@ -114,7 +112,7 @@ def test_each_review_updates_the_weighted_average():
     services.create_review(request_id=first.id, client_user_id=client.id, rating=5)
     services.create_review(request_id=second.id, client_user_id=client.id, rating=2)
 
-    profile = worker_selectors.get_profile(user_id=worker.id)
+    profile = fake_workers.get_profile(user_id=worker.id)
     assert profile.score == pytest.approx(3.5)
     assert profile.review_count == 2
 
@@ -171,7 +169,7 @@ def test_a_request_can_only_be_reviewed_once():
         )
 
     assert Review.objects.filter(request_id=job_request.id).count() == 1
-    profile = worker_selectors.get_profile(user_id=worker.id)
+    profile = fake_workers.get_profile(user_id=worker.id)
     assert profile.score == 5
     assert profile.review_count == 1
 
@@ -190,7 +188,7 @@ def test_rating_must_be_between_one_and_five():
             )
 
     assert not Review.objects.exists()
-    assert worker_selectors.get_profile(user_id=worker.id).score == 0
+    assert fake_workers.get_profile(user_id=worker.id).score == 0
 
 
 def test_reviewing_an_unknown_request_is_not_found():
@@ -212,7 +210,7 @@ def test_list_reviews_for_a_worker_is_newest_first_and_filtered():
     new_review = services.create_review(request_id=newer.id, client_user_id=client.id, rating=5)
     services.create_review(request_id=other_request.id, client_user_id=client.id, rating=3)
 
-    profile = worker_selectors.get_profile(user_id=worker.id)
+    profile = fake_workers.get_profile(user_id=worker.id)
     reviews = list(services.list_reviews_for_worker(worker_id=profile.id))
 
     assert reviews == [new_review, old_review]

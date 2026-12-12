@@ -96,3 +96,49 @@ def test_a_real_refused_connection_gives_503(settings):
 def test_an_unknown_service_is_a_configuration_error():
     with pytest.raises(ImproperlyConfigured):
         calls.call_service("nobody", "/internal/x")
+
+
+# ---- post_service (M3.2): the same rules for a POST ----
+@pytest.fixture
+def fake_post(monkeypatch):
+    """Replace requests.post and record what post_service sends."""
+    sent = {"count": 0}
+
+    def install(result):
+        def post(url, json=None, headers=None, timeout=None):
+            sent["count"] += 1
+            sent.update(url=url, json=json, headers=headers, timeout=timeout)
+            if isinstance(result, Exception):
+                raise result
+            return result
+
+        monkeypatch.setattr(calls.requests, "post", post)
+        return sent
+
+    return install
+
+
+def test_post_sends_json_token_and_timeouts(fake_post, settings):
+    sent = fake_post(_Response(200, {"score": 4.0}))
+    answer = calls.post_service("workers", "/internal/workers/7/score-update", {"rating": 4})
+    assert answer == {"score": 4.0}
+    assert sent["url"] == "http://workers.test:8002/internal/workers/7/score-update"
+    assert sent["json"] == {"rating": 4}
+    assert sent["headers"]["X-Service-Token"] == settings.INTERNAL_SERVICE_TOKEN
+    assert sent["timeout"] == calls.TIMEOUT
+
+
+def test_post_404_gives_none(fake_post):
+    fake_post(_Response(404, {"message": "no profile"}))
+    assert calls.post_service("workers", "/internal/x", {}) is None
+
+
+@pytest.mark.parametrize(
+    "result",
+    [requests.ConnectionError("down"), requests.Timeout("slow"), _Response(500, {})],
+)
+def test_a_failed_post_raises_service_unavailable_and_is_not_retried(fake_post, result):
+    sent = fake_post(result)
+    with pytest.raises(ServiceUnavailable):
+        calls.post_service("workers", "/internal/x", {"rating": 1})
+    assert sent["count"] == 1  # a write is never sent twice

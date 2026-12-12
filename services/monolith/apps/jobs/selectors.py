@@ -1,6 +1,5 @@
 from django.db.models import QuerySet
-
-from common.geo import bounding_box, haversine_km
+from sanaa_common.geo import bounding_box, haversine_km
 
 from .models import Application, JobRequest, RequestPhoto
 

@@ -2,11 +2,11 @@ from decimal import Decimal
 
 import pytest
 from django.urls import reverse
+from sanaa_common.exceptions import Conflict, Forbidden, NotFound
 
 from apps.jobs import services
 from apps.jobs.models import Application, JobRequest
 from apps.workers import services as worker_services
-from common.exceptions import Conflict, Forbidden, NotFound
 
 from .factories import approve
 

@@ -1,7 +1,6 @@
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-
-from common.models import BaseModel
+from sanaa_common.models import BaseModel
 
 
 class Review(BaseModel):

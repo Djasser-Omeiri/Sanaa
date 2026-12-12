@@ -4,9 +4,8 @@ from decimal import Decimal
 from django.core.files.uploadedfile import UploadedFile
 from django.db import IntegrityError, transaction
 from django.utils import timezone
-
-from common.exceptions import ApplicationError, Conflict, Forbidden, NotFound
-from common.images import strip_metadata
+from sanaa_common.exceptions import ApplicationError, Conflict, Forbidden, NotFound
+from sanaa_common.images import strip_metadata
 
 from . import selectors
 from .models import PortfolioPost, PostPhoto, WorkerProfile

@@ -3,11 +3,11 @@ from types import SimpleNamespace
 import pytest
 from django.apps import apps
 from django.urls import reverse
+from sanaa_common.exceptions import ApplicationError, Conflict, Forbidden
 
 from apps.accounts import services as account_services
 from apps.jobs import services
 from apps.jobs.models import JobRequest
-from common.exceptions import ApplicationError, Conflict, Forbidden
 
 from .factories import make_image
 

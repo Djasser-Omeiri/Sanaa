@@ -136,7 +136,7 @@ def test_a_link_of_the_wrong_kind_a_forged_link_and_a_cut_link_give_404(request_
 
 def test_a_link_expires(request_with_photo, monkeypatch):
     link = request_photo_link(request_with_photo)
-    monkeypatch.setattr("common.photo_urls.PHOTO_LINK_MAX_AGE", -1)
+    monkeypatch.setattr("sanaa_common.photo_urls.PHOTO_LINK_MAX_AGE", -1)
     assert APIClient().get(link).status_code == 404
 
 

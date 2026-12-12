@@ -2,9 +2,9 @@
 it is saved."""
 
 import pytest
+from sanaa_common.exceptions import ApplicationError, Conflict
 
 from apps.reviews import services
-from common.exceptions import ApplicationError, Conflict
 
 from .test_services import make_request_for, make_user, make_worker
 

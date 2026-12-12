@@ -10,7 +10,7 @@ import hmac
 from django.conf import settings
 from rest_framework.permissions import BasePermission
 
-from common.exceptions import ApplicationError
+from sanaa_common.exceptions import ApplicationError
 
 HEADER = "X-Service-Token"
 

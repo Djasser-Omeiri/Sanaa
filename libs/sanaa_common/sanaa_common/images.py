@@ -3,7 +3,7 @@ from io import BytesIO
 from django.core.files.base import ContentFile
 from PIL import Image, ImageOps
 
-from common.exceptions import ApplicationError
+from sanaa_common.exceptions import ApplicationError
 
 # Pillow format name -> how to save it again.
 _SAVE_OPTIONS = {

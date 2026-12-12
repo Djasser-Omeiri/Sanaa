@@ -7,11 +7,11 @@ from decimal import Decimal
 
 import pytest
 from django.db import transaction
+from sanaa_common.exceptions import Conflict, Forbidden
 
 from apps.jobs import events, services
 from apps.jobs.models import Application
 from apps.workers import services as worker_services
-from common.exceptions import Conflict, Forbidden
 
 pytestmark = pytest.mark.django_db
 

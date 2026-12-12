@@ -21,10 +21,11 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import TypedDict
 
+from sanaa_common.photo_urls import photo_url
+
 from apps.accounts import selectors as account_selectors
 from apps.workers import selectors as worker_selectors
 from apps.workers import services as worker_services
-from common.photo_urls import photo_url
 
 
 @dataclass(frozen=True)

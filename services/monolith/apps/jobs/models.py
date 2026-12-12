@@ -2,8 +2,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from django.db import models
-
-from common.models import BaseModel, Moderated
+from sanaa_common.models import BaseModel, Moderated
 
 
 class JobRequest(Moderated):

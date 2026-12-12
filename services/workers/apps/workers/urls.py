@@ -50,4 +50,10 @@ internal_urlpatterns = [
         internal.SearchAreaApi.as_view(),
         name="internal-search-area",
     ),
+    # Temporary (M3.2): deleted by M4.6, when the score comes from the review.created event.
+    path(
+        "workers/<int:user_id>/score-update",
+        internal.ScoreUpdateApi.as_view(),
+        name="internal-score-update",
+    ),
 ]

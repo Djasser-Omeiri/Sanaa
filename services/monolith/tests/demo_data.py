@@ -18,9 +18,7 @@ from rest_framework.test import APIClient
 from apps.jobs import selectors as job_selectors
 from apps.jobs import services as job_services
 from apps.reviews import services as review_services
-from apps.workers import selectors as worker_selectors
-from apps.workers import services as worker_services
-from tests import fake_auth
+from tests import fake_auth, fake_workers
 
 PASSWORD = "Demo-Pass-2026"
 STAFF_PHONE = "0555100000"
@@ -61,14 +59,14 @@ def build() -> None:
     staff = fake_auth.create_user(full_name="Demo Staff", phone=STAFF_PHONE, roles=["worker"])
     fake_auth.add_role(staff, "staff")
 
-    trades = {trade.name: trade.id for trade in worker_selectors.list_trades()}
+    trades = {trade.name: trade.id for trade in fake_workers.list_trades()}
     clients = [
         fake_auth.register_user(full_name=n, role="client", phone=p).user for n, p in CLIENTS
     ]
     workers = []
     for name, phone, trade, bio, latitude, longitude in WORKERS:
         worker = fake_auth.register_user(full_name=name, role="worker", phone=phone).user
-        worker_services.create_profile(
+        fake_workers.create_profile(
             roles=["worker"],
             user_id=worker.id,
             bio=bio,
@@ -77,13 +75,13 @@ def build() -> None:
             search_radius_km=20,
             trade_ids=[trades[trade]],
         )
-        post = worker_services.create_post(
+        post = fake_workers.create_post(
             user_id=worker.id,
             title=f"{trade} work",
             description=f"A finished {trade.lower()} job.",
             photos=_photos(),
         )
-        worker_services.approve_post(roles=["staff"], post_id=post.id, staff_user_id=staff.id)
+        fake_workers.approve_post(roles=["staff"], post_id=post.id, staff_user_id=staff.id)
         workers.append(worker)
 
     karim, _, samir = workers

@@ -28,14 +28,11 @@ ALL_PHONES = CLIENT_PHONES | WORKER_PHONES | {STAFF}
 # Exact positions used by the demo: the requests and the workers' base positions.
 EXACT_POSITIONS = ["36.7538", "3.0589", "36.7450", "3.0700", "36.7600", "3.0500"]
 GET_URLS = (
-    # /api/v1/me is in the auth service since M3.1 (its privacy tests are there).
-    ["/api/v1/trades", "/api/v1/workers/me/profile", "/api/v1/workers/me/posts"]
-    + ["/api/v1/requests/mine", "/api/v1/requests/nearby", "/api/v1/applications/mine"]
-    + ["/api/v1/workers?trade=1&lat=36.75&lng=3.05&radius_km=50"]
+    # /api/v1/me is in the auth service since M3.1, and the trades, profiles, posts and the
+    # worker search in the workers service since M3.2 (their privacy tests are there).
+    ["/api/v1/requests/mine", "/api/v1/requests/nearby", "/api/v1/applications/mine"]
     + [f"/api/v1/requests/{n}" for n in range(1, 8)]
     + [f"/api/v1/requests/{n}/applications" for n in range(1, 8)]
-    + [f"/api/v1/workers/{n}" for n in range(1, 4)]
-    + [f"/api/v1/workers/{n}/posts" for n in range(1, 4)]
     + [f"/api/v1/workers/{n}/reviews" for n in range(1, 4)]
     + [f"/api/v1/staff/requests?status={s}" for s in ("pending", "approved", "rejected")]
 )
@@ -154,21 +151,7 @@ def test_uploaded_photos_lose_their_gps_data():
     exif, gps, size = stored_exif(photo_url)
     assert gps == {} and exif == {}, "the stored request photo still has EXIF data"
     assert size == (40, 30)
-
-    karim = login(KARIM)
-    post = karim.post(
-        reverse("worker-posts"),
-        {
-            "title": "With position",
-            "description": "Work photos.",
-            "photos": [jpeg_with_gps(f"{n}.jpg") for n in range(3)],
-        },
-        format="multipart",
-    )
-    assert post.status_code == 201, post.data
-    for photo in post.data["photos"]:
-        exif, gps, _ = stored_exif(photo["image"])
-        assert gps == {} and exif == {}, "a stored portfolio photo still has EXIF data"
+    # The portfolio photos are checked in the workers service (M3.2), which stores them.
 
 
 @pytest.mark.parametrize("image_format", ["PNG", "WEBP", "JPEG"])

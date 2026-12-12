@@ -14,7 +14,7 @@ from sanaa_common import calls
 from sanaa_common.testing import TEST_PRIVATE_KEY, make_token
 
 from apps.jobs.models import JobRequest
-from apps.workers.models import Trade
+from tests import fake_workers
 
 pytestmark = pytest.mark.django_db
 
@@ -31,9 +31,10 @@ def test_there_is_no_users_table_here():
 def test_a_token_of_auth_is_accepted_without_calling_auth(api_client, monkeypatch):
     called = []
     monkeypatch.setattr(calls, "call_service", lambda *args, **kwargs: called.append(args))
-    r = api_client.get("/api/v1/trades", **bearer(make_token(7, ["client"])))
+    monkeypatch.setattr(calls, "post_service", lambda *args, **kwargs: called.append(args))
+    r = api_client.get("/api/v1/requests/mine", **bearer(make_token(7, ["client"])))
     assert r.status_code == 200
-    assert called == []  # the token was checked here, with the public key only
+    assert called == []  # checked here, with the public key only: no call to auth or workers
 
 
 def test_the_owner_of_a_request_is_recognised_from_the_token(api_client):
@@ -45,7 +46,7 @@ def test_the_owner_of_a_request_is_recognised_from_the_token(api_client):
     created = api_client.post(
         "/api/v1/requests",
         {
-            "trade_id": Trade.objects.get(name="Plumber").id,
+            "trade_id": fake_workers.trade_id("Plumber"),
             "description": "Leaking pipe.",
             "latitude": "36.753800",
             "longitude": "3.058900",
@@ -65,21 +66,22 @@ def test_the_owner_of_a_request_is_recognised_from_the_token(api_client):
 
 def test_the_roles_of_the_token_decide(api_client):
     assert (
-        api_client.get("/api/v1/staff/posts", **bearer(make_token(1, ["staff"]))).status_code == 200
+        api_client.get("/api/v1/staff/requests", **bearer(make_token(1, ["staff"]))).status_code
+        == 200
     )
     assert (
-        api_client.get("/api/v1/staff/posts", **bearer(make_token(1, ["client"]))).status_code
+        api_client.get("/api/v1/staff/requests", **bearer(make_token(1, ["client"]))).status_code
         == 403
     )
 
 
 def test_no_token_is_refused(api_client):
-    assert api_client.get("/api/v1/trades").status_code == 401
+    assert api_client.get("/api/v1/requests/mine").status_code == 401
 
 
 def test_an_expired_token_is_refused(api_client):
     token = make_token(7, ["client"], lifetime=timedelta(seconds=-1))
-    assert api_client.get("/api/v1/trades", **bearer(token)).status_code == 401
+    assert api_client.get("/api/v1/requests/mine", **bearer(token)).status_code == 401
 
 
 def test_a_tampered_token_is_refused(api_client):
@@ -88,11 +90,11 @@ def test_a_tampered_token_is_refused(api_client):
     claims["roles"] = ["staff"]
     payload = jwt.encode(claims, TEST_PRIVATE_KEY, algorithm="RS256").split(".")[1]
     tampered = f"{header}.{payload}.{signature}"  # new payload, old signature
-    assert api_client.get("/api/v1/staff/posts", **bearer(tampered)).status_code == 401
+    assert api_client.get("/api/v1/staff/requests", **bearer(tampered)).status_code == 401
 
 
 def test_a_token_signed_with_another_key_is_refused(api_client):
     claims = jwt.decode(make_token(7, ["staff"]), options={"verify_signature": False})
     other = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     forged = jwt.encode(claims, other, algorithm="RS256")
-    assert api_client.get("/api/v1/trades", **bearer(forged)).status_code == 401
+    assert api_client.get("/api/v1/requests/mine", **bearer(forged)).status_code == 401

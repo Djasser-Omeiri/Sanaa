@@ -25,7 +25,7 @@ root_packages = ["apps", "sanaa_common"]
 # clients.py files, over HTTP.
 name = "Modules only call earlier modules"
 type = "layers"
-layers = ["apps.reviews", "apps.jobs", "apps.workers"]
+layers = ["apps.reviews", "apps.jobs"]
 
 [[tool.importlinter.contracts]]
 name = "sanaa_common never imports a module of a service"
@@ -34,26 +34,13 @@ source_modules = ["sanaa_common"]
 forbidden_modules = ["apps"]
 
 [[tool.importlinter.contracts]]
-# M1.3: jobs reaches workers only through jobs/clients.py (tests may create profiles).
-name = "jobs reaches workers only through jobs.clients"
+# M1.3, M3.2: jobs and reviews reach the other services (auth, workers) only through
+# jobs/clients.py, over HTTP. The tests plug the fake services in front of the calls.
+name = "jobs and reviews reach other services only through jobs.clients"
 type = "forbidden"
-source_modules = ["apps.jobs"]
-forbidden_modules = ["apps.workers"]
-ignore_imports = [
-    "apps.jobs.clients -> apps.workers.**",
-    "apps.jobs.tests.** -> apps.workers.**",
-]
-
-[[tool.importlinter.contracts]]
-# M1.3: reviews goes to the jobs service, so it reaches workers only through jobs.clients too.
-name = "reviews reaches workers only through jobs.clients"
-type = "forbidden"
-source_modules = ["apps.reviews"]
-forbidden_modules = ["apps.workers"]
-ignore_imports = [
-    "apps.jobs.clients -> apps.workers.**",
-    "apps.reviews.tests.** -> apps.workers.**",
-]
+source_modules = ["apps.jobs", "apps.reviews"]
+forbidden_modules = ["sanaa_common.calls"]
+ignore_imports = ["apps.jobs.clients -> sanaa_common.calls"]
 
 [[tool.importlinter.contracts]]
 name = "reviews uses jobs only through its selectors, clients and events"

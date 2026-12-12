@@ -3,8 +3,7 @@ from django.urls import reverse
 from sanaa_common.exceptions import Forbidden, NotFound
 
 from apps.jobs import services
-from apps.workers import services as worker_services
-from tests import fake_auth
+from tests import fake_auth, fake_workers
 
 from .factories import make_image
 
@@ -22,14 +21,14 @@ def make_staff_user_id() -> int:
 def portfolio(approved_worker):
     """approved_worker gets one approved post and one pending post."""
     staff_id = make_staff_user_id()
-    approved = worker_services.create_post(
+    approved = fake_workers.create_post(
         user_id=approved_worker.user.id,
         title="New bathroom",
         description="Full bathroom renovation",
         photos=[make_image(f"{i}.png") for i in range(3)],
     )
-    worker_services.approve_post(roles=["staff"], post_id=approved.id, staff_user_id=staff_id)
-    pending = worker_services.create_post(
+    fake_workers.approve_post(roles=["staff"], post_id=approved.id, staff_user_id=staff_id)
+    pending = fake_workers.create_post(
         user_id=approved_worker.user.id,
         title="Not checked yet",
         description="Waiting for staff",
@@ -43,7 +42,7 @@ def two_applications(open_request, approved_worker, other_worker_auth, trade_id,
     """approved_worker applies first, then other_worker_auth (same trade, no portfolio)."""
     from decimal import Decimal
 
-    worker_services.create_profile(
+    fake_workers.create_profile(
         roles=["worker"],
         user_id=other_worker_auth.user.id,
         base_latitude=Decimal("36.7"),
@@ -157,7 +156,7 @@ def test_applicants_show_the_worker_score(
     api_client, open_request, client_auth, two_applications, approved_worker
 ):
     for rating in (5, 4, 4):  # what the reviews module (task B3.3) will do after each review
-        worker_services.update_score(user_id=approved_worker.user.id, rating=rating)
+        fake_workers.update_score(user_id=approved_worker.user.id, rating=rating)
 
     applicants = services.list_applicants(
         request_id=open_request.id, client_user_id=client_auth.user.id

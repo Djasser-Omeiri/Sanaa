@@ -4,9 +4,7 @@ import pytest
 
 from apps.jobs import services as job_services
 from apps.jobs.tests.factories import approve
-from apps.workers import selectors as worker_selectors
-from apps.workers import services as worker_services
-from tests import fake_auth
+from tests import fake_auth, fake_workers
 
 PASSWORD = "Str0ng-Pass-2026"
 
@@ -47,16 +45,16 @@ def other_worker_auth():
 @pytest.fixture
 def trade_id() -> int:
     """A real trade, created by the workers data migration (task B1.2)."""
-    return worker_selectors.list_trades()[0].id
+    return fake_workers.list_trades()[0].id
 
 
 @pytest.fixture
 def other_trade_id() -> int:
-    return worker_selectors.list_trades()[1].id
+    return fake_workers.list_trades()[1].id
 
 
 def _make_profile(user_id: int, trade_ids: list[int]):
-    return worker_services.create_profile(
+    return fake_workers.create_profile(
         roles=["worker"],
         user_id=user_id,
         base_latitude=Decimal("36.700000"),

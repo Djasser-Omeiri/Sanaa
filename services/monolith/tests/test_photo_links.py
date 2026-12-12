@@ -15,9 +15,7 @@ from rest_framework.test import APIClient
 
 from apps.jobs import services as job_services
 from apps.jobs.tests.factories import approve
-from apps.workers import selectors as worker_selectors
-from apps.workers import services as worker_services
-from tests import demo_data, fake_auth
+from tests import demo_data, fake_auth, fake_workers
 from tests.demo_data import login
 
 pytestmark = pytest.mark.django_db
@@ -45,7 +43,7 @@ def user_id(phone: str) -> int:
 
 @pytest.fixture
 def request_with_photo():
-    trade_id = next(t.id for t in worker_selectors.list_trades() if t.name == "Plumber")
+    trade_id = fake_workers.trade_id("Plumber")
     job_request = job_services.create_request(
         client_user_id=user_id(AMINE),
         trade_id=trade_id,
@@ -96,22 +94,8 @@ def test_a_worker_of_another_trade_gets_no_link(request_with_photo):
     assert not LINK.search(response.content.decode())
 
 
-def test_a_pending_post_photo_is_shown_to_its_owner_but_not_to_the_public():
-    karim_id = user_id(KARIM)
-    worker_services.create_post(
-        user_id=karim_id,
-        title="Pending",
-        description="Not reviewed.",
-        photos=[image() for _ in range(3)],
-    )
-    profile = worker_selectors.get_profile(user_id=karim_id)
-
-    mine = login(KARIM).get("/api/v1/workers/me/posts").content.decode()
-    public = login(AMINE).get(f"/api/v1/workers/{profile.id}/posts").content.decode()
-    # Karim sees his two posts (3 photos each); the public sees only the approved one.
-    assert len(LINK.findall(mine)) == 6
-    assert len(LINK.findall(public)) == 3
-    assert "Pending" not in public
+# The portfolio photo links (photos/post/...) moved with the posts to the workers service in
+# M3.2: services/workers/tests/test_photo_links.py.
 
 
 def test_a_link_of_the_wrong_kind_a_forged_link_and_a_cut_link_give_404(request_with_photo):

@@ -5,6 +5,7 @@ from sanaa_common.exceptions import Conflict, Forbidden, NotFound
 
 from apps.jobs import services
 from apps.jobs.models import Application, JobRequest
+from tests import fake_workers
 
 pytestmark = pytest.mark.django_db
 
@@ -56,9 +57,8 @@ def test_worker_without_a_profile_cannot_apply(open_request, worker_auth):
 def test_two_workers_can_apply_to_the_same_request(
     open_request, approved_worker, other_worker_auth, trade_id
 ):
-    from apps.workers import services as worker_services
 
-    worker_services.create_profile(
+    fake_workers.create_profile(
         roles=["worker"],
         user_id=other_worker_auth.user.id,
         base_latitude=Decimal("36.7"),

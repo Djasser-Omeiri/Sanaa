@@ -8,9 +8,7 @@ from apps.jobs import services as job_services
 from apps.jobs.tests.factories import approve
 from apps.reviews import services as review_services
 from apps.reviews.models import Review
-from apps.workers import selectors as worker_selectors
-from apps.workers import services as worker_services
-from tests import fake_auth
+from tests import fake_auth, fake_workers
 
 PASSWORD = "Str0ng-Pass-2026"
 
@@ -29,12 +27,12 @@ def login(api_client, user):
 
 
 def plumber_trade_id() -> int:
-    return worker_selectors.list_trades().get(name="Plumber").id
+    return fake_workers.trade_id("Plumber")
 
 
 def make_worker(*, phone: str):
     worker = make_user(role="worker", phone=phone)
-    worker_services.create_profile(
+    fake_workers.create_profile(
         roles=["worker"],
         user_id=worker.id,
         bio="I repair pipes.",
@@ -91,7 +89,7 @@ def test_owner_can_create_a_review(api_client):
     assert response.data["worker_user_id"] == worker.id
     assert response.data["rating"] == 4
     assert response.data["comment"] == "Great work."
-    profile = worker_selectors.get_profile(user_id=worker.id)
+    profile = fake_workers.get_profile(user_id=worker.id)
     assert profile.score == 4
     assert profile.review_count == 1
 
@@ -187,7 +185,7 @@ def test_worker_reviews_are_public_and_paginated(api_client):
     )
     review_services.create_review(request_id=other_request.id, client_user_id=client.id, rating=3)
 
-    profile = worker_selectors.get_profile(user_id=worker.id)
+    profile = fake_workers.get_profile(user_id=worker.id)
     login(api_client, make_user(role="worker", phone="0555000004"))
     url = reverse("worker-reviews", args=[profile.id])
     response = api_client.get(url)

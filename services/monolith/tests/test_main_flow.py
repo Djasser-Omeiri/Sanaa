@@ -1,13 +1,12 @@
 from io import BytesIO
 
 import pytest
-from django.apps import apps
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from PIL import Image
 
-from apps.accounts import services as account_services
 from apps.workers.models import Trade
+from tests import fake_auth
 
 PASSWORD = "Str0ng-Pass-2026"
 LATITUDE, LONGITUDE = "36.753800", "3.058900"
@@ -48,24 +47,22 @@ def make_actor():
 
 
 def register(actor: Actor, *, role: str, phone: str, name: str):
-    response = actor.http.post(
-        reverse("auth-register"),
-        {"full_name": name, "password": PASSWORD, "role": role, "phone": phone},
-        format="json",
-    )
-    assert response.status_code == 201, response.data
-    actor.sign_in(response.data["access"])
-    actor.user_id = response.data["user"]["id"]
+    """Registration happens in the auth service since M3.1: here a token from the fake auth
+    (make_token) stands in for it, and the rest of the story goes through this API. The whole
+    story across the real services is scripts/smoke.py (M7.2)."""
+    result = fake_auth.register_user(full_name=name, password=PASSWORD, role=role, phone=phone)
+    actor.sign_in(result.access)
+    actor.user_id = result.user.id
     actor.phone = phone
-    return response
+    return result
 
 
 def make_staff(actor: Actor):
-    user = account_services.register_user(
+    user = fake_auth.register_user(
         full_name="Staff User", password=PASSWORD, role="worker", phone="0555000099"
     ).user
-    user.roles.add(apps.get_model("accounts", "Role").objects.get(name="staff"))
-    access, _ = account_services.issue_tokens(user=user)
+    fake_auth.add_role(user, "staff")
+    access, _ = fake_auth.issue_tokens(user=user)
     actor.sign_in(access)
     actor.user_id = user.id
 

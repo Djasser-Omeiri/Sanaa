@@ -1,6 +1,7 @@
 # SANAA (صنعة)
 
 [![CI monolith](https://github.com/Djasser-Omeiri/Sanaa/actions/workflows/ci-monolith.yml/badge.svg)](https://github.com/Djasser-Omeiri/Sanaa/actions/workflows/ci-monolith.yml)
+[![CI auth](https://github.com/Djasser-Omeiri/Sanaa/actions/workflows/ci-auth.yml/badge.svg)](https://github.com/Djasser-Omeiri/Sanaa/actions/workflows/ci-auth.yml)
 [![CI frontend](https://github.com/Djasser-Omeiri/Sanaa/actions/workflows/ci-frontend.yml/badge.svg)](https://github.com/Djasser-Omeiri/Sanaa/actions/workflows/ci-frontend.yml)
 
 A marketplace that connects clients with local manual workers (plumbers, electricians, painters...).
@@ -11,8 +12,8 @@ Stack: Django 6 + Django REST Framework + JWT (backend), PostgreSQL, React + Vit
 
 The GP project (the modular monolith) is frozen in the tag `v1.0-monolith`. It is now being
 split into four services (auth, workers, jobs, notifications) behind Traefik, with RabbitMQ
-and Consul. Until the services exist, the monolith runs from `services/monolith`, exactly
-as before.
+and Consul. The auth service runs from `services/auth` (M3.1); the rest of the monolith
+(workers, jobs, reviews) runs from `services/monolith` until its own tasks.
 
 ## Roles
 - **Client** posts requests (with photos and a position), sees the applicants, confirms one worker, marks the job completed, reviews the worker.
@@ -24,18 +25,22 @@ as before.
 2. `git clone <repository url>` then `cd sanaa`
 3. Copy `.env.example` to `.env` (`Copy-Item .env.example .env` on Windows, `cp` on Linux or macOS),
    then replace every `change-me` value (see "The local stack" below).
-4. `docker compose up --build` (from the repository root). Wait until `docker compose ps` shows
-   every container healthy.
-5. In a second terminal: `docker compose exec backend python manage.py migrate`
-6. Optional demo data: `docker compose exec backend python manage.py seed_demo`
-7. API documentation: http://localhost:8080/api/docs/
-8. Frontend: `cd frontend`, then `npm install`, then create `frontend/.env.local` with
+4. Make the token keys once (see "The RS256 keys" below): `python scripts/make_jwt_keys.py`
+5. `docker compose up --build` (from the repository root). Wait until `docker compose ps` shows
+   every container healthy. The auth service migrates its own database at start.
+6. In a second terminal: `docker compose exec backend python manage.py migrate`
+7. Accounts: register in the app (client or worker). For a staff account:
+   `docker compose exec auth python manage.py create_staff --phone 0555100000 --password "<a strong password>" --full-name "Demo Staff"`
+   (see "Demo accounts" below).
+8. API documentation: http://localhost:8001/api/docs/ (auth) and http://localhost:8080/api/docs/ (the rest)
+9. Frontend: `cd frontend`, then `npm install`, then create `frontend/.env.local` with
    `VITE_API_URL=http://localhost/api/v1` (the API through Traefik) and `VITE_USE_MOCK_AUTH=false`,
    then `npm run dev` and open http://localhost:5173
 
 ### The local stack
 `docker compose up` starts the whole infrastructure of the microservices on one machine
-(task M2.3). Until the services exist, Traefik sends every `/api/v1` path to the monolith.
+(task M2.3). Traefik sends `/api/v1/auth/*` and `/api/v1/me` to the auth service, and every
+other `/api/v1` path to the monolith (`infra/traefik/routes.yml`).
 
 | Container | Image (pinned) | Address on your PC | What |
 |---|---|---|---|
@@ -43,9 +48,11 @@ as before.
 | | | http://localhost:8081/dashboard/ | Traefik dashboard: the routers and services |
 | `consul` | `hashicorp/consul:2.1.1` | http://localhost:8500 | Consul page: the registered services (M5.1) |
 | `rabbitmq` | `rabbitmq:4.4.1-management` | http://localhost:15672 | RabbitMQ page (log in with `RABBITMQ_USER` / `RABBITMQ_PASSWORD`); AMQP on 5672 |
+| `auth` | built from `services/auth` | http://localhost:8001 | the auth service (API docs: `/api/docs/`) |
 | `backend` | built from `services/monolith` | http://localhost:8080 | the monolith (API docs: `/api/docs/`) |
 | `db` | `postgres:16.16` | localhost:5432 | the monolith's database |
-| `auth-db`, `workers-db`, `jobs-db`, `notifications-db` | `postgres:16.16` | not published | one database per future service |
+| `auth-db` | `postgres:16.16` | not published | the auth service's database (the only users table) |
+| `workers-db`, `jobs-db`, `notifications-db` | `postgres:16.16` | not published | one database per future service |
 
 RabbitMQ loads `infra/rabbitmq/definitions.json` at startup: the `sanaa` user and virtual
 host (the default `guest` user does not exist), the topic exchange `sanaa.events`, the
@@ -57,32 +64,48 @@ The variables of `.env` (copy `.env.example`; never commit `.env`):
 
 | Variable | Used by | Meaning |
 |---|---|---|
-| `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS` | backend | Django settings |
+| `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS` | backend, auth | Django settings (compose adds `auth` to the hosts of the auth container) |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `DATABASE_URL` | db, backend | the monolith's database |
 | `INTERNAL_SERVICE_TOKEN` | the services | secret for calls between services (M1.1) |
 | `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | rabbitmq | the RabbitMQ user (letters, digits, `-` and `_` only) |
 | `RABBITMQ_URL` | jobs, notifications (later) | `amqp://<user>:<password>@rabbitmq:5672/sanaa` |
 | `CONSUL_HOST` | the services (later) | where the services register and find each other |
+| `AUTH_URL` | backend | where the monolith finds auth outside Docker (compose sets `http://auth:8001`) |
 | `AUTH_DB_PASSWORD`, `WORKERS_DB_PASSWORD`, `JOBS_DB_PASSWORD`, `NOTIFICATIONS_DB_PASSWORD` | the four service databases | each database's password (user and database are named after the service) |
 
 If a variable is missing, `docker compose up` stops at once and names it.
 
+### The RS256 keys (M3.1)
+The auth service signs every token with a private key; every other service checks the
+signature with the public key alone, without calling auth. Make the pair once, from the
+repository root (Python with the `cryptography` package, which every service installs):
+
+    python scripts/make_jwt_keys.py
+
+It writes `infra/keys/jwt_private.pem` and `infra/keys/jwt_public.pem`. `docker-compose.yml`
+gives both to the `auth` container and **only the public key** to the others (as secrets,
+under `/run/secrets/`). If a file is missing, `docker compose up` stops and names it.
+The same pair with openssl (Git Bash):
+`openssl genpkey -algorithm RSA -out infra/keys/jwt_private.pem -pkeyopt rsa_keygen_bits:2048`
+then `openssl rsa -pubout -in infra/keys/jwt_private.pem -out infra/keys/jwt_public.pem`.
+
+**Never commit, send or paste these files** (`.gitignore` refuses them). Each developer makes
+their own pair for the local stack; the servers get the team's pair from Djasser (M6.2).
+The tests never need them: they use the public test keys of `sanaa_common.testing`.
+
 ### Demo accounts
-`seed_demo` fills an empty database (running it twice changes nothing). The password of every account is `Demo-Pass-2026`.
+The `seed_demo` command of the GP project is gone (M3.1): it wrote into several services'
+tables at once. `scripts/seed_demo.py` replaces it in M3.6, through the API. Until then,
+register clients and workers in the app, and make staff accounts with `create_staff` (step 7
+above). There is no admin page: other changes to users are made from the terminal (see
+`services/auth/README.md`).
 
-| Role | Phone | Name |
-|---|---|---|
-| staff | 0555100000 | Demo Staff |
-| client | 0555100001 | Amine Benali |
-| client | 0555100002 | Lydia Hamidi |
-| worker | 0555100011 | Karim Mansouri (plumber, score 4.5) |
-| worker | 0555100012 | Yacine Boudiaf (electrician) |
-| worker | 0555100013 | Samir Ouali (plumber, score 3.0) |
-
-It also creates six requests in every state: open, with applicants, worker confirmed and completed with a review.
+**After pulling M3.1**, the old users of the monolith's database are not moved to auth: start
+from empty databases with `docker compose down -v`, then follow the steps above again.
 
 ## Tests and checks
-Run them from the `services/monolith` folder (or with `docker compose exec backend ...`). The tests need PostgreSQL.
+Run them from the `services/monolith` folder (or with `docker compose exec backend ...`), and
+the same list from `services/auth` (or with `docker compose exec auth ...`). The tests need PostgreSQL.
 Outside Docker, install the shared library once in your virtual environment, from the
 repository root: `pip install -e libs/sanaa_common` (Docker does it by itself).
 
@@ -110,22 +133,27 @@ only when that part changes:
 | Workflow | Runs when this changes | Checks |
 |---|---|---|
 | `ci-monolith.yml` | `services/monolith/`, `libs/sanaa_common/`, the CI files | ruff, black, import-linter, migrations, pytest (PostgreSQL 16), OpenAPI schema |
+| `ci-auth.yml` | `services/auth/`, `libs/sanaa_common/`, the CI files | the same checks, for the auth service |
 | `ci-frontend.yml` | `frontend/`, the CI files | `npm ci`, `npm run lint`, `npm run build` |
 
-The Python checks live in `python-service.yml`. When a service appears (auth, workers, jobs,
+The Python checks live in `python-service.yml`. When a service appears (workers, jobs,
 notifications), copy `ci-monolith.yml` to `ci-<service>.yml` and change `service: monolith`;
 add its badge above.
 
 When nothing of a part changed, its `checks` job is skipped, and GitHub counts a skipped
-job as passed. So `main` can require the checks of every part: `monolith / checks` and
+job as passed. So `main` can require the checks of every part: `monolith / checks`, `auth / checks` and
 `checks` (frontend), plus one line per new service.
 
 ## Architecture
-A modular monolith. Four apps in `services/monolith/apps`: `accounts`, `workers`, `jobs`, `reviews`.
+The auth service (`services/auth`, app `accounts`) owns the users, the roles and the tokens.
+The rest is a modular monolith with three apps in `services/monolith/apps`: `workers`, `jobs`,
+`reviews`. It has no users table: it reads the user id and the roles from the token
+(`JWTStatelessUserAuthentication`), and asks auth for names and phones through
+`GET /internal/users` (`clients.py`). If auth is down, those pages answer 503; the rest works.
 
 - Layers inside a module: `urls` then `apis` (thin DRF views) then `services` (rules and writes) then `selectors` (reads) then `models`.
 - Between modules: only through `services` and `selectors`, with plain ids (no foreign keys across modules, no imports of another module's models).
-- Module order: `reviews` can use `jobs`, `jobs` can use `workers`, `workers` can use `accounts`. `sanaa_common` (in `libs/`) never imports an app.
+- Module order: `reviews` can use `jobs`, `jobs` can use `workers`. `jobs` and `reviews` reach `workers` only through `jobs.clients`. `sanaa_common` (in `libs/`) never imports an app.
 - `import-linter` checks these rules (5 contracts) in the tests and must stay green.
 - Errors are JSON `{"message": ...}` with 400, 403, 404 or 409.
 - The score of a worker is the average rating weighted by the number of reviews; `workers.services.update_score` is called in the same transaction as the review.
@@ -134,7 +162,7 @@ A modular monolith. Four apps in `services/monolith/apps`: `accounts`, `workers`
 - A phone number is shown only to the person it belongs to, to the client who owns a request (the phones of the applicants and of the confirmed worker), and to nobody else. The public worker pages never show a phone.
 - The exact position of a request is shown only to the client who created it. Workers see the general area only. The base position of a worker is shown only to the worker.
 - Uploaded photos lose their metadata (EXIF, GPS position, camera) when they are saved (`sanaa_common/images.py`), their file names are random, and they are never served from a public folder: the API gives a signed link (valid one hour) only to a user allowed to see the photo, and a small Django view serves the file for that link (`sanaa_common/photo_urls.py`). A forged or expired link gives 404.
-- `services/monolith/tests/test_privacy.py` checks all of this on every endpoint.
+- `services/monolith/tests/test_privacy.py` checks all of this on every endpoint of the monolith, and `services/auth/apps/accounts/tests/test_privacy.py` on the auth endpoints.
 
 ## Deployment
 The single-server HTTPS deployment of the GP project (Caddy and `docker-compose.prod.yml`)
@@ -143,13 +171,15 @@ The microservices are deployed on the team's PCs (`docs/servers.md`), with one c
 per server in `infra/compose/` (task M6.2).
 
 ## Project structure
-    services/monolith/       the Django monolith: config/ (settings),
-                             apps/ (accounts, workers, jobs, reviews), tests/ (end-to-end and privacy tests)
-    services/auth/, workers/, jobs/, notifications/
+    services/auth/           the auth service (M3.1): apps/accounts, the users, roles and tokens
+    services/monolith/       the rest of the Django monolith: config/ (settings),
+                             apps/ (workers, jobs, reviews), tests/ (end-to-end and privacy tests)
+    services/workers/, jobs/, notifications/
                              the future services (empty until their task)
     libs/                    sanaa_common, the code shared by the services (M2.2)
-    infra/                   traefik/, rabbitmq/, compose/ (one file per server), env/ (*.env.example)
-    scripts/                 seed_demo.py and smoke.py (M3.6, M7.2)
+    infra/                   traefik/, rabbitmq/, compose/ (one file per server), env/ (*.env.example),
+                             keys/ (the token keys, never committed)
+    scripts/                 make_jwt_keys.py (M3.1), seed_demo.py and smoke.py (M3.6, M7.2)
     frontend/                React app (Vite)
     deploy/                  Caddyfile of the GP reverse proxy (removed when Traefik takes over)
     docs/                    project documents, servers.md, proof of the deployment

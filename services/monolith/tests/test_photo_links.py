@@ -9,10 +9,7 @@ from decimal import Decimal
 from io import BytesIO
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.core.management import call_command
-from django.urls import reverse
 from PIL import Image
 from rest_framework.test import APIClient
 
@@ -20,6 +17,8 @@ from apps.jobs import services as job_services
 from apps.jobs.tests.factories import approve
 from apps.workers import selectors as worker_selectors
 from apps.workers import services as worker_services
+from tests import demo_data, fake_auth
+from tests.demo_data import login
 
 pytestmark = pytest.mark.django_db
 
@@ -31,7 +30,7 @@ LINK = re.compile(r"/api/v1/photos/(post|request)/[^\"]+")
 @pytest.fixture(autouse=True)
 def demo(settings, tmp_path):
     settings.MEDIA_ROOT = tmp_path
-    call_command("seed_demo")
+    demo_data.build()
 
 
 def image() -> SimpleUploadedFile:
@@ -41,16 +40,7 @@ def image() -> SimpleUploadedFile:
 
 
 def user_id(phone: str) -> int:
-    return get_user_model().objects.get(phone=phone).id
-
-
-def login(phone: str) -> APIClient:
-    client = APIClient()
-    response = client.post(
-        reverse("auth-login"), {"identifier": phone, "password": PASSWORD}, format="json"
-    )
-    client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")
-    return client
+    return fake_auth.by_phone(phone).id
 
 
 @pytest.fixture

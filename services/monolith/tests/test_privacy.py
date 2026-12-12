@@ -1,8 +1,8 @@
 """A3.2: phone numbers and exact locations stay private; photos carry no GPS data (FC2).
 
-The demo data (seed_demo) gives six users and six requests. Every GET endpoint is called
-as several users, and the JSON of each answer is searched for the values that must stay
-hidden from that user.
+The demo data (tests/demo_data.py, the old seed_demo) gives seven users and seven requests.
+Every GET endpoint is called as several users, and the JSON of each answer is searched for
+the values that must stay hidden from that user.
 """
 
 import json
@@ -10,10 +10,12 @@ from io import BytesIO
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.core.management import call_command
 from django.urls import reverse
 from PIL import Image
 from rest_framework.test import APIClient
+
+from tests import demo_data
+from tests.demo_data import login
 
 pytestmark = pytest.mark.django_db
 
@@ -26,7 +28,8 @@ ALL_PHONES = CLIENT_PHONES | WORKER_PHONES | {STAFF}
 # Exact positions used by the demo: the requests and the workers' base positions.
 EXACT_POSITIONS = ["36.7538", "3.0589", "36.7450", "3.0700", "36.7600", "3.0500"]
 GET_URLS = (
-    ["/api/v1/me", "/api/v1/trades", "/api/v1/workers/me/profile", "/api/v1/workers/me/posts"]
+    # /api/v1/me is in the auth service since M3.1 (its privacy tests are there).
+    ["/api/v1/trades", "/api/v1/workers/me/profile", "/api/v1/workers/me/posts"]
     + ["/api/v1/requests/mine", "/api/v1/requests/nearby", "/api/v1/applications/mine"]
     + ["/api/v1/workers?trade=1&lat=36.75&lng=3.05&radius_km=50"]
     + [f"/api/v1/requests/{n}" for n in range(1, 8)]
@@ -41,17 +44,7 @@ GET_URLS = (
 @pytest.fixture(autouse=True)
 def demo(settings, tmp_path):
     settings.MEDIA_ROOT = tmp_path
-    call_command("seed_demo")
-
-
-def login(phone: str) -> APIClient:
-    client = APIClient()
-    response = client.post(
-        reverse("auth-login"), {"identifier": phone, "password": PASSWORD}, format="json"
-    )
-    assert response.status_code == 200, response.data
-    client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")
-    return client
+    demo_data.build()
 
 
 def answers(phone: str) -> dict[str, str]:
@@ -66,7 +59,8 @@ def answers(phone: str) -> dict[str, str]:
     return found
 
 
-def test_anonymous_users_can_only_register_and_log_in():
+def test_anonymous_users_get_401_everywhere():
+    """Registering and logging in happen in the auth service (tested there since M3.1)."""
     client = APIClient()
     for url in GET_URLS:
         assert client.get(url).status_code == 401, url
@@ -97,8 +91,6 @@ def test_the_staff_screens_show_no_phone_and_no_position():
     found = answers(STAFF)
     assert "/api/v1/staff/requests?status=pending" in found  # the request moderation queue
     for url, text in found.items():
-        if url == "/api/v1/me":
-            continue
         for phone in ALL_PHONES - {STAFF}:
             assert phone not in text, f"staff sees {phone} in {url}"
         if url.startswith("/api/v1/staff/"):

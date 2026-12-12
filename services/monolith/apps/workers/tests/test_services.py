@@ -2,15 +2,14 @@ from decimal import Decimal
 from io import BytesIO
 
 import pytest
-from django.apps import apps
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from PIL import Image
 from sanaa_common.exceptions import ApplicationError, Conflict, Forbidden, NotFound
 
-from apps.accounts import services as account_services
 from apps.workers import selectors, services
 from apps.workers.models import PortfolioPost, Trade
+from tests import fake_auth
 
 PASSWORD = "Str0ng-Pass-2026"
 
@@ -34,7 +33,7 @@ def make_photos(count: int = 3):
 
 
 def make_user(*, role: str = "worker", phone: str = "0555000001"):
-    return account_services.register_user(
+    return fake_auth.register_user(
         full_name=f"{role.title()} User", password=PASSWORD, role=role, phone=phone
     ).user
 
@@ -49,7 +48,7 @@ def create_profile_for(user, **over):
     }
     data.update(over)
     # The roles the user's token would carry, so a client is still refused.
-    roles = [role.name for role in user.roles.all()]
+    roles = list(user.roles)
     return services.create_profile(user_id=user.id, roles=roles, **data)
 
 
@@ -64,10 +63,10 @@ def create_post_for(user, **over):
 
 
 def make_staff(*, phone: str = "0555000099"):
-    user = account_services.register_user(
+    user = fake_auth.register_user(
         full_name="Staff User", password=PASSWORD, role="worker", phone=phone
     ).user
-    user.roles.add(apps.get_model("accounts", "Role").objects.get(name="staff"))
+    fake_auth.add_role(user, "staff")
     return user
 
 

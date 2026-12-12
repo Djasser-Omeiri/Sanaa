@@ -3,7 +3,6 @@ from decimal import Decimal
 import pytest
 from sanaa_common.exceptions import ApplicationError, Conflict, Forbidden, NotFound
 
-from apps.accounts import services as account_services
 from apps.jobs import selectors as job_selectors
 from apps.jobs import services as job_services
 from apps.jobs.tests.factories import approve
@@ -11,6 +10,7 @@ from apps.reviews import services
 from apps.reviews.models import Review
 from apps.workers import selectors as worker_selectors
 from apps.workers import services as worker_services
+from tests import fake_auth
 
 PASSWORD = "Str0ng-Pass-2026"
 
@@ -18,7 +18,7 @@ pytestmark = pytest.mark.django_db
 
 
 def make_user(*, role: str, phone: str):
-    return account_services.register_user(
+    return fake_auth.register_user(
         full_name=f"{role.title()} User", password=PASSWORD, role=role, phone=phone
     ).user
 

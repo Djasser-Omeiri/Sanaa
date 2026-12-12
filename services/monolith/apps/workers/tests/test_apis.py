@@ -2,7 +2,6 @@ from datetime import timedelta
 from io import BytesIO
 
 import pytest
-from django.apps import apps
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -10,9 +9,9 @@ from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
 
-from apps.accounts import services as account_services
 from apps.workers import services
 from apps.workers.models import PortfolioPost, Trade
+from tests import fake_auth
 
 PASSWORD = "Str0ng-Pass-2026"
 
@@ -36,7 +35,7 @@ def make_photos(count: int = 3):
 
 
 def authenticate(api_client, *, role: str = "worker", phone: str = "0555000001"):
-    result = account_services.register_user(
+    result = fake_auth.register_user(
         full_name=f"{role.title()} User", password=PASSWORD, role=role, phone=phone
     )
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {result.access}")
@@ -74,11 +73,11 @@ def create_post(api_client, **over):
 
 
 def authenticate_staff(api_client, *, phone: str = "0555000099"):
-    user = account_services.register_user(
+    user = fake_auth.register_user(
         full_name="Staff User", password=PASSWORD, role="worker", phone=phone
     ).user
-    user.roles.add(apps.get_model("accounts", "Role").objects.get(name="staff"))
-    access, _ = account_services.issue_tokens(user=user)
+    fake_auth.add_role(user, "staff")
+    access, _ = fake_auth.issue_tokens(user=user)
     api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
     return user
 

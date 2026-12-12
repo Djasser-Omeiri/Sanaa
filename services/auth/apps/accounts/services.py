@@ -65,7 +65,7 @@ def register_user(
 ) -> AuthResult:
     """Create an account as a client or a worker and open a session.
 
-    Staff accounts are never created here: they are created in the Django admin.
+    Staff accounts are never created here: they come from the create_staff command.
     """
     if role not in RoleName.PUBLIC:
         raise Forbidden("This role cannot be chosen at registration.")
@@ -122,3 +122,31 @@ def update_me(*, user_id: int, full_name: str | None = None, language: str | Non
     if fields:
         user.save(update_fields=[*fields, "updated_at"])
     return user
+
+
+@transaction.atomic
+def create_staff(
+    *, full_name: str, password: str, phone: str | None = None, email: str | None = None
+) -> tuple[User, bool]:
+    """Create a staff account; return (user, created). M3.1.
+
+    Registration never creates staff (UC-AUTH-01): staff come only from here, used by the
+    create_staff command. When the phone or the email is already
+    used, nothing is changed and created is False, so the command can run twice safely.
+    """
+    phone = normalize_phone(phone) if phone else None
+    email = normalize_email(email) if email else None
+    if not phone and not email:
+        raise Conflict("Give a phone number or an email address.")
+    existing = selectors.get_user_by_identifier(identifier=phone or email)
+    if existing is None and phone and email:
+        existing = selectors.get_user_by_identifier(identifier=email)
+    if existing is not None:
+        return existing, False
+
+    user = User.objects.create_user(
+        full_name=full_name.strip(), password=password, phone=phone, email=email
+    )
+    staff_role, _ = Role.objects.get_or_create(name=RoleName.STAFF)
+    user.roles.add(staff_role)
+    return user, True

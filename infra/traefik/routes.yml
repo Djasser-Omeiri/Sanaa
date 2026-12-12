@@ -1,16 +1,31 @@
-# Traefik dynamic configuration (task M2.3): static path routes.
-# Every /api/v1 path goes to the monolith ("backend" container). There is no /media route:
-# photos come through /api/v1/photos/... (GP task A3.2). Any other path, such as /internal,
-# matches no router and gets a 404. Task M5.2 replaces this file with the Consul catalog.
+# Traefik dynamic configuration (tasks M2.3 and M3.1): static path routes.
+# /api/v1/auth/* and /api/v1/me go to the auth service (M3.1); every other /api/v1 path goes
+# to the monolith ("backend" container). There is no /media route: photos come through
+# /api/v1/photos/... (GP task A3.2). Any other path, such as /internal, matches no router
+# and gets a 404.
+# Task M5.2 replaces this file with the Consul catalog.
 
 http:
   routers:
+    auth:
+      entryPoints: [web]
+      # "/api/v1/me" exactly, so a later path such as /api/v1/messages never goes to auth.
+      rule: "PathPrefix(`/api/v1/auth/`) || Path(`/api/v1/me`)"
+      priority: 100 # above the /api/v1 catch-all
+      service: auth
+
     api:
       entryPoints: [web]
       rule: "PathPrefix(`/api/v1`)"
+      priority: 1
       service: backend
 
   services:
+    auth:
+      loadBalancer:
+        servers:
+          - url: "http://auth:8001"
+
     backend:
       loadBalancer:
         servers:

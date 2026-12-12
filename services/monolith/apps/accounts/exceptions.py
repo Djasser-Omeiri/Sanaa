@@ -1,4 +1,4 @@
-from common.exceptions import ApplicationError
+from sanaa_common.exceptions import ApplicationError
 
 
 class InvalidCredentials(ApplicationError):

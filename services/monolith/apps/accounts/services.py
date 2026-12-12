@@ -5,8 +5,7 @@ from django.contrib.auth.hashers import make_password
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework_simplejwt.tokens import RefreshToken
-
-from common.exceptions import Conflict, Forbidden
+from sanaa_common.exceptions import Conflict, Forbidden
 
 from . import selectors
 from .exceptions import InvalidCredentials

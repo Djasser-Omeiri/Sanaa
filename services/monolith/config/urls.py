@@ -1,13 +1,13 @@
 from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+from sanaa_common.health import HealthApi
 
 from apps.accounts.urls import internal_urlpatterns as accounts_internal
 from apps.workers.urls import internal_urlpatterns as workers_internal
-from common.health import HealthApi
 
 # There is no /media/ route: uploaded photos are served only by the photo views of the
-# workers and jobs apps (see common/photo_urls.py).
+# workers and jobs apps (see sanaa_common/photo_urls.py).
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/", include("apps.accounts.urls")),

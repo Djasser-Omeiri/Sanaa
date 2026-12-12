@@ -6,8 +6,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenRefreshView
-
-from common.internal import InternalOnly, parse_ids
+from sanaa_common.internal import InternalOnly, parse_ids
 
 from . import selectors, services
 from .identifiers import is_valid_phone, normalize_email, normalize_phone

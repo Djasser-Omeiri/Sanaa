@@ -1,8 +1,8 @@
 import pytest
+from sanaa_common.exceptions import NotFound
 
 from apps.jobs import selectors, services
 from apps.jobs.models import JobRequest
-from common.exceptions import NotFound
 
 pytestmark = pytest.mark.django_db
 

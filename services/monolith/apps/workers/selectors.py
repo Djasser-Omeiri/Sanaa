@@ -3,8 +3,7 @@ from decimal import Decimal
 from typing import NamedTuple, TypedDict
 
 from django.db.models import Prefetch, QuerySet
-
-from common.geo import bounding_box, haversine_km
+from sanaa_common.geo import bounding_box, haversine_km
 
 from .models import PortfolioPost, PostPhoto, Trade, WorkerProfile
 

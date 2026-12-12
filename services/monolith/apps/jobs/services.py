@@ -6,9 +6,8 @@ from typing import NamedTuple
 
 from django.db import transaction
 from django.utils import timezone
-
-from common.exceptions import ApplicationError, Conflict, Forbidden, NotFound
-from common.images import strip_metadata
+from sanaa_common.exceptions import ApplicationError, Conflict, Forbidden, NotFound
+from sanaa_common.images import strip_metadata
 
 # clients is the only door to accounts and workers (M1.3); events announces what happened.
 from . import clients, events, selectors

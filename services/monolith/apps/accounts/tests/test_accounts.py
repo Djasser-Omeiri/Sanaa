@@ -1,11 +1,11 @@
 import pytest
 from django.urls import reverse
 from rest_framework_simplejwt.tokens import AccessToken
+from sanaa_common.exceptions import Conflict, Forbidden, NotFound
 
 from apps.accounts import selectors, services
 from apps.accounts.exceptions import InvalidCredentials
 from apps.accounts.models import Role, User
-from common.exceptions import Conflict, Forbidden, NotFound
 
 PASSWORD = "Str0ng-Pass-2026"
 

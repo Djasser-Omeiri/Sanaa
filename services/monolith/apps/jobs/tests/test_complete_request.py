@@ -1,9 +1,9 @@
 import pytest
 from django.urls import reverse
+from sanaa_common.exceptions import Conflict, Forbidden, NotFound
 
 from apps.jobs import selectors, services
 from apps.jobs.models import Application, JobRequest
-from common.exceptions import Conflict, Forbidden, NotFound
 
 pytestmark = pytest.mark.django_db
 

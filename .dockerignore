@@ -1,0 +1,17 @@
+# The build context is the repository root (M2.2), so this file is read from here only.
+# Never send secrets, local environments or caches into an image.
+.git
+.env
+**/.env
+!**/.env.example
+**/*.pem
+**/.venv/
+**/__pycache__/
+**/*.egg-info/
+**/build/
+**/.pytest_cache/
+**/.ruff_cache/
+**/.import_linter_cache/
+**/media/
+frontend/
+docs/

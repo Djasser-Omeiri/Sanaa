@@ -127,6 +127,11 @@ repository root: `pip install -e libs/sanaa_common` (Docker does it by itself).
     lint-imports                 # the layer and module rules
     python manage.py makemigrations --check --dry-run
 
+The boundaries between the services (M3.4), from the repository root:
+
+    python scripts/check_boundaries.py               # imports, tables, migrations, databases
+    python scripts/check_boundaries.py --service jobs --migrations   # + showmigrations (needs the database)
+
 The shared library has its own tests, which need neither PostgreSQL nor a service. From
 `libs/sanaa_common`:
 
@@ -144,8 +149,9 @@ only when that part changes:
 
 | Workflow | Runs when this changes | Checks |
 |---|---|---|
-| `ci-jobs.yml` | `services/jobs/`, `libs/sanaa_common/`, the CI files | ruff, black, import-linter, migrations, pytest (PostgreSQL 16), OpenAPI schema |
-| `ci-auth.yml` | `services/auth/`, `libs/sanaa_common/`, the CI files | the same checks, for the auth service |
+| `ci-jobs.yml` | `services/jobs/`, `libs/sanaa_common/`, the boundary check, `docker-compose.yml`, the CI files | ruff, black, import-linter, service boundaries, migrations, pytest (PostgreSQL 16), OpenAPI schema |
+| `ci-auth.yml` | the same, for `services/auth/` | the same checks, for the auth service |
+| `ci-workers.yml` | the same, for `services/workers/` | the same checks, for the workers service |
 | `ci-frontend.yml` | `frontend/`, the CI files | `npm ci`, `npm run lint`, `npm run build` |
 
 The Python checks live in `python-service.yml`. When a service appears (notifications), copy
@@ -173,6 +179,7 @@ the rest works.
 - Between modules: only through `services` and `selectors`, with plain ids (no foreign keys across modules, no imports of another module's models).
 - Module order: `reviews` can use `jobs`. `jobs` and `reviews` reach the other services only through `jobs.clients`, and `workers` only through `workers.clients`. `sanaa_common` (in `libs/`) never imports an app.
 - `import-linter` checks these rules in each service and must stay green.
+- `scripts/check_boundaries.py` (M3.4) checks that no service imports another service's app, points a ForeignKey, a table or a migration at another service, lists a foreign app in `INSTALLED_APPS` or reads another service's database. CI runs it for each service.
 - Errors are JSON `{"message": ...}` with 400, 403, 404 or 409.
 - The score of a worker is the average rating weighted by the number of reviews. Until M4.6 the review code calls the temporary internal endpoint `POST /internal/workers/{user_id}/score-update` of workers (M3.2); then the `review.created` event replaces it.
 

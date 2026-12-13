@@ -9,7 +9,7 @@ urlpatterns = [
     # staff/posts, photos/post) to the workers service in M3.2.
     path("api/v1/", include("apps.jobs.urls")),
     path("api/v1/", include("apps.reviews.urls")),
-    # /health for Consul (M1.1). The monolith has no /internal/ endpoint since M3.2.
+    # /health for Consul (M1.1). This service has no /internal/ endpoint since M3.2.
     path("health", HealthApi.as_view(), name="health"),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema")),

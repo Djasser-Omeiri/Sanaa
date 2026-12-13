@@ -1,9 +1,9 @@
-"""A stand-in for the auth service in the monolith's tests (M3.1).
+"""A stand-in for the auth service in the jobs tests (M3.1).
 
 The users live in the auth service now, so the tests here cannot create them in a database.
 This module keeps users in memory, gives each one a real RS256 token (make_token, signed with
 the public test key pair, the user id written as text like the real auth service), and
-answers the monolith's GET /internal/users calls (the fake_auth fixture in conftest.py plugs
+answers the jobs GET /internal/users calls (the fake_auth fixture in conftest.py plugs
 it in front of sanaa_common.calls.call_service).
 
 It has the same register_user and issue_tokens as the old accounts services, so the tests

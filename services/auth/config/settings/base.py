@@ -21,7 +21,7 @@ CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localho
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=["http://localhost:5173"])
 SECURE_CONTENT_TYPE_NOSNIFF = True
 
-# Calls between services (M1.1): the monolith asks GET /internal/users with this token.
+# Calls between services (M1.1): jobs and workers ask GET /internal/users with this token.
 INTERNAL_SERVICE_TOKEN = env("INTERNAL_SERVICE_TOKEN", default="")
 
 INSTALLED_APPS = [

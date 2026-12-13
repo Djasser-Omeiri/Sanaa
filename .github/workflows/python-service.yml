@@ -1,5 +1,5 @@
 # M2.4: the checks of one Python service. Each service has a small workflow
-# (ci-monolith.yml, later ci-auth.yml, ci-workers.yml...) that calls this one.
+# (ci-auth.yml, ci-workers.yml, ci-jobs.yml, later ci-notifications.yml) that calls this one.
 #
 # The checks run only when the service's folder, the shared library or the CI files change.
 # Otherwise the "checks" job is skipped, and GitHub counts a skipped job as passed, so the
@@ -10,7 +10,7 @@ on:
   workflow_call:
     inputs:
       service:
-        description: folder name under services/ (monolith, auth, workers, jobs, notifications)
+        description: folder name under services/ (auth, workers, jobs, notifications)
         required: true
         type: string
       python-version:

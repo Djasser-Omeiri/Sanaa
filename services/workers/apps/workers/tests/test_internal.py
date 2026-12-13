@@ -152,6 +152,17 @@ def test_profiles_return_only_approved_posts_and_no_contact_data(api_client, wor
     assert all(photo["image_url"] for photo in photos)
 
 
+def test_profiles_do_not_show_a_deleted_post(api_client, worker, media_root):
+    staff = make_staff()
+    post = create_post_for(worker, title="Approved")
+    services.approve_post(post_id=post.id, staff_user_id=staff.id, roles=["staff"])
+
+    services.delete_post(user_id=worker.id, post_id=post.id)
+
+    [item] = call(api_client, "/internal/workers/profiles", ids=worker.id).json()
+    assert item["portfolio"] == []
+
+
 def test_profiles_score_is_null_without_reviews_then_rounded(api_client, worker):
     url = "/internal/workers/profiles"
     [item] = call(api_client, url, ids=worker.id).json()

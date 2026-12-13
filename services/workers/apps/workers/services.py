@@ -261,6 +261,22 @@ def create_post(
 
 
 @transaction.atomic
+def delete_post(*, user_id: int, post_id: int) -> None:
+    post = selectors.get_post_for_user(post_id=post_id, user_id=user_id, for_update=True)
+    if post is None:
+        raise NotFound("Portfolio post not found.")
+
+    photos = list(post.photos.all())
+    post.delete()
+
+    def delete_files() -> None:
+        for photo in photos:
+            photo.image.delete(save=False)
+
+    transaction.on_commit(delete_files)
+
+
+@transaction.atomic
 def update_post(
     *,
     user_id: int,

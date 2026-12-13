@@ -127,6 +127,11 @@ def approve_post(*, post_id: int, **_) -> Post:
     return _posts[post_id]
 
 
+def delete_post(*, post_id: int) -> None:
+    post = _posts.pop(post_id)
+    _profiles[post.user_id].posts.remove(post)
+
+
 def update_score(*, user_id: int, rating: int) -> Profile:
     """Like workers.services.update_score: the average weighted by the number of reviews."""
     if not 1 <= rating <= 5:

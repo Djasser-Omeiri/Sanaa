@@ -1,7 +1,7 @@
 # SANAA Technical Report — Writing Rules
 
 ## 1. Language
-The whole report must use one consistent language. The team must agree on the language before writing the chapters.
+The whole report is written in English.
 
 ## 2. Writing Style
 - Use short, clear sentences.

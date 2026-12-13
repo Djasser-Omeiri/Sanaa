@@ -1,4 +1,4 @@
-"""A stand-in for the workers service in the monolith's tests (M3.2).
+"""A stand-in for the workers service in the jobs tests (M3.2).
 
 The trades, worker profiles and portfolio posts live in the workers service now, so the
 tests here cannot create them in a database. This module keeps them in memory and answers the

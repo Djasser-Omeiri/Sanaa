@@ -1,4 +1,4 @@
-"""M3.1: the monolith accepts the auth service's tokens alone, with the public key.
+"""M3.1: jobs accepts the auth service's tokens alone, with the public key.
 
 No users table, no call to auth: JWTStatelessUserAuthentication builds the user from the
 token, and sanaa_common.authentication.TokenUser gives its id back as a number.

@@ -5,7 +5,7 @@ import environ
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 env = environ.Env()
-# the .env file is at the repository root, two levels above services/monolith (M2.1)
+# the .env file is at the repository root, two levels above services/jobs (M2.1)
 environ.Env.read_env(BASE_DIR.parent.parent / ".env")
 
 
@@ -133,7 +133,7 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 MEDIA_URL = "media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = env.path("MEDIA_ROOT", default=BASE_DIR / "media")
 
 REST_FRAMEWORK = {
     # M3.1: the user comes from the token alone (no users table here); auth signs the tokens.

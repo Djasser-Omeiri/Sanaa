@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "event application.confirmed (published by jobs)",
+  "description": "The client chose this worker (confirm_worker). Tells the worker. Only ids and small facts, never personal details. This is the data part; the envelope comes with the outbox (M4.1).",
+  "type": "object",
+  "properties": {
+    "request_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "client_user_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "worker_user_id": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "required": [
+    "request_id",
+    "client_user_id",
+    "worker_user_id"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "request_id": 12,
+      "client_user_id": 2,
+      "worker_user_id": 3
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GET /internal/users?ids= (auth)",
+  "description": "One item per known user among the ids; unknown ids are left out. Called by jobs (get_users, get_user) and by workers (get_user_names).",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "full_name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "phone": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "full_name",
+      "phone"
+    ],
+    "additionalProperties": false
+  },
+  "examples": [
+    [
+      {
+        "id": 3,
+        "full_name": "Karim Mansouri",
+        "phone": "0555100011"
+      },
+      {
+        "id": 8,
+        "full_name": "Sara Haddad",
+        "phone": null
+      }
+    ]
+  ]
+}

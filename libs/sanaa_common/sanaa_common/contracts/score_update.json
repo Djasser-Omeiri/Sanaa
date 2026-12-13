@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "POST /internal/workers/{user_id}/score-update (workers, temporary)",
+  "description": "Request body {\"rating\": 1..5}; the answer is the new score. Called by jobs (update_worker_score) until M4.6 replaces it with review.created.",
+  "type": "object",
+  "properties": {
+    "score": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "review_count": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "required": [
+    "score",
+    "review_count"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "score": 4.0,
+      "review_count": 3
+    }
+  ]
+}

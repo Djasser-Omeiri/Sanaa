@@ -146,6 +146,7 @@ only when that part changes:
 |---|---|---|
 | `ci-jobs.yml` | `services/jobs/`, `libs/sanaa_common/`, the CI files | ruff, black, import-linter, migrations, pytest (PostgreSQL 16), OpenAPI schema |
 | `ci-auth.yml` | `services/auth/`, `libs/sanaa_common/`, the CI files | the same checks, for the auth service |
+| `ci-workers.yml` | `services/workers/`, `libs/sanaa_common/`, the CI files | the same checks, for the workers service |
 | `ci-frontend.yml` | `frontend/`, the CI files | `npm ci`, `npm run lint`, `npm run build` |
 
 The Python checks live in `python-service.yml`. When a service appears (notifications), copy
@@ -156,6 +157,29 @@ When nothing of a part changed, its `checks` job is skipped, and GitHub counts a
 job as passed. So `main` can require the checks of every part: `jobs / checks`, `auth / checks`,
 `workers / checks` and
 `checks` (frontend), plus one line per new service.
+
+### Contracts between services (M3.5)
+Every answer of an internal endpoint, and every event, has a JSON Schema in
+`libs/sanaa_common/sanaa_common/contracts/` (`events/` for the five events of section 5). They
+ship with the library: `from sanaa_common import contracts`.
+
+| Contract | Endpoint or event | Provider test | Consumer test |
+|---|---|---|---|
+| `users` | `GET /internal/users` (auth) | `services/auth/apps/accounts/tests/test_contracts.py` | jobs `apps/jobs/tests/test_contracts.py`, workers `tests/test_contracts_consumer.py` |
+| `trades_exists`, `can_apply`, `search_area`, `profiles`, `profile_user`, `score_update` (+ `score_update_request`) | the internal endpoints of workers | `services/workers/tests/test_contracts.py` | jobs `apps/jobs/tests/test_contracts.py` |
+| `events/<name>.json` | the five events published by jobs | the `published` fixture of `services/jobs/conftest.py` checks every event a test publishes | the notification service (M4.2) |
+
+- The **provider** test calls its real endpoint and validates the answer with
+  `contracts.validate(name, data)`.
+- The **consumer** test takes the examples written in the schema (`contracts.examples(name)`),
+  plays them behind the real HTTP layer and checks the plain data its client function returns.
+- The in-memory fakes of the tests (`tests/fake_auth.py`, `tests/fake_workers.py`) are checked
+  against the same schemas, so the other tests never run on a wrong answer.
+
+**To change a contract, change the schema first, in its own pull request.** A renamed, removed
+or new field (the schemas refuse unknown fields) then fails the provider test and the
+consumer test, and the provider and the consumers are updated in the next pull requests. Never
+change an endpoint or a client without its schema.
 
 ## Architecture
 The auth service (`services/auth`, app `accounts`) owns the users, the roles and the tokens.

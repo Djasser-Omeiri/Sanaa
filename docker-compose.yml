@@ -1,6 +1,6 @@
 # The local stack (task M2.3): the auth service (M3.1), the workers service (M3.2), jobs
-# (M3.3) and its outbox relay (M4.1), one database per service, RabbitMQ, Consul and Traefik,
-# all on one machine.
+# (M3.3) and its outbox relay (M4.1), the notifications service and its consumer (M4.2), one
+# database per service, RabbitMQ, Consul and Traefik, all on one machine.
 # Start everything with: docker compose up --build
 # Every value comes from .env (copy .env.example); nothing secret is written here.
 # Image versions are pinned (never "latest"); Traefik must stay on version 3.
@@ -59,6 +59,57 @@ services:
     restart: unless-stopped
     depends_on:
       jobs: # jobs migrates jobs-db (the outbox table) when it starts
+        condition: service_healthy
+    networks: [sanaa]
+
+  # The notifications service (M4.2): the reader of the job events and the notification API.
+  # gunicorn with the prod settings, like the other services; it migrates notifications-db at
+  # start. The API itself never talks to RabbitMQ: only the consumer below does.
+  notifications:
+    build:
+      context: .
+      dockerfile: services/notifications/Dockerfile
+    command: >-
+      sh -c "python manage.py migrate --noinput &&
+      exec gunicorn config.wsgi:application --bind 0.0.0.0:8004 --workers 3"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://notifications:${NOTIFICATIONS_DB_PASSWORD}@notifications-db:5432/notifications
+      ALLOWED_HOSTS: localhost,127.0.0.1,notifications # the name the other containers use
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key # verifies the tokens of auth (M4.3)
+    secrets: [jwt_public_key] # only the public key: notifications can verify, never sign
+    ports:
+      - "8004:8004"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8004/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    depends_on:
+      notifications-db:
+        condition: service_healthy
+    networks: [sanaa]
+
+  # The consumer of notifications.q (M4.2): the same image as notifications, running
+  # consume_events. It saves one notification per user and event, acknowledges after the
+  # database commit, and ignores a repeated event_id. It reconnects by itself when RabbitMQ or
+  # the database drops the connection; docker compose stop sends SIGTERM for a clean stop.
+  notifications-consumer:
+    build:
+      context: .
+      dockerfile: services/notifications/Dockerfile
+    command: ["python", "manage.py", "consume_events"]
+    env_file: .env # RABBITMQ_URL
+    environment:
+      DATABASE_URL: postgres://notifications:${NOTIFICATIONS_DB_PASSWORD}@notifications-db:5432/notifications
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key # the prod settings need it to start
+    secrets: [jwt_public_key]
+    restart: unless-stopped
+    depends_on:
+      notifications: # notifications migrates notifications-db when it starts
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     networks: [sanaa]
 

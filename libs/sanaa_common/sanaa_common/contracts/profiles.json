@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GET /internal/workers/profiles?ids= (workers)",
+  "description": "One item per worker among the user ids that has a profile, with the approved portfolio posts and their signed photo links. Called by jobs (get_profiles).",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "user_id": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "profile_id": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "bio": {
+        "type": "string"
+      },
+      "trades": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "portfolio": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "title": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "photos": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "image_url": {
+                    "type": "string",
+                    "pattern": "^/api/v1/photos/post/"
+                  }
+                },
+                "required": [
+                  "id",
+                  "image_url"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "id",
+            "title",
+            "description",
+            "photos"
+          ],
+          "additionalProperties": false
+        },
+        "description": "approved posts only"
+      },
+      "score": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "minimum": 1,
+        "maximum": 5,
+        "description": "null while the worker has no review"
+      },
+      "review_count": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "required": [
+      "user_id",
+      "profile_id",
+      "bio",
+      "trades",
+      "portfolio",
+      "score",
+      "review_count"
+    ],
+    "additionalProperties": false
+  },
+  "examples": [
+    [
+      {
+        "user_id": 3,
+        "profile_id": 1,
+        "bio": "I repair pipes.",
+        "trades": [
+          "Plumber"
+        ],
+        "portfolio": [
+          {
+            "id": 4,
+            "title": "Bathroom pipes",
+            "description": "Fixed a leaking pipe.",
+            "photos": [
+              {
+                "id": 7,
+                "image_url": "/api/v1/photos/post/Nw:1tXbZq:abc"
+              }
+            ]
+          }
+        ],
+        "score": 4.5,
+        "review_count": 2
+      },
+      {
+        "user_id": 9,
+        "profile_id": 2,
+        "bio": "",
+        "trades": [
+          "Painter",
+          "Mason"
+        ],
+        "portfolio": [],
+        "score": null,
+        "review_count": 0
+      }
+    ]
+  ]
+}

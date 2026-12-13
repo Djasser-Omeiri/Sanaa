@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sanaa-common"
-version = "0.1.0"
-description = "The code shared by the SANAA services: errors, permissions, pagination, photo links, health, request id, calls between services and test tokens."
+version = "0.3.0"
+description = "The code shared by the SANAA services: errors, permissions, pagination, photo links, health, request id, calls between services, test tokens and the contracts between services."
 requires-python = ">=3.12"
 dependencies = [
     "Django>=6.0",
@@ -14,6 +14,7 @@ dependencies = [
     "pillow>=11.0",
     "requests>=2.32",
     "PyJWT[crypto]>=2.9",
+    "jsonschema>=4.23",  # the contracts between services (M3.5)
 ]
 
 [project.optional-dependencies]
@@ -21,7 +22,11 @@ dependencies = [
 test = ["pytest>=8", "pytest-django>=4.9", "djangorestframework-simplejwt>=5.3"]
 
 [tool.setuptools]
-packages = ["sanaa_common"]
+packages = ["sanaa_common", "sanaa_common.contracts"]
+
+[tool.setuptools.package-data]
+# The contracts (M3.5) are JSON files: they must ship with the installed library.
+"sanaa_common.contracts" = ["*.json", "events/*.json"]
 
 [tool.black]
 line-length = 100

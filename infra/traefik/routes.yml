@@ -1,17 +1,64 @@
-# Traefik dynamic configuration (task M2.3): static path routes.
-# Every /api/v1 path goes to the monolith ("backend" container). There is no /media route:
-# photos come through /api/v1/photos/... (GP task A3.2). Any other path, such as /internal,
-# matches no router and gets a 404. Task M5.2 replaces this file with the Consul catalog.
+# Traefik dynamic configuration (tasks M2.3, M3.1, M3.2 and M3.3): static path routes.
+# /api/v1/auth/* and /api/v1/me go to auth (M3.1); /api/v1/trades, /api/v1/workers/...
+# (except the reviews of a worker), /api/v1/staff/posts/... and /api/v1/photos/post/... go
+# to workers (M3.2); /api/v1/requests/..., /api/v1/applications/mine,
+# /api/v1/staff/requests/..., /api/v1/workers/{id}/reviews and /api/v1/photos/request/...
+# go to jobs (M3.3). Any other path, such as /internal, matches no router and gets a 404:
+# there is no catch-all since M3.3. There is no /media route either: photos come through
+# /api/v1/photos/... (GP task A3.2).
+# Task M5.2 replaces this file with the Consul catalog.
 
 http:
   routers:
-    api:
+    auth:
       entryPoints: [web]
-      rule: "PathPrefix(`/api/v1`)"
-      service: backend
+      # "/api/v1/me" exactly, so a later path such as /api/v1/messages never goes to auth.
+      rule: "PathPrefix(`/api/v1/auth/`) || Path(`/api/v1/me`)"
+      priority: 100
+      service: auth
+
+    # The reviews of a worker stay with the reviews in jobs (M3.3), so this rule has a
+    # higher priority than the workers rule below.
+    worker-reviews:
+      entryPoints: [web]
+      rule: "PathRegexp(`^/api/v1/workers/[0-9]+/reviews/?$`)"
+      priority: 300
+      service: jobs
+
+    jobs:
+      entryPoints: [web]
+      # Exact paths or a "/" after them, so /api/v1/requestsX never matches.
+      rule: >-
+        Path(`/api/v1/requests`) || PathPrefix(`/api/v1/requests/`) ||
+        Path(`/api/v1/applications/mine`) ||
+        Path(`/api/v1/staff/requests`) || PathPrefix(`/api/v1/staff/requests/`) ||
+        PathPrefix(`/api/v1/photos/request/`)
+      priority: 250
+      service: jobs
+
+    workers:
+      entryPoints: [web]
+      # Exact paths or a "/" after them, so /api/v1/tradesX or /api/v1/workersX never match.
+      rule: >-
+        Path(`/api/v1/trades`) ||
+        Path(`/api/v1/workers`) || PathPrefix(`/api/v1/workers/`) ||
+        Path(`/api/v1/staff/posts`) || PathPrefix(`/api/v1/staff/posts/`) ||
+        PathPrefix(`/api/v1/photos/post/`)
+      priority: 200
+      service: workers
 
   services:
-    backend:
+    auth:
       loadBalancer:
         servers:
-          - url: "http://backend:8080"
+          - url: "http://auth:8001"
+
+    workers:
+      loadBalancer:
+        servers:
+          - url: "http://workers:8002"
+
+    jobs:
+      loadBalancer:
+        servers:
+          - url: "http://jobs:8003"

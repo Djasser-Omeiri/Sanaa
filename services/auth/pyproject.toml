@@ -1,0 +1,37 @@
+[tool.black]
+line-length = 100
+
+[tool.ruff]
+line-length = 100
+exclude = ["migrations"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"config/settings/*.py" = ["F403", "F401", "F405"]
+
+[tool.pytest.ini_options]
+# --ds wins over the DJANGO_SETTINGS_MODULE of the container (prod), so tests always use the
+# test settings and the public test keys, also with "docker compose exec auth python -m pytest".
+addopts = "--ds=config.settings.test"
+python_files = ["test_*.py"]
+
+[tool.importlinter]
+# M3.4: the contracts of the auth service only. Its code tree holds only its own apps
+# (accounts) and sanaa_common, so it can import nothing else of the project; an import of
+# another service's app is caught by scripts/check_boundaries.py, which CI runs too.
+root_packages = ["apps", "sanaa_common"]
+
+[[tool.importlinter.contracts]]
+name = "sanaa_common never imports a module of a service"
+type = "forbidden"
+source_modules = ["sanaa_common"]
+forbidden_modules = ["apps"]
+
+[[tool.importlinter.contracts]]
+# auth owns the users and calls no other service: the others call it (/internal/users).
+name = "auth calls no other service"
+type = "forbidden"
+source_modules = ["apps.accounts"]
+forbidden_modules = ["sanaa_common.calls"]

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GET /internal/trades/exists?ids= (workers)",
+  "description": "The ids among the asked ones that are real trades. Called by jobs (existing_trade_ids).",
+  "type": "object",
+  "properties": {
+    "existing": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "existing"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "existing": [
+        2,
+        5
+      ]
+    }
+  ]
+}

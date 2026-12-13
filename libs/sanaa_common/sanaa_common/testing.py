@@ -63,6 +63,7 @@ nwIDAQAB
 
 TEST_SIMPLE_JWT = {
     "ALGORITHM": "RS256",
+    "TOKEN_USER_CLASS": "sanaa_common.authentication.TokenUser",
     "SIGNING_KEY": TEST_PRIVATE_KEY,
     "VERIFYING_KEY": TEST_PUBLIC_KEY,
 }
@@ -82,7 +83,7 @@ def make_token(
         "exp": now + lifetime,
         "iat": now,
         "jti": uuid.uuid4().hex,
-        "user_id": user_id,
+        "user_id": str(user_id),  # as the auth service writes it (SimpleJWT stores text)
         "roles": list(roles),
     }
     return jwt.encode(claims, TEST_PRIVATE_KEY, algorithm="RS256")

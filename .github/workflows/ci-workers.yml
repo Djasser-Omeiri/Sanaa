@@ -1,0 +1,21 @@
+# M3.2: checks of services/workers (the same steps as every Python service, in python-service.yml).
+name: CI workers
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-workers-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  workers:
+    uses: ./.github/workflows/python-service.yml
+    with:
+      service: workers

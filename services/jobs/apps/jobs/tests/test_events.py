@@ -217,3 +217,43 @@ def test_publish_writes_one_log_line(caplog):
 def test_publish_refuses_an_unknown_event():
     with pytest.raises(ValueError):
         events.publish("request.exploded", {})
+
+
+# ---- M3.5: the events follow their contracts (libs/sanaa_common/.../contracts/events) ----
+def test_every_event_name_has_a_contract():
+    from sanaa_common import contracts
+
+    assert set(events.EVENT_NAMES) == set(contracts.EVENTS)
+
+
+def test_the_whole_story_publishes_events_that_follow_their_contracts(
+    open_request,
+    client_auth,
+    approved_worker,
+    other_worker_auth,
+    trade_id,
+    published,
+    django_capture_on_commit_callbacks,
+):
+    """The published fixture validates each event: the four of jobs go through it here, and
+    review.created in apps/reviews/tests/test_events.py."""
+    give_profile(other_worker_auth, trade_id)
+    with django_capture_on_commit_callbacks(execute=True):
+        chosen = apply(open_request, approved_worker)
+        apply(open_request, other_worker_auth)
+        confirm(open_request, chosen, client_auth)
+        complete(open_request, client_auth)
+    assert {name for name, _ in published} == {
+        "application.created",
+        "application.confirmed",
+        "application.not_selected",
+        "request.completed",
+    }
+
+
+def test_an_event_that_breaks_its_contract_fails_the_publisher_test(published):
+    """A renamed field would be caught: the published fixture validates the data."""
+    from jsonschema import ValidationError
+
+    with pytest.raises(ValidationError):
+        events.publish("request.completed", {"request": 1, "worker_user_id": 2})

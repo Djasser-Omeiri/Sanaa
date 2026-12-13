@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GET /internal/workers/profiles/{profile_id}/user (workers)",
+  "description": "The user id of a worker profile; 404 when the profile does not exist. Called by jobs (get_user_id_for_profile).",
+  "type": "object",
+  "properties": {
+    "user_id": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "required": [
+    "user_id"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "user_id": 3
+    }
+  ]
+}

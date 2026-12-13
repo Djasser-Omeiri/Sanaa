@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GET /internal/workers/{user_id}/search-area (workers)",
+  "description": "The trades, base position and radius of a worker; 404 without a profile. Decimals and the radius come as strings. Called by jobs (get_search_area).",
+  "type": "object",
+  "properties": {
+    "trade_ids": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "latitude": {
+      "type": "string",
+      "pattern": "^-?\\d+(\\.\\d+)?$",
+      "description": "a decimal number written as text, so no precision is lost"
+    },
+    "longitude": {
+      "type": "string",
+      "pattern": "^-?\\d+(\\.\\d+)?$",
+      "description": "a decimal number written as text, so no precision is lost"
+    },
+    "radius_km": {
+      "type": "string",
+      "pattern": "^\\d+$"
+    }
+  },
+  "required": [
+    "trade_ids",
+    "latitude",
+    "longitude",
+    "radius_km"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "trade_ids": [
+        5
+      ],
+      "latitude": "36.753800",
+      "longitude": "3.058900",
+      "radius_km": "20"
+    }
+  ]
+}

@@ -39,7 +39,7 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: >-
           .github/scripts/changed.sh
-          '^(services/${{ inputs.service }}/|libs/sanaa_common/|scripts/(check_boundaries\.py$|tests/)|docker-compose\.yml$|infra/(compose|env)/|\.github/workflows/(ci-${{ inputs.service }}|python-service)\.yml$|\.github/scripts/)'
+          '^(services/${{ inputs.service }}/|libs/sanaa_common/|scripts/((check_boundaries|seed_demo)\.py$|tests/)|docker-compose\.yml$|infra/(compose|env)/|\.github/workflows/(ci-${{ inputs.service }}|python-service)\.yml$|\.github/scripts/)'
 
   checks:
     name: checks

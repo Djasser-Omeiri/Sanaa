@@ -30,9 +30,9 @@ notifications service is still to come.
 4. Make the token keys once (see "The RS256 keys" below): `python scripts/make_jwt_keys.py`
 5. `docker compose up --build` (from the repository root). Wait until `docker compose ps` shows
    every container healthy: each service migrates its own database at start.
-6. Accounts: register in the app (client or worker). For a staff account:
-   `docker compose exec auth python manage.py create_staff --phone 0555100000 --password "<a strong password>" --full-name "Demo Staff"`
-   (see "Demo accounts" below).
+6. Demo data: `python scripts/seed_demo.py` fills the empty stack through the API (see
+   "Demo accounts" below). Or register in the app, and make a staff account with
+   `docker compose exec auth python manage.py create_staff --phone ... --password "..." --full-name "..."`.
 7. API documentation: http://localhost:8001/api/docs/ (auth), http://localhost:8002/api/docs/
    (workers) and http://localhost:8003/api/docs/ (jobs)
 8. Frontend: `cd frontend`, then `npm install`, then create `frontend/.env.local` with
@@ -101,10 +101,26 @@ their own pair for the local stack; the servers get the team's pair from Djasser
 The tests never need them: they use the public test keys of `sanaa_common.testing`.
 
 ### Demo accounts
-The `seed_demo` command of the GP project is gone (M3.1): it wrote into several services'
-tables at once. `scripts/seed_demo.py` replaces it in M3.6, through the API. Until then,
-register clients and workers in the app, and make staff accounts with `create_staff` (step 6
-above). There is no admin page: other changes to users are made from the terminal (see
+`python scripts/seed_demo.py` (task M3.6), from the repository root while the stack runs, fills
+an empty stack through the public API, like the React app: it runs `create_staff` on auth, then
+registers the accounts, creates the worker profiles and the portfolio posts (approved by the
+staff), and seven requests in every state. Running it twice changes nothing. It needs only
+Python (no virtual environment). Another address: `--api http://<server>/api/v1`.
+
+The password of every account is `Demo-Pass-2026`.
+
+| Role | Phone | Name |
+|---|---|---|
+| staff | 0555100000 | Demo Staff |
+| client | 0555100001 | Amine Benali |
+| client | 0555100002 | Lydia Hamidi |
+| worker | 0555100011 | Karim Mansouri (plumber, score 4.5) |
+| worker | 0555100012 | Yacine Boudiaf (electrician) |
+| worker | 0555100013 | Samir Ouali (plumber, score 3.0) |
+
+The requests: one open, one open with two applicants, one with a confirmed worker, three
+completed and reviewed, and one still waiting for the staff (request moderation).
+There is no admin page: other changes to users are made from the terminal (see
 `services/auth/README.md`).
 
 **After pulling M3.1**, the old users of the monolith's database are not moved to auth: start
@@ -227,7 +243,8 @@ per server in `infra/compose/` (task M6.2).
     libs/                    sanaa_common, the code shared by the services (M2.2)
     infra/                   traefik/, rabbitmq/, compose/ (one file per server), env/ (*.env.example),
                              keys/ (the token keys, never committed)
-    scripts/                 make_jwt_keys.py (M3.1), seed_demo.py and smoke.py (M3.6, M7.2)
+    scripts/                 make_jwt_keys.py (M3.1), check_boundaries.py (M3.4), seed_demo.py (M3.6),
+                             smoke.py (M7.2)
     frontend/                React app (Vite)
     deploy/                  Caddyfile of the GP reverse proxy (removed when Traefik takes over)
     docs/                    project documents, servers.md, proof of the deployment

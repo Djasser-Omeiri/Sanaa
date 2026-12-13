@@ -5,7 +5,7 @@ reviews of workers. Its data lives only here, in its own database. It verifies t
 auth alone, with the public key; it asks auth for names and phones and workers for trades,
 profiles, the search area and the temporary score update.
 
-**Owner:** Kamel (task M3.3).
+**Owner:** Kamel (task M3.3); the outbox: Sami (task M4.1).
 
 | | |
 |---|---|
@@ -22,6 +22,43 @@ profiles, the search area and the temporary score update.
 trades, can-apply, the search area, profiles, the profile owner and the temporary score update.
 A call has a timeout of 1 second to connect and 3 seconds to read, a write is never retried,
 and a service that does not answer makes the page answer 503 with a message (M1.3, M3.3).
+
+## Events: the outbox (M4.1)
+
+jobs announces five events (`apps/jobs/events.py`, section 5 of the plan): `application.created`,
+`application.confirmed`, `application.not_selected`, `request.completed` and `review.created`.
+
+1. The service function calls `events.publish(name, data)` **inside its `transaction.atomic`**.
+   `publish` checks `data` against the event's contract (M3.5) and writes one row in the
+   `OutboxEvent` table (`jobs_outboxevent`). The row is saved with the change or rolled back
+   with it, so a refused action announces nothing.
+2. The `outbox` container (same image, `python manage.py publish_outbox`, `apps/jobs/outbox.py`)
+   reads the unsent rows every second, in id order, 50 at a time. It publishes each one to the
+   topic exchange `sanaa.events` with the event name as routing key, as a persistent message,
+   waits for RabbitMQ's confirmation, then sets `sent_at`.
+3. If RabbitMQ (or the database) fails, it logs the error, waits 2 seconds, reconnects and
+   tries again; the rows stay unsent. `docker compose stop outbox` (SIGTERM) stops it after the
+   event in progress.
+
+The message (the envelope of section 5):
+
+```json
+{"event_id": "<uuid>", "name": "application.created", "version": 1,
+ "occurred_at": "2026-12-13T21:40:00.123456+00:00",
+ "data": {"request_id": 4, "client_user_id": 2, "worker_user_id": 5}}
+```
+
+A crash between the publish and `sent_at` sends the same event twice: delivery is "at least
+once", and the consumers (M4.2, M4.6) ignore an `event_id` they already have. The messages are
+published with `mandatory`: if no queue is bound to an event, RabbitMQ refuses it and the row
+waits, instead of the event being lost.
+
+```
+docker compose logs -f outbox                                  # "sent event ..." lines
+docker compose exec jobs python manage.py publish_outbox --once # send what waits, then exit
+docker compose exec jobs python manage.py purge_outbox          # delete rows sent > 7 days ago
+docker compose exec jobs-db psql -U jobs -d jobs -c "select id, name, sent_at from jobs_outboxevent order by id"
+```
 
 ## Commands
 

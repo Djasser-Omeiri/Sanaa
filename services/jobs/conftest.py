@@ -7,29 +7,41 @@ def api_client():
     return APIClient()
 
 
-@pytest.fixture
-def published(monkeypatch):
-    """Records every event that jobs publishes (M1.3), as a list of (name, data).
+class Outbox:
+    """The events saved in the outbox, as a list of (name, data) in the order they were saved.
 
-    Each event is also checked against its contract (M3.5), so a test fails as soon as an
-    event carries a field the consumers do not expect. Events go out only when the
-    transaction commits: use it with
-    django_capture_on_commit_callbacks(execute=True) to run the commit callbacks in a test.
+    It reads the OutboxEvent rows each time, so a rolled-back action shows nothing. Since M4.1
+    events.publish itself checks each event against its contract (M3.5).
     """
-    from sanaa_common import contracts
 
-    from apps.jobs import events
+    def rows(self) -> list[tuple[str, dict]]:
+        from apps.jobs.models import OutboxEvent
 
-    calls: list[tuple[str, dict]] = []
+        return [(event.name, event.data) for event in OutboxEvent.objects.order_by("id")]
 
-    def publish(name, data):
-        # M3.5: every event published in a test must follow its contract
-        # (libs/sanaa_common/sanaa_common/contracts/events/<name>.json).
-        contracts.validate_event(name, data)
-        calls.append((name, data))
+    def clear(self) -> None:
+        """Forget the events of the set-up, so a test checks only those of its own step."""
+        from apps.jobs.models import OutboxEvent
 
-    monkeypatch.setattr(events, "publish", publish)
-    return calls
+        OutboxEvent.objects.all().delete()
+
+    def __iter__(self):
+        return iter(self.rows())
+
+    def __len__(self):
+        return len(self.rows())
+
+    def __eq__(self, other):
+        return self.rows() == list(other)
+
+    def __repr__(self):
+        return repr(self.rows())
+
+
+@pytest.fixture
+def published(db):
+    """The events that jobs published (M1.3), read from the outbox (M4.1)."""
+    return Outbox()
 
 
 @pytest.fixture(autouse=True)

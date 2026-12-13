@@ -216,14 +216,15 @@ class WorkerRequestDetailSerializer(serializers.Serializer):
 
 class RequestDetailApi(APIView):
     """GET requests/{request_id}: the owner sees everything, a worker sees the general area.
-    PATCH requests/{request_id}: the owner edits a pending or rejected request (moderation)."""
+    PATCH requests/{request_id}: the owner edits a pending or rejected request (moderation).
+    DELETE requests/{request_id}: the owner deletes it while nobody has applied (M3.8)."""
 
     # GET: any logged-in user, who may see what is decided in services.get_request_detail.
-    # PATCH: clients only; services.update_request checks that it is their request.
+    # PATCH and DELETE: clients only; the service checks that it is their request.
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_permissions(self):
-        if self.request.method == "PATCH":
+        if self.request.method in ("PATCH", "DELETE"):
             return [IsClient()]
         return [IsAuthenticated()]
 
@@ -273,6 +274,17 @@ class RequestDetailApi(APIView):
             request_id=request_id, user_id=request.user.id, roles=["client"]
         )
         return Response(OwnerRequestDetailSerializer(detail).data)
+
+    @extend_schema(
+        responses={204: None},
+        description=(
+            "Delete your own request and its photos while nobody has applied to it (M3.8). "
+            "409 when a worker applied, 404 for a request that is not yours."
+        ),
+    )
+    def delete(self, request, request_id: int):
+        services.delete_request(request_id=request_id, client_user_id=request.user.id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class ApplyApi(APIView):

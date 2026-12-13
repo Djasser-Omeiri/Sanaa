@@ -77,21 +77,20 @@ The project architecture separates the platform into the four services identifie
 
 ## 7. Why SANAA uses microservices
 
-The WAMS architecture describes the following reasons and mechanisms:
+SANAA uses microservices for three main reasons:
 
-- **Separate service responsibilities:** the application is divided into Auth, Workers, Jobs and Notifications, with each service owning its data.
-- **Independent scaling:** Workers can run in two instances behind Traefik, as specified in the architecture task document.
-- **Asynchronous events:** Jobs publishes job and review events through an outbox and RabbitMQ. Notifications consumes job and review events; Workers consumes `review.created` to update the worker score.
-- **Immediate internal communication:** the Jobs service uses a direct internal HTTP call to Workers when it needs an immediate eligibility/trade answer for an application.
-- **Authentication:** Auth signs JWTs with RS256. Other services verify them using the public key.
+- **Independent scalability:** The platform handles many more read operations (such as search and nearby worker discovery) than write operations. Separating services allows workers and jobs to scale independently according to their workloads.
 
+- **Asynchronous notifications:** Notifications are handled through events, ensuring that sending notifications never slows down a user's request.
+
+- **Centralized authentication:** Authentication is handled by a separate Auth service. It signs JWT tokens, allowing every service to trust and verify the same signed token using the public key.
 ## 8. System architecture
 
-The diagram below is the architecture image supplied for this document. It shows the React browser application, Traefik, the four services, their databases, RabbitMQ and Consul.
+The diagram below shows the SANAA architecture, including the React browser application, Traefik, the four services, their databases, RabbitMQ and Consul.
 
-![SANAA microservices architecture](diagrams/Architecture_Diagram-2026-12-12-180916.png)
+![SANAA microservices architecture](diagrams/architecture.png)
 
-*Figure 1. SANAA microservices architecture diagram supplied for M0.4.*
+*Figure 1. SANAA architecture.*
 
 ## 9. Service responsibilities and ports
 

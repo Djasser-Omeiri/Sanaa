@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GET /internal/workers/{user_id}/can-apply?trade_id= (workers)",
+  "description": "True when the worker has a profile that includes this trade. Called by jobs (can_apply_to_trade).",
+  "type": "object",
+  "properties": {
+    "allowed": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "allowed"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "allowed": true
+    },
+    {
+      "allowed": false
+    }
+  ]
+}

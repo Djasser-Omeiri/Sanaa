@@ -350,6 +350,15 @@ class WorkerPostApi(APIView):
         return Response(PortfolioPostOutputSerializer(post).data)
 
 
+class WorkerPostDetailApi(APIView):
+    permission_classes = [IsWorker]
+
+    @extend_schema(request=None, responses={204: None})
+    def delete(self, request, post_id: int):
+        services.delete_post(user_id=request.user.id, post_id=post_id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class StaffPostApi(APIView):
     permission_classes = [IsStaff]
 

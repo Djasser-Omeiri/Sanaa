@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "event review.created (published by jobs)",
+  "description": "The client reviewed the confirmed worker (reviews.create_review). Tells the worker; workers recomputes the score from the rating (M4.6). Only ids and small facts, never personal details. This is the data part; the envelope comes with the outbox (M4.1).",
+  "type": "object",
+  "properties": {
+    "review_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "request_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "worker_user_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "rating": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    }
+  },
+  "required": [
+    "review_id",
+    "request_id",
+    "worker_user_id",
+    "rating"
+  ],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "review_id": 5,
+      "request_id": 12,
+      "worker_user_id": 3,
+      "rating": 4
+    }
+  ]
+}

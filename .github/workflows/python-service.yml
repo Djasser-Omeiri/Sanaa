@@ -1,7 +1,8 @@
 # M2.4: the checks of one Python service. Each service has a small workflow
-# (ci-monolith.yml, later ci-auth.yml, ci-workers.yml...) that calls this one.
+# (ci-auth.yml, ci-workers.yml, ci-jobs.yml, later ci-notifications.yml) that calls this one.
 #
-# The checks run only when the service's folder, the shared library or the CI files change.
+# The checks run only when the service's folder, the shared library, the boundary check
+# (M3.4), the files that hold the database addresses or the CI files change.
 # Otherwise the "checks" job is skipped, and GitHub counts a skipped job as passed, so the
 # check can still be required on main.
 name: Python service checks
@@ -10,7 +11,7 @@ on:
   workflow_call:
     inputs:
       service:
-        description: folder name under services/ (monolith, auth, workers, jobs, notifications)
+        description: folder name under services/ (auth, workers, jobs, notifications)
         required: true
         type: string
       python-version:
@@ -38,7 +39,7 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: >-
           .github/scripts/changed.sh
-          '^(services/${{ inputs.service }}/|libs/sanaa_common/|\.github/workflows/(ci-${{ inputs.service }}|python-service)\.yml$|\.github/scripts/)'
+          '^(services/${{ inputs.service }}/|libs/sanaa_common/|scripts/((check_boundaries|seed_demo)\.py$|tests/)|docker-compose\.yml$|infra/(compose|env)/|\.github/workflows/(ci-${{ inputs.service }}|python-service)\.yml$|\.github/scripts/)'
 
   checks:
     name: checks
@@ -95,6 +96,13 @@ jobs:
 
       - name: import-linter (module and layer rules)
         run: lint-imports
+
+      - name: Service boundaries (M3.4)
+        # No import, table, migration or database of another service; showmigrations lists
+        # only this service's apps and Django's. Then the tests of the check itself.
+        run: |
+          python ../../scripts/check_boundaries.py --service ${{ inputs.service }} --migrations
+          python -m pytest -q -p no:django -p no:cacheprovider ../../scripts/tests
 
       - name: No missing migration
         run: python manage.py makemigrations --check --dry-run

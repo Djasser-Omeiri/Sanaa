@@ -8,6 +8,11 @@ urlpatterns = [
     path("workers", apis.WorkerSearchApi.as_view(), name="worker-search"),
     path("workers/me/profile", apis.WorkerProfileApi.as_view(), name="worker-profile"),
     path("workers/me/posts", apis.WorkerPostApi.as_view(), name="worker-posts"),
+    path(
+        "workers/me/posts/<int:post_id>",
+        apis.WorkerPostDetailApi.as_view(),
+        name="worker-post",
+    ),
     path("staff/posts", apis.StaffPostApi.as_view(), name="staff-posts"),
     path(
         "staff/posts/<int:post_id>/approve",

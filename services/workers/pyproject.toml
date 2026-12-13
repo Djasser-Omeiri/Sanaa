@@ -18,6 +18,9 @@ addopts = "--ds=config.settings.test"
 python_files = ["test_*.py"]
 
 [tool.importlinter]
+# M3.4: the contracts of the workers service only. Its code tree holds only its own apps
+# (workers) and sanaa_common, so it can import nothing else of the project; an import of
+# another service's app is caught by scripts/check_boundaries.py, which CI runs too.
 root_packages = ["apps", "sanaa_common"]
 
 [[tool.importlinter.contracts]]
@@ -27,7 +30,7 @@ source_modules = ["sanaa_common"]
 forbidden_modules = ["apps"]
 
 [[tool.importlinter.contracts]]
-# M1.2: workers reaches other services only through workers/clients.py (over HTTP).
+# workers reaches auth only through workers/clients.py, over HTTP (M1.2).
 name = "workers reaches other services only through workers.clients"
 type = "forbidden"
 source_modules = ["apps.workers"]

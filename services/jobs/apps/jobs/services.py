@@ -461,3 +461,31 @@ def reject_request(
 def list_requests_for_staff(*, status: str):
     """The moderation queue (pending) or the decided requests (approved, rejected)."""
     return selectors.list_requests_for_staff(status=status)
+
+
+# ---------------------------------------------------------------------------------------------
+# M3.8: the client deletes their own request while nobody has applied
+# ---------------------------------------------------------------------------------------------
+
+
+@transaction.atomic
+def delete_request(*, request_id: int, client_user_id: int) -> None:
+    """Delete a request of this client, with its photos, while nobody has applied to it.
+
+    Another client's request answers 404, as if it did not exist (no hint that it does). A
+    request with an application, or with a confirmed worker, gives 409: no worker loses a job
+    they applied to, so no event is needed. The request row is locked first, so a worker who
+    applies at the same moment either comes first (409 here) or finds no request (404).
+    """
+    job_request = selectors.get_request(request_id=request_id, for_update=True)
+    if job_request is None or job_request.client_user_id != client_user_id:
+        raise NotFound("Job request not found.")
+    if job_request.applications.exists():
+        raise Conflict(
+            "This request has applications and cannot be deleted. Workers applied to it."
+        )
+
+    # The files go only once the deletion is saved: if anything fails, the photos stay.
+    files = [photo.image for photo in job_request.photos.all()]
+    job_request.delete()  # its photos are deleted with it (ForeignKey CASCADE)
+    transaction.on_commit(lambda: [image.delete(save=False) for image in files])

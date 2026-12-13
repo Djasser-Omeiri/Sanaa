@@ -8,7 +8,7 @@ from PIL import Image
 from sanaa_common.exceptions import ApplicationError, Conflict, Forbidden, NotFound
 
 from apps.workers import selectors, services
-from apps.workers.models import PortfolioPost, Trade
+from apps.workers.models import PortfolioPost, PostPhoto, Trade
 from tests import fake_auth
 
 PASSWORD = "Str0ng-Pass-2026"
@@ -330,6 +330,53 @@ def test_replaced_photo_files_are_deleted_on_commit(media_root, django_capture_o
 
     storage = post.photos.model._meta.get_field("image").storage
     assert all(not storage.exists(name) for name in old_names)
+
+
+def test_delete_post_removes_the_post_and_its_photos_on_commit(
+    media_root, django_capture_on_commit_callbacks
+):
+    worker = make_user()
+    create_profile_for(worker)
+    post = services.create_post(
+        user_id=worker.id,
+        title="Old post",
+        description="To be deleted.",
+        photos=make_photos(),
+    )
+    photo_names = [photo.image.name for photo in post.photos.all()]
+
+    with django_capture_on_commit_callbacks(execute=True):
+        services.delete_post(user_id=worker.id, post_id=post.id)
+
+    assert not PortfolioPost.objects.filter(id=post.id).exists()
+    storage = PostPhoto._meta.get_field("image").storage
+    assert all(not storage.exists(name) for name in photo_names)
+
+
+def test_worker_cannot_delete_another_workers_post(media_root):
+    owner = make_user()
+    create_profile_for(owner)
+    post = services.create_post(
+        user_id=owner.id,
+        title="Owner post",
+        description="Owned by the first worker.",
+        photos=make_photos(),
+    )
+    other = make_user(phone="0555000002")
+    create_profile_for(other)
+
+    with pytest.raises(NotFound):
+        services.delete_post(user_id=other.id, post_id=post.id)
+
+    assert PortfolioPost.objects.filter(id=post.id).exists()
+
+
+def test_delete_missing_post_is_not_found(media_root):
+    worker = make_user()
+    create_profile_for(worker)
+
+    with pytest.raises(NotFound):
+        services.delete_post(user_id=worker.id, post_id=999999)
 
 
 def test_approve_pending_post(media_root):

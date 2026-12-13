@@ -1,5 +1,6 @@
 # The local stack (task M2.3): the auth service (M3.1), the workers service (M3.2), jobs
-# (M3.3), one database per service, RabbitMQ, Consul and Traefik, all on one machine.
+# (M3.3) and its outbox relay (M4.1), one database per service, RabbitMQ, Consul and Traefik,
+# all on one machine.
 # Start everything with: docker compose up --build
 # Every value comes from .env (copy .env.example); nothing secret is written here.
 # Image versions are pinned (never "latest"); Traefik must stay on version 3.
@@ -39,6 +40,25 @@ services:
       auth:
         condition: service_healthy
       workers:
+        condition: service_healthy
+    networks: [sanaa]
+
+  # The outbox relay of jobs (M4.1): the same image as jobs, running publish_outbox. It sends
+  # the events that jobs saved in jobs-db to RabbitMQ (exchange sanaa.events). jobs itself
+  # never talks to RabbitMQ: with RabbitMQ stopped, the API still works and the events wait.
+  outbox:
+    build:
+      context: .
+      dockerfile: services/jobs/Dockerfile
+    command: ["python", "manage.py", "publish_outbox"]
+    env_file: .env # RABBITMQ_URL
+    environment:
+      DATABASE_URL: postgres://jobs:${JOBS_DB_PASSWORD}@jobs-db:5432/jobs
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key # the prod settings need it to start
+    secrets: [jwt_public_key]
+    restart: unless-stopped
+    depends_on:
+      jobs: # jobs migrates jobs-db (the outbox table) when it starts
         condition: service_healthy
     networks: [sanaa]
 

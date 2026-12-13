@@ -158,6 +158,11 @@ SERVICE_URLS = {
     "workers": env("WORKERS_URL", default="http://localhost:8002"),  # M3.2
 }
 
+# RabbitMQ (M4.1): where the publish_outbox command sends the events, for example
+# amqp://sanaa:<password>@rabbitmq:5672/sanaa (the user and virtual host of M2.3). Only that
+# command uses it: the API itself never talks to RabbitMQ.
+RABBITMQ_URL = env("RABBITMQ_URL", default="")
+
 # Logging (M1.1): every line carries the request id set by sanaa_common.middleware.
 LOGGING = {
     "version": 1,
@@ -177,5 +182,10 @@ LOGGING = {
     },
     "root": {"handlers": ["console"], "level": env("LOG_LEVEL", default="INFO")},
     # Replace Django's own console handler, so its lines are not printed twice.
-    "loggers": {"django": {"handlers": ["console"], "level": "INFO", "propagate": False}},
+    "loggers": {
+        "django": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        # pika logs each step of a connection, and a traceback for each failed one (every 2 s
+        # while RabbitMQ is down). The outbox logs one line per failure itself (M4.1).
+        "pika": {"level": "CRITICAL"},
+    },
 }

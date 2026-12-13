@@ -56,6 +56,7 @@ to jobs (`infra/traefik/routes.yml`). Any other path gets a 404: there is no cat
 | `auth` | built from `services/auth` | http://localhost:8001 | the auth service (API docs: `/api/docs/`) |
 | `workers` | built from `services/workers` | http://localhost:8002 | the workers service (API docs: `/api/docs/`); portfolio photos in the `workers-media` volume |
 | `jobs` | built from `services/jobs` | http://localhost:8003 | the jobs service: requests, applications, reviews (API docs: `/api/docs/`); request photos in the `jobs-media` volume |
+| `outbox` | the `jobs` image | none (no port) | sends the events that jobs saved in `jobs-db` to RabbitMQ (`publish_outbox`, M4.1) |
 | `auth-db` | `postgres:16.16` | not published | the auth service's database (the only users table) |
 | `workers-db` | `postgres:16.16` | not published | the workers service's database (trades, profiles, posts) |
 | `jobs-db` | `postgres:16.16` | not published | the jobs service's database (requests, applications, reviews) |
@@ -67,6 +68,12 @@ fanout exchange `sanaa.dlx`, and the quorum queues `notifications.q`, `workers.q
 `dead.q`. They exist before any service runs, so an event published early waits in its
 queue.
 
+How jobs sends its events (M4.1, details in `services/jobs/README.md`): an action saves its
+event in the `jobs_outboxevent` table of `jobs-db`, in the same transaction as the change, and
+the `outbox` container sends the unsent rows to `sanaa.events`. If RabbitMQ is stopped, the
+site keeps working and the events wait; they go out when RabbitMQ is back. Follow it with
+`docker compose logs -f outbox`.
+
 The variables of `.env` (copy `.env.example`; never commit `.env`):
 
 | Variable | Used by | Meaning |
@@ -74,7 +81,7 @@ The variables of `.env` (copy `.env.example`; never commit `.env`):
 | `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS` | the services | Django settings (compose adds each service name to its hosts) |
 | `INTERNAL_SERVICE_TOKEN` | the services | secret for calls between services (M1.1) |
 | `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | rabbitmq | the RabbitMQ user (letters, digits, `-` and `_` only) |
-| `RABBITMQ_URL` | jobs, notifications (later) | `amqp://<user>:<password>@rabbitmq:5672/sanaa` |
+| `RABBITMQ_URL` | outbox (M4.1), notifications (later) | `amqp://<user>:<password>@rabbitmq:5672/sanaa` (the jobs API itself never uses it) |
 | `CONSUL_HOST` | the services (later) | where the services register and find each other |
 | `AUTH_URL` | workers, jobs | where they find auth outside Docker (compose sets `http://auth:8001`) |
 | `WORKERS_URL` | jobs | where jobs finds workers outside Docker (compose sets `http://workers:8002`) |

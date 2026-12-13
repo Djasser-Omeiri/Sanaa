@@ -11,13 +11,24 @@ def api_client():
 def published(monkeypatch):
     """Records every event that jobs publishes (M1.3), as a list of (name, data).
 
-    Events go out only when the transaction commits: use it with
+    Each event is also checked against its contract (M3.5), so a test fails as soon as an
+    event carries a field the consumers do not expect. Events go out only when the
+    transaction commits: use it with
     django_capture_on_commit_callbacks(execute=True) to run the commit callbacks in a test.
     """
+    from sanaa_common import contracts
+
     from apps.jobs import events
 
     calls: list[tuple[str, dict]] = []
-    monkeypatch.setattr(events, "publish", lambda name, data: calls.append((name, data)))
+
+    def publish(name, data):
+        # M3.5: every event published in a test must follow its contract
+        # (libs/sanaa_common/sanaa_common/contracts/events/<name>.json).
+        contracts.validate_event(name, data)
+        calls.append((name, data))
+
+    monkeypatch.setattr(events, "publish", publish)
     return calls
 
 

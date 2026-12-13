@@ -10,7 +10,7 @@ from django.utils import timezone
 from PIL import Image
 
 from apps.workers import services
-from apps.workers.models import PortfolioPost, Trade
+from apps.workers.models import PortfolioPost, PostPhoto, Trade
 from tests import fake_auth
 
 PASSWORD = "Str0ng-Pass-2026"
@@ -250,6 +250,98 @@ def test_update_missing_post_is_404(api_client, media_root):
         format="multipart",
     )
     assert updated.status_code == 404
+
+
+def test_worker_deletes_own_post_and_its_photos(
+    api_client, media_root, settings, django_capture_on_commit_callbacks
+):
+    worker = authenticate(api_client)
+    profile = create_profile(api_client)
+    post = create_post(api_client)
+    post_id = post.data["id"]
+    profile_id = profile.data["id"]
+    user_id = profile.data["user_id"]
+
+    authenticate_staff(api_client)
+    assert api_client.post(reverse("staff-post-approve", args=[post_id])).status_code == 200
+
+    authenticate(api_client, role="client", phone="0555000003")
+    assert [
+        item["id"]
+        for item in api_client.get(reverse("public-worker-posts", args=[profile_id])).data
+    ] == [post_id]
+    assert [
+        item["id"]
+        for item in api_client.get(reverse("public-worker-profile", args=[profile_id])).data[
+            "portfolio"
+        ]
+    ] == [post_id]
+
+    access, _ = fake_auth.issue_tokens(user=worker)
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+    photo_names = list(PortfolioPost.objects.get(id=post_id).photos.values_list("image", flat=True))
+    photo_links = [photo["image"] for photo in post.data["photos"]]
+    with django_capture_on_commit_callbacks(execute=True):
+        response = api_client.delete(reverse("worker-post", args=[post_id]))
+
+    assert response.status_code == 204
+    assert not PortfolioPost.objects.filter(id=post_id).exists()
+    storage = PostPhoto._meta.get_field("image").storage
+    assert all(not storage.exists(name) for name in photo_names)
+    assert api_client.get(reverse("worker-posts")).data["count"] == 0
+    assert all(api_client.get(link).status_code == 404 for link in photo_links)
+
+    authenticate(api_client, role="client", phone="0555000004")
+    assert api_client.get(reverse("public-worker-posts", args=[profile_id])).data == []
+    assert (
+        api_client.get(reverse("public-worker-profile", args=[profile_id])).data["portfolio"] == []
+    )
+
+    settings.INTERNAL_SERVICE_TOKEN = "test-service-token"
+    profiles = api_client.get(
+        "/internal/workers/profiles",
+        {"ids": str(user_id)},
+        HTTP_X_SERVICE_TOKEN="test-service-token",
+    )
+    assert profiles.status_code == 200
+    assert profiles.data[0]["portfolio"] == []
+
+
+def test_worker_cannot_delete_another_workers_post(api_client, media_root):
+    authenticate(api_client, phone="0555000001")
+    create_profile(api_client)
+    post = create_post(api_client)
+
+    authenticate(api_client, phone="0555000002")
+    create_profile(api_client)
+    response = api_client.delete(reverse("worker-post", args=[post.data["id"]]))
+
+    assert response.status_code == 404
+    assert PortfolioPost.objects.filter(id=post.data["id"]).exists()
+
+
+def test_client_cannot_delete_post(api_client, media_root):
+    authenticate(api_client)
+    create_profile(api_client)
+    post = create_post(api_client)
+
+    authenticate(api_client, role="client", phone="0555000003")
+    response = api_client.delete(reverse("worker-post", args=[post.data["id"]]))
+
+    assert response.status_code == 403
+    assert PortfolioPost.objects.filter(id=post.data["id"]).exists()
+
+
+def test_delete_post_requires_login(api_client, media_root):
+    authenticate(api_client)
+    create_profile(api_client)
+    post = create_post(api_client)
+    api_client.credentials()
+
+    response = api_client.delete(reverse("worker-post", args=[post.data["id"]]))
+
+    assert response.status_code == 401
+    assert PortfolioPost.objects.filter(id=post.data["id"]).exists()
 
 
 def test_post_list_is_paginated(api_client, media_root):

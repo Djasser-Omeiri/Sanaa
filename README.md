@@ -30,9 +30,9 @@ notifications service is still to come.
 4. Make the token keys once (see "The RS256 keys" below): `python scripts/make_jwt_keys.py`
 5. `docker compose up --build` (from the repository root). Wait until `docker compose ps` shows
    every container healthy: each service migrates its own database at start.
-6. Accounts: register in the app (client or worker). For a staff account:
-   `docker compose exec auth python manage.py create_staff --phone 0555100000 --password "<a strong password>" --full-name "Demo Staff"`
-   (see "Demo accounts" below).
+6. Demo data: `python scripts/seed_demo.py` fills the empty stack through the API (see
+   "Demo accounts" below). Or register in the app, and make a staff account with
+   `docker compose exec auth python manage.py create_staff --phone ... --password "..." --full-name "..."`.
 7. API documentation: http://localhost:8001/api/docs/ (auth), http://localhost:8002/api/docs/
    (workers) and http://localhost:8003/api/docs/ (jobs)
 8. Frontend: `cd frontend`, then `npm install`, then create `frontend/.env.local` with
@@ -101,10 +101,26 @@ their own pair for the local stack; the servers get the team's pair from Djasser
 The tests never need them: they use the public test keys of `sanaa_common.testing`.
 
 ### Demo accounts
-The `seed_demo` command of the GP project is gone (M3.1): it wrote into several services'
-tables at once. `scripts/seed_demo.py` replaces it in M3.6, through the API. Until then,
-register clients and workers in the app, and make staff accounts with `create_staff` (step 6
-above). There is no admin page: other changes to users are made from the terminal (see
+`python scripts/seed_demo.py` (task M3.6), from the repository root while the stack runs, fills
+an empty stack through the public API, like the React app: it runs `create_staff` on auth, then
+registers the accounts, creates the worker profiles and the portfolio posts (approved by the
+staff), and seven requests in every state. Running it twice changes nothing. It needs only
+Python (no virtual environment). Another address: `--api http://<server>/api/v1`.
+
+The password of every account is `Demo-Pass-2026`.
+
+| Role | Phone | Name |
+|---|---|---|
+| staff | 0555100000 | Demo Staff |
+| client | 0555100001 | Amine Benali |
+| client | 0555100002 | Lydia Hamidi |
+| worker | 0555100011 | Karim Mansouri (plumber, score 4.5) |
+| worker | 0555100012 | Yacine Boudiaf (electrician) |
+| worker | 0555100013 | Samir Ouali (plumber, score 3.0) |
+
+The requests: one open, one open with two applicants, one with a confirmed worker, three
+completed and reviewed, and one still waiting for the staff (request moderation).
+There is no admin page: other changes to users are made from the terminal (see
 `services/auth/README.md`).
 
 **After pulling M3.1**, the old users of the monolith's database are not moved to auth: start
@@ -127,6 +143,11 @@ repository root: `pip install -e libs/sanaa_common` (Docker does it by itself).
     lint-imports                 # the layer and module rules
     python manage.py makemigrations --check --dry-run
 
+The boundaries between the services (M3.4), from the repository root:
+
+    python scripts/check_boundaries.py               # imports, tables, migrations, databases
+    python scripts/check_boundaries.py --service jobs --migrations   # + showmigrations (needs the database)
+
 The shared library has its own tests, which need neither PostgreSQL nor a service. From
 `libs/sanaa_common`:
 
@@ -144,8 +165,9 @@ only when that part changes:
 
 | Workflow | Runs when this changes | Checks |
 |---|---|---|
-| `ci-jobs.yml` | `services/jobs/`, `libs/sanaa_common/`, the CI files | ruff, black, import-linter, migrations, pytest (PostgreSQL 16), OpenAPI schema |
-| `ci-auth.yml` | `services/auth/`, `libs/sanaa_common/`, the CI files | the same checks, for the auth service |
+| `ci-jobs.yml` | `services/jobs/`, `libs/sanaa_common/`, the boundary check, `docker-compose.yml`, the CI files | ruff, black, import-linter, service boundaries, migrations, pytest (PostgreSQL 16), OpenAPI schema |
+| `ci-auth.yml` | the same, for `services/auth/` | the same checks, for the auth service |
+| `ci-workers.yml` | the same, for `services/workers/` | the same checks, for the workers service |
 | `ci-frontend.yml` | `frontend/`, the CI files | `npm ci`, `npm run lint`, `npm run build` |
 
 The Python checks live in `python-service.yml`. When a service appears (notifications), copy
@@ -156,6 +178,29 @@ When nothing of a part changed, its `checks` job is skipped, and GitHub counts a
 job as passed. So `main` can require the checks of every part: `jobs / checks`, `auth / checks`,
 `workers / checks` and
 `checks` (frontend), plus one line per new service.
+
+### Contracts between services (M3.5)
+Every answer of an internal endpoint, and every event, has a JSON Schema in
+`libs/sanaa_common/sanaa_common/contracts/` (`events/` for the five events of section 5). They
+ship with the library: `from sanaa_common import contracts`.
+
+| Contract | Endpoint or event | Provider test | Consumer test |
+|---|---|---|---|
+| `users` | `GET /internal/users` (auth) | `services/auth/apps/accounts/tests/test_contracts.py` | jobs `apps/jobs/tests/test_contracts.py`, workers `tests/test_contracts_consumer.py` |
+| `trades_exists`, `can_apply`, `search_area`, `profiles`, `profile_user`, `score_update` (+ `score_update_request`) | the internal endpoints of workers | `services/workers/tests/test_contracts.py` | jobs `apps/jobs/tests/test_contracts.py` |
+| `events/<name>.json` | the five events published by jobs | the `published` fixture of `services/jobs/conftest.py` checks every event a test publishes | the notification service (M4.2) |
+
+- The **provider** test calls its real endpoint and validates the answer with
+  `contracts.validate(name, data)`.
+- The **consumer** test takes the examples written in the schema (`contracts.examples(name)`),
+  plays them behind the real HTTP layer and checks the plain data its client function returns.
+- The in-memory fakes of the tests (`tests/fake_auth.py`, `tests/fake_workers.py`) are checked
+  against the same schemas, so the other tests never run on a wrong answer.
+
+**To change a contract, change the schema first, in its own pull request.** A renamed, removed
+or new field (the schemas refuse unknown fields) then fails the provider test and the
+consumer test, and the provider and the consumers are updated in the next pull requests. Never
+change an endpoint or a client without its schema.
 
 ## Architecture
 The auth service (`services/auth`, app `accounts`) owns the users, the roles and the tokens.
@@ -173,6 +218,7 @@ the rest works.
 - Between modules: only through `services` and `selectors`, with plain ids (no foreign keys across modules, no imports of another module's models).
 - Module order: `reviews` can use `jobs`. `jobs` and `reviews` reach the other services only through `jobs.clients`, and `workers` only through `workers.clients`. `sanaa_common` (in `libs/`) never imports an app.
 - `import-linter` checks these rules in each service and must stay green.
+- `scripts/check_boundaries.py` (M3.4) checks that no service imports another service's app, points a ForeignKey, a table or a migration at another service, lists a foreign app in `INSTALLED_APPS` or reads another service's database. CI runs it for each service.
 - Errors are JSON `{"message": ...}` with 400, 403, 404 or 409.
 - The score of a worker is the average rating weighted by the number of reviews. Until M4.6 the review code calls the temporary internal endpoint `POST /internal/workers/{user_id}/score-update` of workers (M3.2); then the `review.created` event replaces it.
 
@@ -197,7 +243,8 @@ per server in `infra/compose/` (task M6.2).
     libs/                    sanaa_common, the code shared by the services (M2.2)
     infra/                   traefik/, rabbitmq/, compose/ (one file per server), env/ (*.env.example),
                              keys/ (the token keys, never committed)
-    scripts/                 make_jwt_keys.py (M3.1), seed_demo.py and smoke.py (M3.6, M7.2)
+    scripts/                 make_jwt_keys.py (M3.1), check_boundaries.py (M3.4), seed_demo.py (M3.6),
+                             smoke.py (M7.2)
     frontend/                React app (Vite)
     deploy/                  Caddyfile of the GP reverse proxy (removed when Traefik takes over)
     docs/                    project documents, servers.md, proof of the deployment

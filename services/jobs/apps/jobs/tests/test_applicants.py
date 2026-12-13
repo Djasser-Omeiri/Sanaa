@@ -87,6 +87,20 @@ def test_only_approved_posts_are_shown(open_request, client_auth, two_applicatio
     assert len(first.portfolio[0].photos) == 3
 
 
+def test_a_deleted_post_disappears_from_the_applicants(
+    open_request, client_auth, two_applications, portfolio
+):
+    before = services.list_applicants(
+        request_id=open_request.id, client_user_id=client_auth.user.id
+    )
+    assert [post.id for post in before[0].portfolio] == [portfolio["approved"].id]
+
+    fake_workers.delete_post(post_id=portfolio["approved"].id)
+
+    after = services.list_applicants(request_id=open_request.id, client_user_id=client_auth.user.id)
+    assert after[0].portfolio == []
+
+
 def test_request_without_applicants(open_request, client_auth):
     assert (
         services.list_applicants(request_id=open_request.id, client_user_id=client_auth.user.id)

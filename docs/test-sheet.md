@@ -16,17 +16,17 @@ Copy the empty table into a new file (or a sheet) for each run; keep this one cl
      `RABBITMQ_PASSWORD`. If `docker compose up` stops with "set ... in .env", a line is missing.
    - `docker compose up --build -d`, then `docker compose ps`: wait until every line shows
      **(healthy)**.
-   - Create the tables and the demo data:
-     `docker compose exec backend python manage.py migrate`, then
-     `docker compose exec backend python manage.py seed_demo`
+   - The services create their own tables when they start. Fill the demo data, from the
+     project root: `python scripts/seed_demo.py` (running it twice changes nothing).
    - Frontend: `cd frontend`, `npm install`, create `frontend/.env.local` with
      `VITE_API_URL=http://localhost/api/v1` (the API through Traefik, port 80) and
      `VITE_USE_MOCK_AUTH=false`, then `npm run dev` and open http://localhost:5173
-   - After the split (M3.6) and on the real servers (M6.4), start the stack as the README says;
-     the API address stays the address of Traefik.
+   - On the real servers (M6.4), start the stack as the README says and run
+     `python scripts/seed_demo.py --api http://<S1 address>/api/v1`; the API address stays the
+     address of Traefik.
 2. Use **two different browsers** (or one normal window and one private window), so two
    people can be logged in at the same time. Log out between roles in the same window.
-3. Demo accounts from `seed_demo` (password of every account: `Demo-Pass-2026`):
+3. Demo accounts from `scripts/seed_demo.py` (password of every account: `Demo-Pass-2026`):
 
    | Role | Phone | Name |
    |---|---|---|

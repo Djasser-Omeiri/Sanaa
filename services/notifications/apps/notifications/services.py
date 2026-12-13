@@ -17,7 +17,10 @@ from __future__ import annotations
 import uuid
 
 from django.db import transaction
+from django.utils import timezone
+from sanaa_common.exceptions import NotFound
 
+from . import selectors
 from .models import Notification, ProcessedEvent
 
 
@@ -69,3 +72,25 @@ def handle_event(event: dict) -> None:
     if not created:
         raise AlreadyProcessed(str(event_id))
     create_notifications(event["name"], event["data"])
+
+
+@transaction.atomic
+def mark_notification_read(*, notification_id: int, user_id: int) -> Notification:
+    """Mark one of the user's notifications as read once (M4.3)."""
+    notification = selectors.get_notification(
+        notification_id=notification_id, user_id=user_id, for_update=True
+    )
+    if notification is None:
+        raise NotFound("Notification not found.")
+    if notification.read_at is None:
+        notification.read_at = timezone.now()
+        notification.save(update_fields=["read_at"])
+    return notification
+
+
+@transaction.atomic
+def mark_all_notifications_read(*, user_id: int) -> int:
+    """Mark every unread notification of the user as read and return how many changed."""
+    return Notification.objects.filter(user_id=user_id, read_at__isnull=True).update(
+        read_at=timezone.now()
+    )

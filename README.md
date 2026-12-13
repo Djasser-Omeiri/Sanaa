@@ -35,7 +35,8 @@ service from `services/notifications` (M4.2).
    "Demo accounts" below). Or register in the app, and make a staff account with
    `docker compose exec auth python manage.py create_staff --phone ... --password "..." --full-name "..."`.
 7. API documentation: http://localhost:8001/api/docs/ (auth), http://localhost:8002/api/docs/
-   (workers) and http://localhost:8003/api/docs/ (jobs)
+   (workers), http://localhost:8003/api/docs/ (jobs) and http://localhost:8004/api/docs/
+   (notifications)
 8. Frontend: `cd frontend`, then `npm install`, then create `frontend/.env.local` with
    `VITE_API_URL=http://localhost/api/v1` (the API through Traefik) and `VITE_USE_MOCK_AUTH=false`,
    then `npm run dev` and open http://localhost:5173
@@ -44,9 +45,10 @@ service from `services/notifications` (M4.2).
 `docker compose up` starts the whole infrastructure of the microservices on one machine
 (task M2.3). Traefik sends `/api/v1/auth/*` and `/api/v1/me` to auth; `/api/v1/trades`,
 `/api/v1/workers/...` (except `/api/v1/workers/{id}/reviews`), `/api/v1/staff/posts/...` and
-`/api/v1/photos/post/...` to workers; and `/api/v1/requests/...`, `/api/v1/applications/mine`,
+`/api/v1/photos/post/...` to workers; `/api/v1/requests/...`, `/api/v1/applications/mine`,
 `/api/v1/staff/requests/...`, `/api/v1/workers/{id}/reviews` and `/api/v1/photos/request/...`
-to jobs (`infra/traefik/routes.yml`). Any other path gets a 404: there is no catch-all router.
+to jobs; and `/api/v1/notifications...` to notifications (`infra/traefik/routes.yml`). Any
+other path gets a 404: there is no catch-all router.
 
 | Container | Image (pinned) | Address on your PC | What |
 |---|---|---|---|
@@ -58,7 +60,7 @@ to jobs (`infra/traefik/routes.yml`). Any other path gets a 404: there is no cat
 | `workers` | built from `services/workers` | http://localhost:8002 | the workers service (API docs: `/api/docs/`); portfolio photos in the `workers-media` volume |
 | `jobs` | built from `services/jobs` | http://localhost:8003 | the jobs service: requests, applications, reviews (API docs: `/api/docs/`); request photos in the `jobs-media` volume |
 | `outbox` | the `jobs` image | none (no port) | sends the events that jobs saved in `jobs-db` to RabbitMQ (`publish_outbox`, M4.1) |
-| `notifications` | built from `services/notifications` | http://localhost:8004 | the notifications service (API docs: `/api/docs/`; notification endpoints arrive in M4.3) |
+| `notifications` | built from `services/notifications` | http://localhost:8004 | the notifications service: the connected user's notifications, unread count and read actions (API docs: `/api/docs/`) |
 | `notifications-consumer` | the `notifications` image | none (no port) | stores the event of `notifications.q` in `notifications-db` (`consume_events`, M4.2) |
 | `auth-db` | `postgres:16.16` | not published | the auth service's database (the only users table) |
 | `workers-db` | `postgres:16.16` | not published | the workers service's database (trades, profiles, posts) |
@@ -77,7 +79,8 @@ the `outbox` container sends the unsent rows to `sanaa.events`. If RabbitMQ is s
 site keeps working and the events wait; they go out when RabbitMQ is back. Follow it with
 `docker compose logs -f outbox`. The `notifications-consumer` reads `notifications.q` and
 stores one notification per right user (M4.2, details in `services/notifications/README.md`);
-a repeated `event_id` is ignored.
+a repeated `event_id` is ignored. The notifications API (M4.3) is behind Traefik at
+`/api/v1/notifications`; each token reads and marks only its own notifications.
 
 The variables of `.env` (copy `.env.example`; never commit `.env`):
 
@@ -221,8 +224,9 @@ the portfolio posts and their photos (M3.2).
 The jobs service (`services/jobs`, apps `jobs` and `reviews`) owns the requests, the
 applications, the reviews and the request photos (M3.3). The notifications service
 (`services/notifications`, app `notifications`) owns the notifications and the ids of the
-events it processed, and reads the events from RabbitMQ (M4.2). No service but auth has a
-users table: each reads the user id and the roles from the token
+events it processed, reads the events from RabbitMQ (M4.2) and serves them at
+`/api/v1/notifications` without requiring a role (M4.3). No service but auth has a users
+table: each reads the user id and the roles from the token
 (`JWTStatelessUserAuthentication`). Jobs asks auth for names and phones and workers for
 trades, profiles and scores through `apps/jobs/clients.py` (HTTP, internal endpoints);
 workers asks auth only for names; notifications calls no service at all. If a service is
@@ -253,8 +257,8 @@ per server in `infra/compose/` (task M6.2).
     services/workers/        the workers service (M3.2): apps/workers, trades, profiles, posts
     services/jobs/           the jobs service (M3.3): apps/jobs and apps/reviews, requests,
                              applications, reviews, and the end-to-end and privacy tests
-    services/notifications/  the notifications service (M4.2): apps/notifications, the
-                             notifications, processed events and the RabbitMQ consumer
+    services/notifications/  the notifications service (M4.2, M4.3): apps/notifications, the
+                             notifications, processed events, the RabbitMQ consumer and API
     libs/                    sanaa_common, the code shared by the services (M2.2)
     infra/                   traefik/, rabbitmq/, compose/ (one file per server), env/ (*.env.example),
                              keys/ (the token keys, never committed)

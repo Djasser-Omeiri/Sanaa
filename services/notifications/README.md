@@ -1,8 +1,9 @@
 # services/notifications
 
-The notifications service (task M4.2): it reads the job and review events from RabbitMQ and
-stores one notification per right user in its own database. It verifies the tokens of auth
-with the public key, and it never calls another service.
+The notifications service (tasks M4.2 and M4.3): it reads the job and review events from
+RabbitMQ, stores one notification per right user in its own database, and serves each user's
+notifications through the API. It verifies the tokens of auth with the public key, and it
+never calls another service.
 
 **Owner:** Kamel (tasks M4.2, M4.3, M4.5).
 
@@ -10,7 +11,7 @@ with the public key, and it never calls another service.
 |---|---|
 | Port | 8004 (`gunicorn`, `config.settings.prod`) |
 | Database | `notifications-db` (its own PostgreSQL) |
-| Public API (M4.3) | `GET /api/v1/notifications`, `/unread-count`, `POST /{id}/read`, `/read-all` |
+| Public API (M4.3) | `GET /api/v1/notifications`, `GET /api/v1/notifications/unread-count`, `POST /api/v1/notifications/{id}/read`, `POST /api/v1/notifications/read-all` |
 | Health | `GET /health` |
 
 ## Events and the consumer (M4.2)
@@ -47,6 +48,21 @@ the React app writes the text in Arabic, French or English (M4.4).
 The same exchanges and queues are declared in `infra/rabbitmq/definitions.json` (M2.3), and
 the consumer declares them too, so it can start first.
 
+## API (M4.3)
+
+Every endpoint needs a valid token and uses `request.user.id`; no role is required because a
+client and a worker both read their own notifications. Another user's notification id gives
+404, never 403, so ids cannot be probed.
+
+| Method and path | Answer |
+|---|---|
+| `GET /api/v1/notifications` | the user's notifications, newest first, `DefaultPagination` (`limit`, `offset`); `?unread=true` keeps the unread ones |
+| `GET /api/v1/notifications/unread-count` | `{"count": 3}` for the bell |
+| `POST /api/v1/notifications/{id}/read` | the notification with `read_at` set; repeating keeps the same date |
+| `POST /api/v1/notifications/read-all` | `{"updated": 2}`; only the user's unread notifications change |
+
+The API container is behind Traefik at `/api/v1/notifications...` (task M4.3).
+
 ```
 docker compose up --build -d notifications notifications-consumer
 docker compose logs -f notifications-consumer     # "stored event ..." lines
@@ -75,7 +91,10 @@ python manage.py makemigrations --check --dry-run
 python manage.py spectacular --validate --fail-on-warn
 ```
 
-The tests use a fake channel and need no RabbitMQ or PostgreSQL beyond the test database.
-They check every event's recipients, the duplicate event id, an invalid message, an unknown
-name, the handler failure with requeue, a database failure left for a retry, the wait for the
-database before reconnecting, the topology, and the reconnect after a lost connection.
+The consumer tests use a fake channel and need no RabbitMQ or PostgreSQL beyond the test
+database. They check every event's recipients, the duplicate event id, an invalid message, an
+unknown name, the handler failure with requeue, a database failure left for a retry, the wait
+for the database before reconnecting, the topology, and the reconnect after a lost connection.
+The API tests check that each user sees only their own notifications, pagination and
+`unread=true`, the unread count, marking one notification once, another user's id as 404, the
+absence of a role requirement, `read-all`, a missing token as 401, and the OpenAPI schema.

@@ -11,6 +11,7 @@ import pika
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.db import DatabaseError
 from sanaa_common import contracts
 
 from apps.notifications import consumer
@@ -192,6 +193,58 @@ def test_an_unexpected_failure_is_requeued(monkeypatch):
     assert channel.rejected == [(1, True)]
     assert not Notification.objects.exists()
     assert not ProcessedEvent.objects.exists()
+
+
+def test_a_database_error_is_left_unacknowledged_for_a_retry(monkeypatch):
+    def fail(event):
+        raise DatabaseError("the database is down")
+
+    monkeypatch.setattr(consumer, "handle_event", fail)
+    channel = FakeChannel()
+
+    with pytest.raises(DatabaseError):
+        consumer.on_message(channel, method(1), None, message("application.created"))
+
+    assert channel.acked == []
+    assert channel.nacked == []
+    assert channel.rejected == []
+    assert not Notification.objects.exists()
+    assert not ProcessedEvent.objects.exists()
+
+
+def test_the_consumer_waits_for_the_database_before_reconnecting():
+    database_checks = []
+    database_answers = iter([False, False, True])
+    connects = []
+
+    def database_ready():
+        answer = next(database_answers, True)
+        database_checks.append(answer)
+        return answer
+
+    def connect(url):
+        connects.append(url)
+        return next(channels)
+
+    first = ConsumingChannel(None, DatabaseError("the database is down"))
+    second = ConsumingChannel(None)
+    channels = iter([first, second])
+    consumer_loop = consumer.Consumer(
+        "amqp://test",
+        connect=connect,
+        sleep=lambda seconds: None,
+        database_ready=database_ready,
+    )
+    first.owner = consumer_loop
+    second.owner = consumer_loop
+
+    consumer_loop.run()
+
+    assert database_checks == [False, False, True]
+    assert len(connects) == 2
+    assert first.closed
+    assert second.closed
+    assert second.stop_called
 
 
 def test_declare_topology_matches_the_broker_definitions():

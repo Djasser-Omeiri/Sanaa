@@ -28,8 +28,10 @@ exchange `sanaa.events`, with prefetch 10 and manual acknowledgements:
    `sanaa.dlx`. This uses `basic.reject`, not `basic.nack`: since RabbitMQ 4.3, a nack with
    requeue does not count towards a quorum queue's delivery limit. Invalid JSON or event data
    is nacked with `requeue=False`. An unknown event name is acknowledged and logged.
-4. A dropped connection or database is retried every two seconds; SIGTERM stops the consumer
-   cleanly.
+4. A dropped connection is retried every two seconds. A `DatabaseError` is not rejected:
+   it is raised, the connection is closed, and the consumer waits until the database answers
+   before reconnecting to RabbitMQ. Reconnecting earlier would spend the message's delivery
+   attempts while the database is still down. SIGTERM stops the consumer cleanly.
 
 `Notification` stores the event name in `kind` and the event data in `data`, not a sentence:
 the React app writes the text in Arabic, French or English (M4.4).
@@ -75,5 +77,5 @@ python manage.py spectacular --validate --fail-on-warn
 
 The tests use a fake channel and need no RabbitMQ or PostgreSQL beyond the test database.
 They check every event's recipients, the duplicate event id, an invalid message, an unknown
-name, the handler failure with requeue, the topology, and the reconnect after a lost
-connection.
+name, the handler failure with requeue, a database failure left for a retry, the wait for the
+database before reconnecting, the topology, and the reconnect after a lost connection.

@@ -5,10 +5,12 @@ It reads notifications.q with a manual acknowledgement:
 1. parse the JSON envelope and check the event against its contract (M3.5);
 2. handle_event saves the event_id and the notifications in one database transaction;
 3. acknowledge only after that transaction committed. A redelivered event_id is ignored;
-4. an invalid message is rejected without requeue, an unexpected failure is rejected with
+4. an invalid message is rejected without requeue and an unexpected failure is rejected with
    requeue (basic.reject: RabbitMQ 4.3+ does not count basic.nack with requeue towards the
-   delivery limit), and a message that keeps failing reaches dead.q through the delivery limit
-   and sanaa.dlx.
+   delivery limit). A DatabaseError is not rejected: it is raised so the message stays
+   unacknowledged, and the consumer waits for the database before reconnecting, because a
+   closed connection also counts as a delivery attempt. A message that keeps failing reaches
+   dead.q through the delivery limit and sanaa.dlx.
 
 Unknown event names are acknowledged and logged: this service may receive a new event before
 its code knows it. The queue is declared here too, so the consumer can start before the
@@ -112,6 +114,16 @@ def decode_event(body) -> dict:
     return event
 
 
+def database_is_ready() -> bool:
+    """Return True once Django can open a database connection again."""
+    db_connection.close()
+    try:
+        db_connection.ensure_connection()
+    except DatabaseError:
+        return False
+    return True
+
+
 def declare_topology(channel) -> None:
     """Declare the exchanges and queues of section 7 step 5; declaring twice is harmless."""
     channel.exchange_declare(exchange=EVENTS_EXCHANGE, exchange_type="topic", durable=True)
@@ -153,7 +165,11 @@ def on_message(channel, method, _properties, body) -> None:
         handle_event(event)
     except AlreadyProcessed:
         logger.info("event %s was already processed", event["event_id"])
-    except Exception:  # noqa: BLE001 - any failure must leave the message for a retry
+    except DatabaseError:
+        # Do not spend a delivery attempt while the database is down: close the connection,
+        # wait for the database in recover(), and let RabbitMQ redeliver afterwards.
+        raise
+    except Exception:  # noqa: BLE001 - any other failure must leave the message for a retry
         logger.exception("event %s failed", event.get("event_id"))
         # basic.reject, not basic.nack: since RabbitMQ 4.3, a nack with requeue=True does not
         # increment the delivery-count of a quorum queue, so it would never reach the limit.
@@ -190,10 +206,12 @@ class Consumer:
         *,
         connect: Callable | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        database_ready: Callable[[], bool] | None = None,
     ):
         self.url = url
         self.connect = connect
         self.sleep = sleep
+        self.database_ready = database_ready or database_is_ready
         self.channel = None
         self.stopping = False
 
@@ -245,7 +263,7 @@ class Consumer:
             logger.info("notifications consumer stopped")
 
     def recover(self, error: Exception) -> None:
-        """Log, drop the connections, wait two seconds; the next loop reconnects."""
+        """Log, drop the connections, wait, then let the loop reconnect."""
         logger.warning(
             "cannot consume the events (%s: %s). Retrying in %s s.",
             type(error).__name__,
@@ -254,8 +272,19 @@ class Consumer:
         )
         self.close()
         if isinstance(error, DatabaseError):
-            db_connection.close()  # Django opens a new database connection on the next query
+            self.wait_for_database()
         self.wait(RECONNECT_SECONDS)
+
+    def wait_for_database(self) -> None:
+        """Wait here, not in a reconnect loop: a closed connection uses a delivery attempt."""
+        while not self.stopping:
+            if self.database_ready():
+                logger.info("notifications database is available")
+                return
+            logger.warning(
+                "notifications database is unavailable; not reconnecting to RabbitMQ yet"
+            )
+            self.wait(RECONNECT_SECONDS)
 
     def close(self) -> None:
         if self.channel is None:
@@ -273,6 +302,7 @@ __all__ = [
     "UnknownEvent",
     "connect",
     "create_notifications",
+    "database_is_ready",
     "declare_topology",
     "decode_event",
     "on_message",

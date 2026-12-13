@@ -2,6 +2,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from django.db import models
+from django.utils import timezone
 from sanaa_common.models import BaseModel, Moderated
 
 
@@ -112,3 +113,31 @@ class Application(BaseModel):
 
     def __str__(self) -> str:
         return f"Application {self.pk} of worker {self.worker_user_id} ({self.status})"
+
+
+class OutboxEvent(models.Model):
+    """An event waiting to be sent to RabbitMQ (M4.1, section 7 step 4): the outbox.
+
+    events.publish writes the row in the same transaction as the change it announces, so the
+    two are saved together or not at all. The publish_outbox command (its own container) then
+    sends the unsent rows to the sanaa.events exchange and sets sent_at. If RabbitMQ is down,
+    the rows simply wait: the request of the user never fails or waits because of RabbitMQ.
+    """
+
+    # Sent with the message: the consumers use it to ignore an event they already received.
+    event_id = models.UUIDField(default=uuid4, unique=True, editable=False)
+    name = models.CharField(max_length=60)  # also the routing key, e.g. "application.created"
+    data = models.JSONField()  # only ids and small facts (section 5), checked against M3.5
+    occurred_at = models.DateTimeField(default=timezone.now)
+    sent_at = models.DateTimeField(null=True, blank=True)  # empty until RabbitMQ has it
+
+    class Meta:
+        ordering = ["id"]
+        indexes = [
+            # The relay reads "sent_at IS NULL ORDER BY id LIMIT 50" every second.
+            models.Index(fields=["sent_at", "id"], name="outbox_sent_at_id_idx"),
+        ]
+
+    def __str__(self) -> str:
+        state = "sent" if self.sent_at else "waiting"
+        return f"Event {self.pk} {self.name} ({state})"

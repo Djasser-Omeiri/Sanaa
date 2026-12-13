@@ -141,7 +141,7 @@ def apply_to_request(*, request_id: int, worker_user_id: int) -> Application:
     if selectors.application_exists(request_id=request_id, worker_user_id=worker_user_id):
         raise Conflict("You already applied to this request.")
     application = Application.objects.create(request=job_request, worker_user_id=worker_user_id)
-    events.publish_on_commit(
+    events.publish(
         events.APPLICATION_CREATED,
         {
             "request_id": job_request.id,
@@ -274,7 +274,7 @@ def confirm_worker(*, request_id: int, application_id: int, client_user_id: int)
     job_request.confirmed_at = timezone.now()
     job_request.save(update_fields=["status", "confirmed_at", "updated_at"])
 
-    events.publish_on_commit(
+    events.publish(
         events.APPLICATION_CONFIRMED,
         {
             "request_id": job_request.id,
@@ -283,7 +283,7 @@ def confirm_worker(*, request_id: int, application_id: int, client_user_id: int)
         },
     )
     for worker_user_id in not_selected_ids:
-        events.publish_on_commit(
+        events.publish(
             events.APPLICATION_NOT_SELECTED,
             {"request_id": job_request.id, "worker_user_id": worker_user_id},
         )
@@ -315,7 +315,7 @@ def complete_request(*, request_id: int, client_user_id: int) -> JobRequest:
     job_request.save(update_fields=["status", "completed_at", "updated_at"])
 
     confirmed = selectors.get_confirmed_application(request_id=request_id)
-    events.publish_on_commit(
+    events.publish(
         events.REQUEST_COMPLETED,
         {
             "request_id": job_request.id,

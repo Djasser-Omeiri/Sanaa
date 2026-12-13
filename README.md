@@ -1,6 +1,7 @@
 # SANAA (صنعة)
 
 [![CI jobs](https://github.com/Djasser-Omeiri/Sanaa/actions/workflows/ci-jobs.yml/badge.svg)](https://github.com/Djasser-Omeiri/Sanaa/actions/workflows/ci-jobs.yml)
+[![CI notifications](https://github.com/Djasser-Omeiri/Sanaa/actions/workflows/ci-notifications.yml/badge.svg)](https://github.com/Djasser-Omeiri/Sanaa/actions/workflows/ci-notifications.yml)
 [![CI auth](https://github.com/Djasser-Omeiri/Sanaa/actions/workflows/ci-auth.yml/badge.svg)](https://github.com/Djasser-Omeiri/Sanaa/actions/workflows/ci-auth.yml)
 [![CI workers](https://github.com/Djasser-Omeiri/Sanaa/actions/workflows/ci-workers.yml/badge.svg)](https://github.com/Djasser-Omeiri/Sanaa/actions/workflows/ci-workers.yml)
 [![CI frontend](https://github.com/Djasser-Omeiri/Sanaa/actions/workflows/ci-frontend.yml/badge.svg)](https://github.com/Djasser-Omeiri/Sanaa/actions/workflows/ci-frontend.yml)
@@ -14,8 +15,8 @@ Stack: Django 6 + Django REST Framework + JWT (the services), PostgreSQL, React 
 The GP project (the modular monolith) is frozen in the tag `v1.0-monolith`. It is now being
 split into four services (auth, workers, jobs, notifications) behind Traefik, with RabbitMQ
 and Consul. The auth service runs from `services/auth` (M3.1), the workers service from
-`services/workers` (M3.2) and the jobs service from `services/jobs` (M3.3); only the
-notifications service is still to come.
+`services/workers` (M3.2), the jobs service from `services/jobs` (M3.3) and the notifications
+service from `services/notifications` (M4.2).
 
 ## Roles
 - **Client** posts requests (with photos and a position), sees the applicants, confirms one worker, marks the job completed, reviews the worker.
@@ -56,16 +57,27 @@ to jobs (`infra/traefik/routes.yml`). Any other path gets a 404: there is no cat
 | `auth` | built from `services/auth` | http://localhost:8001 | the auth service (API docs: `/api/docs/`) |
 | `workers` | built from `services/workers` | http://localhost:8002 | the workers service (API docs: `/api/docs/`); portfolio photos in the `workers-media` volume |
 | `jobs` | built from `services/jobs` | http://localhost:8003 | the jobs service: requests, applications, reviews (API docs: `/api/docs/`); request photos in the `jobs-media` volume |
+| `outbox` | the `jobs` image | none (no port) | sends the events that jobs saved in `jobs-db` to RabbitMQ (`publish_outbox`, M4.1) |
+| `notifications` | built from `services/notifications` | http://localhost:8004 | the notifications service (API docs: `/api/docs/`; notification endpoints arrive in M4.3) |
+| `notifications-consumer` | the `notifications` image | none (no port) | stores the event of `notifications.q` in `notifications-db` (`consume_events`, M4.2) |
 | `auth-db` | `postgres:16.16` | not published | the auth service's database (the only users table) |
 | `workers-db` | `postgres:16.16` | not published | the workers service's database (trades, profiles, posts) |
 | `jobs-db` | `postgres:16.16` | not published | the jobs service's database (requests, applications, reviews) |
-| `notifications-db` | `postgres:16.16` | not published | the notifications service's database (future) |
+| `notifications-db` | `postgres:16.16` | not published | the notifications service's database (notifications, processed events) |
 
 RabbitMQ loads `infra/rabbitmq/definitions.json` at startup: the `sanaa` user and virtual
 host (the default `guest` user does not exist), the topic exchange `sanaa.events`, the
 fanout exchange `sanaa.dlx`, and the quorum queues `notifications.q`, `workers.q` and
 `dead.q`. They exist before any service runs, so an event published early waits in its
 queue.
+
+How jobs sends its events (M4.1, details in `services/jobs/README.md`): an action saves its
+event in the `jobs_outboxevent` table of `jobs-db`, in the same transaction as the change, and
+the `outbox` container sends the unsent rows to `sanaa.events`. If RabbitMQ is stopped, the
+site keeps working and the events wait; they go out when RabbitMQ is back. Follow it with
+`docker compose logs -f outbox`. The `notifications-consumer` reads `notifications.q` and
+stores one notification per right user (M4.2, details in `services/notifications/README.md`);
+a repeated `event_id` is ignored.
 
 The variables of `.env` (copy `.env.example`; never commit `.env`):
 
@@ -74,7 +86,7 @@ The variables of `.env` (copy `.env.example`; never commit `.env`):
 | `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS` | the services | Django settings (compose adds each service name to its hosts) |
 | `INTERNAL_SERVICE_TOKEN` | the services | secret for calls between services (M1.1) |
 | `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | rabbitmq | the RabbitMQ user (letters, digits, `-` and `_` only) |
-| `RABBITMQ_URL` | jobs, notifications (later) | `amqp://<user>:<password>@rabbitmq:5672/sanaa` |
+| `RABBITMQ_URL` | outbox (M4.1), notifications-consumer (M4.2) | `amqp://<user>:<password>@rabbitmq:5672/sanaa` (the APIs themselves never use it) |
 | `CONSUL_HOST` | the services (later) | where the services register and find each other |
 | `AUTH_URL` | workers, jobs | where they find auth outside Docker (compose sets `http://auth:8001`) |
 | `WORKERS_URL` | jobs | where jobs finds workers outside Docker (compose sets `http://workers:8002`) |
@@ -132,8 +144,9 @@ jobs-db, so run `docker compose down -v` and `docker compose up --build -d` agai
 
 ## Tests and checks
 Run them from the `services/jobs` folder (or with `docker compose exec jobs ...`), and the same
-list from `services/auth` and `services/workers` (or with `docker compose exec auth ...`,
-`docker compose exec workers ...`). The tests need PostgreSQL.
+list from `services/auth`, `services/workers` and `services/notifications` (or with
+`docker compose exec auth ...`, `docker compose exec workers ...`,
+`docker compose exec notifications ...`). The tests need PostgreSQL.
 Outside Docker, install the shared library once in your virtual environment, from the
 repository root: `pip install -e libs/sanaa_common` (Docker does it by itself).
 
@@ -166,18 +179,17 @@ only when that part changes:
 | Workflow | Runs when this changes | Checks |
 |---|---|---|
 | `ci-jobs.yml` | `services/jobs/`, `libs/sanaa_common/`, the boundary check, `docker-compose.yml`, the CI files | ruff, black, import-linter, service boundaries, migrations, pytest (PostgreSQL 16), OpenAPI schema |
+| `ci-notifications.yml` | the same, for `services/notifications/` | the same checks, for the notifications service |
 | `ci-auth.yml` | the same, for `services/auth/` | the same checks, for the auth service |
 | `ci-workers.yml` | the same, for `services/workers/` | the same checks, for the workers service |
 | `ci-frontend.yml` | `frontend/`, the CI files | `npm ci`, `npm run lint`, `npm run build` |
 
-The Python checks live in `python-service.yml`. When a service appears (notifications), copy
-`ci-jobs.yml` to `ci-<service>.yml`, change `service: jobs` (and the workflow name), and add
-its badge above.
+The Python checks live in `python-service.yml`. Each service has a small workflow that calls it;
+the notifications workflow was added in M4.2.
 
 When nothing of a part changed, its `checks` job is skipped, and GitHub counts a skipped
 job as passed. So `main` can require the checks of every part: `jobs / checks`, `auth / checks`,
-`workers / checks` and
-`checks` (frontend), plus one line per new service.
+`workers / checks`, `notifications / checks` and `checks` (frontend).
 
 ### Contracts between services (M3.5)
 Every answer of an internal endpoint, and every event, has a JSON Schema in
@@ -188,7 +200,7 @@ ship with the library: `from sanaa_common import contracts`.
 |---|---|---|---|
 | `users` | `GET /internal/users` (auth) | `services/auth/apps/accounts/tests/test_contracts.py` | jobs `apps/jobs/tests/test_contracts.py`, workers `tests/test_contracts_consumer.py` |
 | `trades_exists`, `can_apply`, `search_area`, `profiles`, `profile_user`, `score_update` (+ `score_update_request`) | the internal endpoints of workers | `services/workers/tests/test_contracts.py` | jobs `apps/jobs/tests/test_contracts.py` |
-| `events/<name>.json` | the five events published by jobs | the `published` fixture of `services/jobs/conftest.py` checks every event a test publishes | the notification service (M4.2) |
+| `events/<name>.json` | the five events published by jobs | the `published` fixture of `services/jobs/conftest.py` checks every event a test publishes | `services/notifications/apps/notifications/tests/test_services.py` (M4.2) |
 
 - The **provider** test calls its real endpoint and validates the answer with
   `contracts.validate(name, data)`.
@@ -207,12 +219,14 @@ The auth service (`services/auth`, app `accounts`) owns the users, the roles and
 The workers service (`services/workers`, app `workers`) owns the trades, the worker profiles,
 the portfolio posts and their photos (M3.2).
 The jobs service (`services/jobs`, apps `jobs` and `reviews`) owns the requests, the
-applications, the reviews and the request photos (M3.3). No service but auth has a users
-table: each reads the user id and the roles from the token
+applications, the reviews and the request photos (M3.3). The notifications service
+(`services/notifications`, app `notifications`) owns the notifications and the ids of the
+events it processed, and reads the events from RabbitMQ (M4.2). No service but auth has a
+users table: each reads the user id and the roles from the token
 (`JWTStatelessUserAuthentication`). Jobs asks auth for names and phones and workers for
 trades, profiles and scores through `apps/jobs/clients.py` (HTTP, internal endpoints);
-workers asks auth only for names. If a service is down, the pages that need it answer 503;
-the rest works.
+workers asks auth only for names; notifications calls no service at all. If a service is
+down, the pages that need it answer 503; the rest works.
 
 - Layers inside a module: `urls` then `apis` (thin DRF views) then `services` (rules and writes) then `selectors` (reads) then `models`.
 - Between modules: only through `services` and `selectors`, with plain ids (no foreign keys across modules, no imports of another module's models).
@@ -239,7 +253,8 @@ per server in `infra/compose/` (task M6.2).
     services/workers/        the workers service (M3.2): apps/workers, trades, profiles, posts
     services/jobs/           the jobs service (M3.3): apps/jobs and apps/reviews, requests,
                              applications, reviews, and the end-to-end and privacy tests
-    services/notifications/  the future notifications service (empty until its task)
+    services/notifications/  the notifications service (M4.2): apps/notifications, the
+                             notifications, processed events and the RabbitMQ consumer
     libs/                    sanaa_common, the code shared by the services (M2.2)
     infra/                   traefik/, rabbitmq/, compose/ (one file per server), env/ (*.env.example),
                              keys/ (the token keys, never committed)

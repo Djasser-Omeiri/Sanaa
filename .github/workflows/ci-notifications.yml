@@ -1,0 +1,21 @@
+# M4.2: checks of services/notifications (same steps as auth, workers and jobs).
+name: CI notifications
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-notifications-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  notifications:
+    uses: ./.github/workflows/python-service.yml
+    with:
+      service: notifications

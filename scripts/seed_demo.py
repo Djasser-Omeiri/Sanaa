@@ -6,6 +6,7 @@ import shlex
 import struct
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -88,13 +89,40 @@ class ApiError(Exception):
         self.status = status
 
 
+class RateLimited(Exception):
+    """The proxy answered 429; wait says how long (its Retry-After, or 12 s)."""
+
+    def __init__(self, retry_after: str | None):
+        super().__init__("rate limited")
+        try:
+            self.wait = max(1.0, float(retry_after))
+        except (TypeError, ValueError):
+            self.wait = 12.0  # one login every 12 s is the limit of the proxy
+
+
 class Api:
     """A tiny JSON client for the public API, with one token per call."""
 
-    def __init__(self, base: str):
+    # Traefik limits the logins of one address (M5.5: 5 per minute, burst 5) and this script logs
+    # in six accounts, so a 429 is expected: wait as long as Traefik says, then try again. A 429
+    # never reached the service, so sending the same request again is safe.
+    RATE_LIMIT_TRIES = 8
+
+    def __init__(self, base: str, sleep=time.sleep):
         self.base = base.rstrip("/")
+        self.sleep = sleep
 
     def call(self, method: str, path: str, token: str | None = None, data=None, files=None):
+        for attempt in range(1, self.RATE_LIMIT_TRIES + 1):
+            try:
+                return self._call_once(method, path, token, data, files)
+            except RateLimited as error:
+                if attempt == self.RATE_LIMIT_TRIES:
+                    raise ApiError(429, method, path, "still rate limited") from None
+                log(f"rate limited on {path}: waiting {error.wait:g} s (try {attempt})")
+                self.sleep(error.wait)
+
+    def _call_once(self, method: str, path: str, token: str | None, data, files):
         headers = {"Accept": "application/json"}
         body = None
         if files is not None:
@@ -113,6 +141,8 @@ class Api:
                 raw = response.read()
                 return json.loads(raw) if raw else None
         except urllib.error.HTTPError as error:
+            if error.code == 429:
+                raise RateLimited(error.headers.get("Retry-After")) from None
             raw = error.read()
             try:
                 answer = json.loads(raw)

@@ -1,0 +1,42 @@
+# Traefik dynamic configuration (task M5.5): the security rules in front of the services,
+# in one place. The routers themselves come from Consul (M5.2); this file only adds
+# middlewares, which the routers use as "<name>@file".
+#
+# ALLOWED_ORIGINS is read when Traefik starts (Go template of the file provider): a
+# comma-separated list of the origins allowed to call the API from a browser, for example
+# http://localhost:5173 for "npm run dev". The app served by Traefik itself (http://localhost,
+# the S1 address) is on the same origin as the API, so it needs no CORS at all.
+
+http:
+  middlewares:
+    # CORS (applied to every router of port 80, see traefik.yml). Traefik answers the
+    # preflight itself; an origin that is not in the list gets no Access-Control-Allow-Origin,
+    # so the browser refuses the call. The services have no CORS code of their own any more.
+    cors:
+      headers:
+        accessControlAllowOriginList:
+{{- range $origin := splitList "," (env "ALLOWED_ORIGINS") }}
+{{- if trim $origin }}
+          - "{{ trim $origin }}"
+{{- end }}
+{{- end }}
+        accessControlAllowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+        accessControlAllowHeaders: ["Authorization", "Content-Type", "Accept", "X-Request-Id"]
+        accessControlMaxAge: 600 # the browser may reuse a preflight for 10 minutes
+        addVaryHeader: true
+
+    # The usual security headers on every response (applied to every router of port 80).
+    security-headers:
+      headers:
+        contentTypeNosniff: true # X-Content-Type-Options: nosniff
+        referrerPolicy: "strict-origin-when-cross-origin"
+
+    # The rate limit of the login router (auth-login, the tags of auth in docker-compose.yml):
+    # 5 logins per minute on average from one address, with a burst of 5, so the sixth login in
+    # a minute gets 429 (Too Many Requests). The address is the one Traefik sees: on Docker
+    # Desktop every outside client may look like the same gateway address.
+    login-ratelimit:
+      rateLimit:
+        average: 5
+        period: 1m
+        burst: 5

@@ -64,3 +64,58 @@ def test_the_accounts_are_those_of_the_test_sheet():
     assert seed_demo.PASSWORD == "Demo-Pass-2026"
     assert seed_demo.STAFF == ("Demo Staff", "0555100000")
     assert ("Karim Mansouri", "0555100011") in [(w[0], w[1]) for w in seed_demo.WORKERS]
+
+
+class _Answer:
+    def __init__(self, body: bytes):
+        self.body = body
+
+    def read(self):
+        return self.body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+def _too_many(retry_after):
+    import email.message
+    import urllib.error
+
+    headers = email.message.Message()
+    if retry_after is not None:
+        headers["Retry-After"] = retry_after
+    return urllib.error.HTTPError(
+        "http://x/api/v1/auth/login", 429, "Too Many", headers, io.BytesIO()
+    )
+
+
+def test_a_rate_limited_login_waits_and_tries_again(monkeypatch):
+    answers = [_too_many("7"), _too_many(None), _Answer(b'{"access": "token"}')]
+    waits = []
+
+    def urlopen(request, timeout):
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(seed_demo.urllib.request, "urlopen", urlopen)
+    api = seed_demo.Api("http://x/api/v1", sleep=waits.append)
+
+    assert api.call("POST", "auth/login", data={"identifier": "1"}) == {"access": "token"}
+    assert waits == [7.0, 12.0]  # the Retry-After of Traefik, then 12 s when it has none
+
+
+def test_a_login_still_rate_limited_after_every_try_fails(monkeypatch):
+    def urlopen(request, timeout):
+        raise _too_many("1")
+
+    monkeypatch.setattr(seed_demo.urllib.request, "urlopen", urlopen)
+    api = seed_demo.Api("http://x/api/v1", sleep=lambda seconds: None)
+
+    with pytest.raises(seed_demo.ApiError) as error:
+        api.call("POST", "auth/login", data={})
+    assert error.value.status == 429

@@ -8,11 +8,11 @@ They are mounted under /internal/ by config/urls.py and left out of the public s
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from sanaa_common.exceptions import ApplicationError, NotFound
+from sanaa_common.exceptions import NotFound
 from sanaa_common.internal import InternalOnly, parse_id, parse_ids
 from sanaa_common.photo_urls import photo_url
 
-from . import selectors, services
+from . import selectors
 
 
 class _InternalApi(APIView):
@@ -116,21 +116,3 @@ class ProfileUserApi(_InternalApi):
         if user_id is None:
             raise NotFound("Worker profile not found.")
         return Response({"user_id": user_id})
-
-
-@extend_schema(exclude=True)
-class ScoreUpdateApi(_InternalApi):
-    """POST /internal/workers/{user_id}/score-update {"rating": 4} -> the new score.
-
-    TEMPORARY (M3.2, step 5): the reviews code of the jobs side calls it after a review, as
-    create_review called update_score of workers before the split (GP tasks B3.1, B3.3).
-    M4.6 replaces it with the review.created event and deletes this endpoint.
-    404 when the worker has no profile, 400 for a rating that is not 1 to 5.
-    """
-
-    def post(self, request, user_id: int):
-        rating = request.data.get("rating") if hasattr(request.data, "get") else None
-        if isinstance(rating, bool) or not isinstance(rating, int):
-            raise ApplicationError("rating must be a whole number from 1 to 5.")
-        profile = services.update_score(user_id=user_id, rating=rating)
-        return Response({"score": _score(profile), "review_count": profile.review_count})

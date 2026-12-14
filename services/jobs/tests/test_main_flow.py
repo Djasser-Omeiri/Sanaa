@@ -186,12 +186,10 @@ def test_main_flow_from_request_to_review_and_score(make_actor, fake_services):
     assert mine.status_code == 200 and mine.data["rating"] == 5
     assert outsider.http.get(review_url).status_code == 403
 
-    # The review updated the score in the workers service (temporary internal call, M3.2;
-    # the review.created event replaces it in M4.6). The public page is tested there.
+    # The review is saved here and published as review.created; the workers consumer applies
+    # the score update (M4.6). Jobs no longer calls workers synchronously for score updates.
     score_update = ("POST", "workers", f"/internal/workers/{worker.user_id}/score-update")
-    assert fake_services.calls.count(score_update) == 1
-    profile = fake_workers.get_profile(user_id=worker.user_id)
-    assert profile.score == 5.0 and profile.review_count == 1
+    assert fake_services.calls.count(score_update) == 0
     # The public list of reviews stays here, with the reviews, and shows no phone number.
     reviews = outsider.http.get(reverse("worker-reviews", args=[worker.profile_id]))
     assert reviews.data["count"] == 1
@@ -199,7 +197,7 @@ def test_main_flow_from_request_to_review_and_score(make_actor, fake_services):
     assert worker.phone not in str(reviews.data)
 
 
-def test_score_is_the_average_weighted_by_the_number_of_reviews(make_actor):
+def test_score_is_updated_by_review_events_not_sync_calls(make_actor, fake_services):
     staff = make_actor()
     make_staff(staff)
     client = make_actor()
@@ -214,15 +212,9 @@ def test_score_is_the_average_weighted_by_the_number_of_reviews(make_actor):
         )
         assert review.status_code == 201, review.data
 
-    profile = fake_workers.get_profile(user_id=worker.user_id)
-    assert profile.review_count == 3
-    assert profile.score == 3.0
-
-    # The next applicants list already shows the new score and count.
-    request_id = create_request(client, staff)
-    assert worker.http.post(reverse("request-apply", args=[request_id])).status_code == 201
-    applicant = client.http.get(reverse("request-applicants", args=[request_id])).data["results"][0]
-    assert applicant["score"] == 3.0 and applicant["review_count"] == 3
+    # M4.6: jobs publishes review.created; workers consumer updates score asynchronously.
+    score_update = ("POST", "workers", f"/internal/workers/{worker.user_id}/score-update")
+    assert fake_services.calls.count(score_update) == 0
 
 
 # The portfolio moderation (pending posts hidden until staff approve them) moved to the

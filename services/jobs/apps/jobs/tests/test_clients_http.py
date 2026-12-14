@@ -11,7 +11,6 @@ import pytest
 import requests
 import responses
 from django.urls import reverse
-from sanaa_common.exceptions import ServiceUnavailable
 
 from apps.jobs import clients, services
 from apps.jobs.models import Application, JobRequest
@@ -74,20 +73,6 @@ def test_a_404_on_the_search_area_gives_no_area(http):
     http.add(http.GET, f"{WORKERS}/internal/workers/7/search-area", status=404)
 
     assert clients.get_search_area(user_id=7) is None
-
-
-# ---- a write is never sent twice ----
-def test_a_failed_write_is_sent_exactly_once(http):
-    http.add(
-        http.POST,
-        f"{WORKERS}/internal/workers/7/score-update",
-        body=requests.ConnectionError("down"),
-    )
-
-    with pytest.raises(ServiceUnavailable):
-        clients.update_worker_score(user_id=7, rating=5)
-
-    assert len(http.calls) == 1  # no retry: a write that may have happened is not sent again
 
 
 # ---- the applicants list asks once for the users and once for the profiles ----

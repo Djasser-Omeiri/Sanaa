@@ -23,6 +23,23 @@ services:
       WORKERS_URL: http://workers:8002 # trades, profiles, search area (M3.2); reads only
       JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key # verifies the tokens of auth
       MEDIA_ROOT: /app/media
+      # Registration in Consul (M5.1): the same rules as infra/traefik/routes.yml, so M5.2
+      # only switches Traefik to the Consul catalog. SERVICE_ADDRESS is not set here: the
+      # container's own address is used, so docker compose up --scale works.
+      SERVICE_NAME: jobs
+      SERVICE_PORT: "8003"
+      CONSUL_HOST: consul
+      ROUTER_RULE: >-
+        Path(`/api/v1/requests`) || PathPrefix(`/api/v1/requests/`) ||
+        Path(`/api/v1/applications/mine`) ||
+        Path(`/api/v1/staff/requests`) || PathPrefix(`/api/v1/staff/requests/`) ||
+        PathPrefix(`/api/v1/photos/request/`)
+      # The reviews of a worker live in jobs but sit under /api/v1/workers: a second router
+      # whose priority beats the workers router (Traefik's default priority is the length of
+      # the rule, under 300 for workers). "$$" is a "$" for compose.
+      EXTRA_TAGS: >-
+        traefik.http.routers.jobs-reviews.rule=PathRegexp(`^/api/v1/workers/[0-9]+/reviews/?$$`),
+        traefik.http.routers.jobs-reviews.priority=300
     secrets: [jwt_public_key] # only the public key: jobs can verify, never sign
     volumes:
       - jobs-media:/app/media # the request photos, shared by every instance of jobs
@@ -35,6 +52,8 @@ services:
       retries: 10
       start_period: 20s
     depends_on:
+      consul: # registers itself at start (M5.1)
+        condition: service_healthy
       jobs-db:
         condition: service_healthy
       auth:
@@ -77,6 +96,11 @@ services:
       DATABASE_URL: postgres://notifications:${NOTIFICATIONS_DB_PASSWORD}@notifications-db:5432/notifications
       ALLOWED_HOSTS: localhost,127.0.0.1,notifications # the name the other containers use
       JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key # verifies the tokens of auth (M4.3)
+      # Registration in Consul (M5.1), as for jobs.
+      SERVICE_NAME: notifications
+      SERVICE_PORT: "8004"
+      CONSUL_HOST: consul
+      ROUTER_RULE: "Path(`/api/v1/notifications`) || PathPrefix(`/api/v1/notifications/`)"
     secrets: [jwt_public_key] # only the public key: notifications can verify, never sign
     ports:
       - "8004:8004"
@@ -87,6 +111,8 @@ services:
       retries: 10
       start_period: 20s
     depends_on:
+      consul: # registers itself at start (M5.1)
+        condition: service_healthy
       notifications-db:
         condition: service_healthy
     networks: [sanaa]
@@ -129,6 +155,12 @@ services:
       ALLOWED_HOSTS: localhost,127.0.0.1,auth # "auth": the name the other containers use
       JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_private_key
       JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key
+      # Registration in Consul (M5.1), as for jobs. "/api/v1/me" exactly, so a later path such
+      # as /api/v1/messages never goes to auth.
+      SERVICE_NAME: auth
+      SERVICE_PORT: "8001"
+      CONSUL_HOST: consul
+      ROUTER_RULE: "PathPrefix(`/api/v1/auth/`) || Path(`/api/v1/me`)"
     secrets: [jwt_private_key, jwt_public_key] # the only container with the private key
     ports:
       - "8001:8001"
@@ -139,6 +171,8 @@ services:
       retries: 10
       start_period: 20s
     depends_on:
+      consul: # registers itself at start (M5.1)
+        condition: service_healthy
       auth-db:
         condition: service_healthy
     networks: [sanaa]
@@ -160,6 +194,16 @@ services:
       AUTH_URL: http://auth:8001 # the names of the workers (GET /internal/users)
       JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key # verifies the tokens of auth
       MEDIA_ROOT: /app/media
+      # Registration in Consul (M5.1), as for jobs. Two instances share the name "workers"
+      # and get different IDs (M5.3).
+      SERVICE_NAME: workers
+      SERVICE_PORT: "8002"
+      CONSUL_HOST: consul
+      ROUTER_RULE: >-
+        Path(`/api/v1/trades`) ||
+        Path(`/api/v1/workers`) || PathPrefix(`/api/v1/workers/`) ||
+        Path(`/api/v1/staff/posts`) || PathPrefix(`/api/v1/staff/posts/`) ||
+        PathPrefix(`/api/v1/photos/post/`)
     secrets: [jwt_public_key] # only the public key: workers can verify, never sign
     volumes:
       - workers-media:/app/media # the portfolio photos, shared by every instance of workers
@@ -172,6 +216,8 @@ services:
       retries: 10
       start_period: 20s
     depends_on:
+      consul: # registers itself at start (M5.1)
+        condition: service_healthy
       workers-db:
         condition: service_healthy
       auth:

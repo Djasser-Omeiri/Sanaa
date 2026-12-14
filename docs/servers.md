@@ -151,6 +151,10 @@ The limits apply to containers created afterwards: recreate the running ones
   addresses only: each restricted port is blocked for the other addresses, and every TCP port
   that is not in the PC's table is blocked (the database included). Found in the first test
   run (14 Dec 2026): without them, 5432 and S1's 8004 answered from every PC.
+  A **third-party firewall** (AVG, Avast, Norton...) must have its firewall part turned off:
+  it filters at the same level as Windows and can let in what the SANAA block rules forbid
+  (found on S2 with AVG: 5432 answered from S4 although the block rule was in place).
+  `check_host.py` reports it as "Other firewall".
 - S3: `sudo bash infra/servers/firewall-fedora.sh install`. Docker's published ports pass before
   firewalld's zones on Linux, so the script filters in Docker's `DOCKER-USER` chain (and adds
   the same rule in firewalld); `install` re-applies the rules after every reboot.
@@ -163,9 +167,17 @@ address (`<address>:8003:8003`), so the home network never reaches it.
 
 Built once on one PC, tagged `v1.0-ms`, and copied to the others, so every server runs the
 same images: `python infra/servers/images.py build`, then `save` (a `sanaa-ms-v1.0-ms.tar`
-file, git-ignored), copied with a USB key or a shared folder (Taildrop, `tailscale file cp`,
-does not reach a Windows PC once its firewall blocks the other Tailscale ports), then `python infra/servers/images.py load sanaa-ms-v1.0-ms.tar` on each PC.
+file, git-ignored), copied to the other PCs, then `python infra/servers/images.py load sanaa-ms-v1.0-ms.tar` on each PC.
 `python infra/servers/images.py ids` must print the same ids on the four PCs.
+
+How to copy the file: Taildrop (`tailscale file cp`) only works between devices of the same
+Tailscale account ("peer is owned by a different user"), and the firewall blocks its port
+anyway. Port 8001 of S2 is open to S1, S3 and S4 and unused until auth is deployed, so S2
+serves the file there for a few minutes: on S2, in the folder of the file,
+`python -m http.server 8001 --bind <S2 address>`; on each other PC,
+`curl.exe -o sanaa-ms-v1.0-ms.tar http://<S2 address>:8001/sanaa-ms-v1.0-ms.tar` (`curl` on
+Fedora). Compare the SHA-256 of the file on both sides (`Get-FileHash` on Windows,
+`sha256sum` on Fedora), then stop the server with Ctrl+C. A USB key works too.
 
 ### 6. No updates before the demo
 
@@ -192,10 +204,10 @@ for updates" off; Fedora: no `dnf upgrade`.
 
 | From \ To | S1/S5 | S2 | S3 | S4 |
 |---|---|---|---|---|
-| S1/S5 | | FAILED 1| PASS| FAILED |
-| S2 | FAILED 2| | PASS| FAILED|
-| S3 | FAILED 2| FAILED 1| | FAILED|
-| S4 | FAILED 2| FAILED 1| PASS| |
+| S1/S5 | | PASS| PASS| PASS |
+| S2 | PASS| | PASS| PASS|
+| S3 | PASS| PASS| | PASS|
+| S4 | PASS| PASS| PASS| |
 | Outside the team (`--from OTHER`) | | | | |
 
 The two checks the task names: from S4, S3:8002 answers and S3:5432 is refused; from outside

@@ -83,6 +83,30 @@ def check_autostart() -> None:
         )
 
 
+def check_other_firewalls() -> None:
+    # A third-party firewall (AVG, Avast, Norton...) filters at the same level as Windows and
+    # can let in what the SANAA block rules forbid: found on S2 with AVG (14 Dec 2026).
+    if not is_windows():
+        return
+    found = run(
+        "powershell", "-NoProfile", "-Command",
+        # productState: bits 12-15 are 1 when the product's firewall is on (0 when turned off).
+        "Get-CimInstance -Namespace root/SecurityCenter2 -ClassName FirewallProduct "
+        "-ErrorAction SilentlyContinue | Where-Object { (($_.productState -shr 12) -band 15) -eq 1 } "
+        "| ForEach-Object { $_.displayName }",
+    ).stdout.split("\n")
+    names = [n.strip() for n in found if n.strip()]
+    if names:
+        report(
+            "FAIL",
+            "Other firewall",
+            f"{', '.join(names)} is installed: turn its firewall part off, or the SANAA rules "
+            "of Windows Firewall may be ignored (docs/servers.md, step 4)",
+        )
+    else:
+        report("PASS", "No other firewall", "Windows Firewall alone applies the SANAA rules")
+
+
 def check_logs() -> None:
     # The default log options are only visible on a new container.
     name = "sanaa-logcheck"
@@ -166,6 +190,7 @@ def main() -> int:
     check_address(args.server)
     if check_docker():
         check_autostart()
+        check_other_firewalls()
         check_logs()
         check_clock()
     fails = results.count("FAIL")

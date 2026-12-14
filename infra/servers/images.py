@@ -50,8 +50,8 @@ def main() -> int:
         call("docker", "build", "-t", image("frontend", args.tag), "frontend")
     elif args.action == "save":
         call("docker", "save", "-o", archive, *all_images(args.tag))
-        print(f"\n{archive} is ready: copy it to the other PCs (a USB key or a shared folder; "
-              f"Taildrop is blocked by the M6.1 firewall), then run: images.py load {archive}")
+        print(f"\n{archive} is ready: copy it to the other PCs (docs/servers.md, 'How to "
+              f"copy the file'), then run: images.py load {archive}")
     elif args.action == "load":
         call("docker", "load", "-i", args.file or archive)
     else:

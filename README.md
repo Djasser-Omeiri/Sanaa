@@ -77,6 +77,12 @@ Check them all against a running stack: `python scripts/check_proxy.py` (another
 that proves it, the known limits and the dependency audit. The live part runs with
 `python scripts/check_security.py` (after `seed_demo.py`); it changes no data.
 
+### Smoke test (M7.2)
+`python scripts/smoke.py --base http://localhost` plays the whole story through Traefik (sign-up,
+post, request, apply, confirm, notifications, review, score, photo links) and prints PASS or
+FAIL for each step; it stops at the first failure with exit code 1. `--quick` skips the steps
+that wait for RabbitMQ. On the servers: `--base http://s1-infra`. See `docs/smoke.md`.
+
 | Container | Image (pinned) | Address on your PC | What |
 |---|---|---|---|
 | `traefik` | `traefik:v3.8.2` | http://localhost (API: `/api/v1/...`) | the entry point; must stay on Traefik **v3** |

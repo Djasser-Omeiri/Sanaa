@@ -19,9 +19,14 @@
 param(
     [Parameter(Mandatory = $true)][ValidateSet('S1', 'S2', 'S4')][string]$Server,
     [switch]$Remove,
-    [string]$EnvFile = (Join-Path $PSScriptRoot '..\env\servers.env')
+    [string]$EnvFile = ''
 )
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 can leave $PSScriptRoot empty in param() defaults: find the folder here.
+$scriptDir = $PSScriptRoot
+if (-not $scriptDir) { $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path }
+if (-not $scriptDir) { $scriptDir = Join-Path (Get-Location) 'infra\servers' }
+if (-not $EnvFile) { $EnvFile = Join-Path $scriptDir '..\env\servers.env' }
 $Group = 'SANAA'
 $StateDir = Join-Path $env:ProgramData 'sanaa'
 $StateFile = Join-Path $StateDir 'disabled-docker-rules.txt'

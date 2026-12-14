@@ -37,10 +37,11 @@ service from `services/notifications` (M4.2).
 7. API documentation: http://localhost:8001/api/docs/ (auth), http://localhost:8002/api/docs/
    (workers), http://localhost:8003/api/docs/ (jobs) and http://localhost:8004/api/docs/
    (notifications)
-8. Frontend: `cd frontend`, then `npm install`, then create `frontend/.env.local` with
-   `VITE_API_URL=http://localhost/api/v1` (the API through Traefik) and `VITE_USE_MOCK_AUTH=false`,
-   then `npm run dev` and open http://localhost:5173. Traefik is the only address the React app
-   knows (task M4.4): on the servers, `VITE_API_URL` is `http://<S1 address>/api/v1`.
+8. Open the React app at http://localhost: the `frontend` container serves it behind Traefik
+   (task M5.2), and it calls the API of the same address (`/api/v1`), so it needs no setting.
+   To work on the frontend with hot reload instead: `cd frontend`, `npm install`, create
+   `frontend/.env.local` with `VITE_API_URL=http://localhost/api/v1` and
+   `VITE_USE_MOCK_AUTH=false`, then `npm run dev` and open http://localhost:5173.
 
 ### The local stack
 `docker compose up` starts the whole infrastructure of the microservices on one machine
@@ -48,14 +49,19 @@ service from `services/notifications` (M4.2).
 `/api/v1/workers/...` (except `/api/v1/workers/{id}/reviews`), `/api/v1/staff/posts/...` and
 `/api/v1/photos/post/...` to workers; `/api/v1/requests/...`, `/api/v1/applications/mine`,
 `/api/v1/staff/requests/...`, `/api/v1/workers/{id}/reviews` and `/api/v1/photos/request/...`
-to jobs; and `/api/v1/notifications...` to notifications (`infra/traefik/routes.yml`). Any
-other path gets a 404: there is no catch-all router.
+to jobs; `/api/v1/notifications...` to notifications; and every other path, except `/api/...`
+and `/internal...`, to the React app. These routes are not written in any Traefik file: each
+service registers them in Consul as tags (`ROUTER_RULE` and `EXTRA_TAGS` in
+`docker-compose.yml`, M5.1), and Traefik reads the Consul catalog (M5.2). Only instances whose
+health check passes get traffic. An unknown `/api/...` path or any `/internal...` path gets a
+404.
 
 | Container | Image (pinned) | Address on your PC | What |
 |---|---|---|---|
 | `traefik` | `traefik:v3.8.2` | http://localhost (API: `/api/v1/...`) | the entry point; must stay on Traefik **v3** |
 | | | http://localhost:8081/dashboard/ | Traefik dashboard: the routers and services |
-| `consul` | `hashicorp/consul:2.1.1` | http://localhost:8500 | Consul page: the registered services (M5.1) |
+| `consul` | `hashicorp/consul:2.1.1` | http://localhost:8500 | Consul page: the registered services (M5.1), and the React app from `infra/consul/frontend.json` |
+| `frontend` | built from `frontend` (`node:24.12.0-alpine`, then `nginx:1.29.4-alpine`) | http://localhost (through Traefik only) | the React app as static files (M5.2) |
 | `rabbitmq` | `rabbitmq:4.4.1-management` | http://localhost:15672 | RabbitMQ page (log in with `RABBITMQ_USER` / `RABBITMQ_PASSWORD`); AMQP on 5672 |
 | `auth` | built from `services/auth` | http://localhost:8001 | the auth service (API docs: `/api/docs/`) |
 | `workers` | built from `services/workers` | http://localhost:8002 | the workers service (API docs: `/api/docs/`); portfolio photos in the `workers-media` volume |

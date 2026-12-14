@@ -23,9 +23,9 @@ services:
       WORKERS_URL: http://workers:8002 # trades, profiles, search area (M3.2); reads only
       JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key # verifies the tokens of auth
       MEDIA_ROOT: /app/media
-      # Registration in Consul (M5.1): the same rules as infra/traefik/routes.yml, so M5.2
-      # only switches Traefik to the Consul catalog. SERVICE_ADDRESS is not set here: the
-      # container's own address is used, so docker compose up --scale works.
+      # Registration in Consul (M5.1). ROUTER_RULE and EXTRA_TAGS become the Traefik routers
+      # of the service (M5.2): they are the only routes of the API. SERVICE_ADDRESS is not set
+      # here: the container's own address is used, so docker compose up --scale works.
       SERVICE_NAME: jobs
       SERVICE_PORT: "8003"
       CONSUL_HOST: consul
@@ -333,6 +333,10 @@ services:
   consul:
     image: hashicorp/consul:2.1.1
     command: agent -dev -client=0.0.0.0 -ui
+    volumes:
+      # The React app has no Python to register itself (M5.1): Consul reads its definition at
+      # start, and its own health check decides when Traefik sends it traffic (M5.2).
+      - ./infra/consul/frontend.json:/consul/config/frontend.json:ro
     ports:
       - "8500:8500"
     healthcheck:
@@ -342,19 +346,33 @@ services:
       retries: 10
     networks: [sanaa]
 
-  # Traefik: the only address the React app needs (port 80). For now its routes are the
-  # static file infra/traefik/routes.yml (auth, workers and jobs paths; any other path is a
-  # 404); M5.2 switches to the Consul catalog. Dashboard on 8081.
+  # Traefik: the only address of the system (port 80). Its routes come from the Consul
+  # catalog (M5.2): the tags of the services and of the React app; any other path is a 404.
+  # Dashboard on 8081.
   traefik:
     image: traefik:v3.8.2
     volumes:
       - ./infra/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
-      - ./infra/traefik/routes.yml:/etc/traefik/routes.yml:ro
     ports:
       - "80:80"
       - "8081:8081"
     healthcheck:
       test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      consul: # every route comes from the Consul catalog (M5.2)
+        condition: service_healthy
+    networks: [sanaa]
+
+  # The React app (M5.2), built into static files served by nginx. No published port: it is
+  # reached only through Traefik on port 80, like on the servers (npm run dev still works).
+  frontend:
+    build:
+      context: ./frontend
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
       interval: 10s
       timeout: 5s
       retries: 10

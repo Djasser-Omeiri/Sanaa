@@ -1,0 +1,20 @@
+{
+  "service": {
+    "id": "frontend",
+    "name": "frontend",
+    "address": "frontend",
+    "port": 8080,
+    "tags": [
+      "traefik.enable=true",
+      "traefik.http.routers.frontend.rule=PathPrefix(`/`) && !PathPrefix(`/api/`) && !PathPrefix(`/internal`)",
+      "traefik.http.routers.frontend.priority=1"
+    ],
+    "check": {
+      "id": "frontend-health",
+      "name": "GET /health of the React app",
+      "http": "http://frontend:8080/health",
+      "interval": "10s",
+      "timeout": "3s"
+    }
+  }
+}

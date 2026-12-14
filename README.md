@@ -203,7 +203,7 @@ ship with the library: `from sanaa_common import contracts`.
 | Contract | Endpoint or event | Provider test | Consumer test |
 |---|---|---|---|
 | `users` | `GET /internal/users` (auth) | `services/auth/apps/accounts/tests/test_contracts.py` | jobs `apps/jobs/tests/test_contracts.py`, workers `tests/test_contracts_consumer.py` |
-| `trades_exists`, `can_apply`, `search_area`, `profiles`, `profile_user`, `score_update` (+ `score_update_request`) | the internal endpoints of workers | `services/workers/tests/test_contracts.py` | jobs `apps/jobs/tests/test_contracts.py` |
+| `trades_exists`, `can_apply`, `search_area`, `profiles`, `profile_user` | the internal endpoints of workers | `services/workers/tests/test_contracts.py` | jobs `apps/jobs/tests/test_contracts.py` |
 | `events/<name>.json` | the five events published by jobs | the `published` fixture of `services/jobs/conftest.py` checks every event a test publishes | `services/notifications/apps/notifications/tests/test_services.py` (M4.2) |
 
 - The **provider** test calls its real endpoint and validates the answer with

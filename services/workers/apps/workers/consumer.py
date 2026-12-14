@@ -21,10 +21,11 @@ import uuid
 from datetime import datetime
 
 import pika
-from django.db import DatabaseError
+from django.db import DatabaseError, IntegrityError, transaction
 from django.db import connection as db_connection
 from jsonschema import ValidationError
 from sanaa_common import contracts
+from sanaa_common.exceptions import NotFound
 
 from apps.workers.models import ProcessedEvent
 from apps.workers.services import update_score
@@ -110,8 +111,6 @@ class AlreadyProcessed(Exception):
 
 def apply_review_created(event: dict) -> None:
     """Apply one review.created event once (same transaction as the event id)."""
-    from sanaa_common.exceptions import NotFound
-
     data = event["data"]
     try:
         update_score(user_id=data["worker_user_id"], rating=data["rating"])
@@ -127,7 +126,6 @@ def apply_review_created(event: dict) -> None:
 def handle_event(event: dict) -> None:
     if event["name"] != "review.created":
         raise UnknownEvent(event["name"])
-    from django.db import IntegrityError, transaction
 
     try:
         with transaction.atomic():
@@ -139,14 +137,19 @@ def handle_event(event: dict) -> None:
 def declare_topology(channel) -> None:
     channel.exchange_declare(exchange=EVENTS_EXCHANGE, exchange_type="topic", durable=True)
     channel.exchange_declare(exchange=DEAD_LETTER_EXCHANGE, exchange_type="fanout", durable=True)
-    channel.queue_declare(queue=DEAD_QUEUE, durable=True, arguments={})
+    channel.queue_declare(
+        queue=DEAD_QUEUE,
+        durable=True,
+        arguments={"x-queue-type": "quorum"},
+    )
     channel.queue_bind(queue=DEAD_QUEUE, exchange=DEAD_LETTER_EXCHANGE)
     channel.queue_declare(
         queue=WORKERS_QUEUE,
         durable=True,
         arguments={
+            "x-queue-type": "quorum",
+            "x-delivery-limit": 3,
             "x-dead-letter-exchange": DEAD_LETTER_EXCHANGE,
-            "x-delivery-limit": 5,
         },
     )
     for routing_key in ROUTING_KEYS:
@@ -235,14 +238,6 @@ def run(rabbitmq_url: str) -> None:
                 auto_ack=False,
             )
             channel.start_consuming()
-        except DatabaseError as error:
-            if stopping:
-                break
-            logger.warning(
-                "the workers consumer lost the broker or the database (%s). Reconnecting in %s s.",
-                error,
-                RECONNECT_SECONDS,
-            )
         except Exception as error:
             if stopping:
                 break

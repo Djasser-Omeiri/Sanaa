@@ -14,7 +14,7 @@ only call to another service is `GET /internal/users` on auth, once per page, fo
 | Photos | the `workers-media` volume, mounted on `/app/media` by every instance of workers. Never served as a folder: only through the signed links `/api/v1/photos/post/{token}` (GP task A3.2). |
 | Public API (through Traefik) | `GET /api/v1/trades`; `/api/v1/workers` (search), `/api/v1/workers/me/profile`, `/api/v1/workers/me/posts` and `DELETE /api/v1/workers/me/posts/{id}`, `/api/v1/workers/{id}`, `/api/v1/workers/{id}/posts`; `/api/v1/staff/posts/...`; `/api/v1/photos/post/{token}` |
 | Not here | `/api/v1/workers/{id}/reviews` stays with the reviews in jobs (M3.3) |
-| For other services only (`X-Service-Token`) | `GET /internal/trades/exists`, `/internal/workers/{user_id}/can-apply`, `/internal/workers/{user_id}/search-area`, `/internal/workers/profiles`, `/internal/workers/profiles/{id}/user` (M1.2), and the temporary `POST /internal/workers/{user_id}/score-update` (deleted by M4.6) |
+| For other services only (`X-Service-Token`) | `GET /internal/trades/exists`, `/internal/workers/{user_id}/can-apply`, `/internal/workers/{user_id}/search-area`, `/internal/workers/profiles`, `/internal/workers/profiles/{id}/user` (M1.2) |
 | Health | `GET /health` |
 
 ## Commands

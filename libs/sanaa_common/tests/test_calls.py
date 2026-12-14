@@ -119,11 +119,11 @@ def fake_post(monkeypatch):
 
 
 def test_post_sends_json_token_and_timeouts(fake_post, settings):
-    sent = fake_post(_Response(200, {"score": 4.0}))
-    answer = calls.post_service("workers", "/internal/workers/7/score-update", {"rating": 4})
-    assert answer == {"score": 4.0}
-    assert sent["url"] == "http://workers.test:8002/internal/workers/7/score-update"
-    assert sent["json"] == {"rating": 4}
+    sent = fake_post(_Response(200, {"ok": True}))
+    answer = calls.post_service("workers", "/internal/workers/7/search-area", {"radius_km": 10})
+    assert answer == {"ok": True}
+    assert sent["url"] == "http://workers.test:8002/internal/workers/7/search-area"
+    assert sent["json"] == {"radius_km": 10}
     assert sent["headers"]["X-Service-Token"] == settings.INTERNAL_SERVICE_TOKEN
     assert sent["timeout"] == calls.TIMEOUT
 

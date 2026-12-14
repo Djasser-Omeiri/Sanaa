@@ -145,6 +145,12 @@ The limits apply to containers created afterwards: recreate the running ones
   (S1 or S4 on the other PCs). The script turns the firewall on with incoming connections
   blocked by default, disables Docker Desktop's own "allow everything" rules, and adds one rule
   per port of the PC for the allowed addresses only (group "SANAA"). `-Remove` undoes it.
+  Tailscale for Windows adds its own rule, `Tailscale-In`, which allows **every** port from
+  every Tailscale address, and recreates it each time it starts. Block rules always win over
+  allow rules in Windows Firewall, so the script also adds block rules, for the Tailscale
+  addresses only: each restricted port is blocked for the other addresses, and every TCP port
+  that is not in the PC's table is blocked (the database included). Found in the first test
+  run (14 Dec 2026): without them, 5432 and S1's 8004 answered from every PC.
 - S3: `sudo bash infra/servers/firewall-fedora.sh install`. Docker's published ports pass before
   firewalld's zones on Linux, so the script filters in Docker's `DOCKER-USER` chain (and adds
   the same rule in firewalld); `install` re-applies the rules after every reboot.
@@ -157,8 +163,8 @@ address (`<address>:8003:8003`), so the home network never reaches it.
 
 Built once on one PC, tagged `v1.0-ms`, and copied to the others, so every server runs the
 same images: `python infra/servers/images.py build`, then `save` (a `sanaa-ms-v1.0-ms.tar`
-file, git-ignored), copied with Taildrop (`tailscale file cp sanaa-ms-v1.0-ms.tar s3-workers:`)
-or a USB key, then `python infra/servers/images.py load sanaa-ms-v1.0-ms.tar` on each PC.
+file, git-ignored), copied with a USB key or a shared folder (Taildrop, `tailscale file cp`,
+does not reach a Windows PC once its firewall blocks the other Tailscale ports), then `python infra/servers/images.py load sanaa-ms-v1.0-ms.tar` on each PC.
 `python infra/servers/images.py ids` must print the same ids on the four PCs.
 
 ### 6. No updates before the demo
@@ -186,10 +192,10 @@ for updates" off; Fedora: no `dnf upgrade`.
 
 | From \ To | S1/S5 | S2 | S3 | S4 |
 |---|---|---|---|---|
-| S1/S5 | | | | |
-| S2 | | | | |
-| S3 | | | | |
-| S4 | | | | |
+| S1/S5 | | FAILED 1| PASS| FAILED |
+| S2 | FAILED 2| | PASS| FAILED|
+| S3 | FAILED 2| FAILED 1| | FAILED|
+| S4 | FAILED 2| FAILED 1| PASS| |
 | Outside the team (`--from OTHER`) | | | | |
 
 The two checks the task names: from S4, S3:8002 answers and S3:5432 is refused; from outside

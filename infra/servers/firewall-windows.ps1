@@ -100,19 +100,83 @@ foreach ($rule in $dockerRules) {
 }
 
 # 3. The SANAA rules of this PC (old ones replaced).
+#
+# Tailscale for Windows creates its own rule "Tailscale-In", which allows EVERY port from every
+# Tailscale address, and creates it again each time Tailscale starts. An allow rule cannot
+# narrow it, but in Windows Firewall a block rule always wins over an allow rule. So, for the
+# Tailscale addresses (100.64.0.0/10) only:
+#   - each port open to some PCs only gets a block rule for every OTHER Tailscale address;
+#   - every TCP port that is not in the table of this PC is blocked (the database, 8004 on
+#     the other PCs, anything else listening on the PC).
+# The home network, localhost and the PC's other programs are not touched.
+$TailnetFirst = '100.64.0.0'
+$TailnetLast = '100.127.255.255'
+
+function ConvertTo-Number([string]$ip) {
+    $b = [System.Net.IPAddress]::Parse($ip).GetAddressBytes()
+    return ([uint64]$b[0] -shl 24) + ([uint64]$b[1] -shl 16) + ([uint64]$b[2] -shl 8) + [uint64]$b[3]
+}
+function ConvertTo-Address([uint64]$n) {
+    return '{0}.{1}.{2}.{3}' -f (($n -shr 24) -band 255), (($n -shr 16) -band 255), (($n -shr 8) -band 255), ($n -band 255)
+}
+# The Tailscale addresses that are NOT in $allowed, as ranges "a-b".
+function Get-OtherTailnetAddresses([string[]]$allowed) {
+    $first = ConvertTo-Number $TailnetFirst
+    $last = ConvertTo-Number $TailnetLast
+    $numbers = @()
+    foreach ($a in $allowed) {
+        $parsed = $null
+        if ([System.Net.IPAddress]::TryParse($a, [ref]$parsed)) { $numbers += ConvertTo-Number $a }
+        else { Write-Warning "'$a' is not an IPv4 address: it is ignored in the block rules" }
+    }
+    $ranges = @()
+    $start = $first
+    foreach ($n in ($numbers | Sort-Object -Unique)) {
+        if ($n -lt $first -or $n -gt $last) { continue }
+        if ($n -gt $start) { $ranges += "$(ConvertTo-Address $start)-$(ConvertTo-Address ($n - 1))" }
+        $start = $n + 1
+    }
+    if ($start -le $last) { $ranges += "$(ConvertTo-Address $start)-$(ConvertTo-Address $last)" }
+    return $ranges
+}
+# Every TCP port that is NOT in $ports, as ranges "a-b".
+function Get-OtherPorts([int[]]$ports) {
+    $ranges = @()
+    $start = 1
+    foreach ($p in ($ports | Sort-Object -Unique)) {
+        if ($p -gt $start) {
+            if ($p - 1 -eq $start) { $ranges += "$start" } else { $ranges += "$start-$($p - 1)" }
+        }
+        $start = $p + 1
+    }
+    if ($start -le 65535) { $ranges += "$start-65535" }
+    return $ranges
+}
+
 Get-NetFirewallRule -Group $Group -ErrorAction SilentlyContinue | Remove-NetFirewallRule
 foreach ($r in $rules[$Server]) {
     New-NetFirewallRule -DisplayName "SANAA $Server $($r.Port) $($r.What)" -Group $Group `
         -Direction Inbound -Protocol TCP -LocalPort $r.Port -RemoteAddress $r.From `
         -Action Allow -Profile Any | Out-Null
+    if ($r.From -ne 'Any') {
+        New-NetFirewallRule -DisplayName "SANAA $Server $($r.Port) block the other Tailscale addresses" `
+            -Group $Group -Direction Inbound -Protocol TCP -LocalPort $r.Port `
+            -RemoteAddress (Get-OtherTailnetAddresses $r.From) -Action Block -Profile Any | Out-Null
+    }
 }
+$myPorts = @($rules[$Server] | ForEach-Object { [int]$_.Port })
+New-NetFirewallRule -DisplayName "SANAA $Server block every other port from Tailscale" -Group $Group `
+    -Direction Inbound -Protocol TCP -LocalPort (Get-OtherPorts $myPorts) `
+    -RemoteAddress "$TailnetFirst-$TailnetLast" -Action Block -Profile Any | Out-Null
 
 Write-Host ""
 Write-Host "Rules of $Server (group $Group):"
 Get-NetFirewallRule -Group $Group | ForEach-Object {
-    $port = ($_ | Get-NetFirewallPortFilter).LocalPort
-    $from = ($_ | Get-NetFirewallAddressFilter).RemoteAddress -join ', '
-    '  {0,-6} from {1}' -f $port, $from
+    $ports = ($_ | Get-NetFirewallPortFilter).LocalPort
+    $from = @(($_ | Get-NetFirewallAddressFilter).RemoteAddress)
+    $portText = if ($ports.Count -gt 3) { "every port except $($myPorts -join ', ')" } else { $ports -join ', ' }
+    $fromText = if ($from.Count -gt 3) { "$($from.Count) address ranges" } else { $from -join ', ' }
+    '  {0,-5} {1,-42} from {2}' -f $_.Action, $portText, $fromText
 }
 Write-Host ""
-Write-Host 'Every other incoming connection is blocked. Undo with -Remove.'
+Write-Host 'Block rules win over allow rules (Tailscale-In included). Undo everything with -Remove.'

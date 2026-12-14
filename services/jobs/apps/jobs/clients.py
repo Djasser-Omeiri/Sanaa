@@ -11,8 +11,6 @@ Since M3.2 every function is an HTTP call (sanaa_common.calls), to these endpoin
     get_search_area          -> GET  /internal/workers/{user_id}/search-area       (workers)
     get_profiles             -> GET  /internal/workers/profiles?ids=               (workers)
     get_user_id_for_profile  -> GET  /internal/workers/profiles/{id}/user          (workers)
-    update_worker_score      -> POST /internal/workers/{user_id}/score-update      (workers)
-                                temporary: the review.created event replaces it (M4.6, M4.7)
     get_user, get_users      -> GET  /internal/users?ids=                          (auth)
 
 A 404 means "none" (no profile, unknown id). When a service does not answer, the call raises
@@ -25,7 +23,6 @@ from decimal import Decimal
 from typing import TypedDict
 
 from sanaa_common import calls
-from sanaa_common.exceptions import NotFound
 
 
 @dataclass(frozen=True)
@@ -147,19 +144,6 @@ def get_user_id_for_profile(*, profile_id: int) -> int | None:
     answer = calls.call_service("workers", f"/internal/workers/profiles/{profile_id}/user")
     return answer["user_id"] if answer else None
 
-
-def update_worker_score(*, user_id: int, rating: int) -> None:
-    """Temporary (GP tasks B3.1, B3.3): add a rating to the worker's score.
-
-    An internal POST since M3.2. M4.6 replaces it with the review.created event, and M4.7
-    deletes this function. No profile (404) is an error here: a confirmed worker always has
-    one.
-    """
-    answer = calls.post_service(
-        "workers", f"/internal/workers/{user_id}/score-update", {"rating": rating}
-    )
-    if answer is None:
-        raise NotFound("Worker profile not found.")
 
 
 # ---- the auth service (M3.1) -------------------------------------------------------------

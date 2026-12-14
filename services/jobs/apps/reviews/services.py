@@ -48,9 +48,7 @@ def create_review(
         rating=rating,
         comment=(comment or "").strip(),
     )
-    # Temporary: the score is still updated here, in the same transaction (GP B3.3). M4.6 makes
-    # workers update it from the review.created event, and M4.7 removes this call.
-    job_clients.update_worker_score(user_id=worker_user_id, rating=rating)
+    # The worker's score is updated by the workers consumer from this event (M4.6/M4.7).
     job_events.publish(
         job_events.REVIEW_CREATED,
         {

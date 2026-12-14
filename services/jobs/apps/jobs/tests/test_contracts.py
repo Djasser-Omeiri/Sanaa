@@ -110,13 +110,6 @@ def test_get_user_id_for_profile(http):
     assert clients.get_user_id_for_profile(profile_id=1) == example["user_id"]
 
 
-def test_update_worker_score_sends_the_contract_body(http):
-    answer(http, responses.POST, f"{WORKERS}/internal/workers/3/score-update", "score_update")
-    clients.update_worker_score(user_id=3, rating=4)
-    sent = json.loads(http.calls[0].request.body)
-    contracts.validate("score_update_request", sent)
-    assert sent == {"rating": 4}
-
 
 # ---- the fakes of the other tests follow the contracts too ----
 def test_the_fake_workers_answers_follow_the_contracts(trade_id):
@@ -142,6 +135,4 @@ def test_the_fake_workers_answers_follow_the_contracts(trade_id):
     contracts.validate("profiles", profiles)
     owner = fake_workers.get(f"/internal/workers/profiles/{profile.id}/user")
     contracts.validate("profile_user", owner)
-    score = fake_workers.post(f"/internal/workers/{worker.id}/score-update", {"rating": 5})
-    contracts.validate("score_update", score)
     contracts.validate("users", fake_auth.internal_users([worker.id]))

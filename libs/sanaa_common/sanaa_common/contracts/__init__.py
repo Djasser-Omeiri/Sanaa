@@ -25,8 +25,6 @@ ENDPOINTS = (
     "search_area",  # GET /internal/workers/{user_id}/search-area (workers)
     "profiles",  # GET /internal/workers/profiles (workers)
     "profile_user",  # GET /internal/workers/profiles/{profile_id}/user (workers)
-    "score_update",  # POST /internal/workers/{user_id}/score-update, answer (temporary)
-    "score_update_request",  # POST .../score-update, request body (temporary)
 )
 # The five events of section 5, in contracts/events/.
 EVENTS = (

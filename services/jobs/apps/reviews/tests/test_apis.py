@@ -89,9 +89,6 @@ def test_owner_can_create_a_review(api_client):
     assert response.data["worker_user_id"] == worker.id
     assert response.data["rating"] == 4
     assert response.data["comment"] == "Great work."
-    profile = fake_workers.get_profile(user_id=worker.id)
-    assert profile.score == 4
-    assert profile.review_count == 1
 
 
 def test_create_review_is_owner_only(api_client):

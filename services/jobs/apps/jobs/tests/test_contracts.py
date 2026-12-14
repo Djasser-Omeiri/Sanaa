@@ -7,7 +7,6 @@ schemas, so a renamed field fails on both sides. The fakes that the other jobs t
 follow the contracts too (last tests).
 """
 
-import json
 import re
 from decimal import Decimal
 

@@ -11,7 +11,6 @@ import pytest
 import requests
 import responses
 from django.urls import reverse
-from sanaa_common.exceptions import ServiceUnavailable
 
 from apps.jobs import clients, services
 from apps.jobs.models import Application, JobRequest

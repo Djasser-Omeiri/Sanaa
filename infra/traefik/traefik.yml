@@ -1,10 +1,13 @@
-# Traefik static configuration (task M2.3).
+# Traefik static configuration (tasks M2.3 and M5.2).
 # Port 80 is the only address the React app knows; the dashboard is on 8081 (local only).
-# Routes come from routes.yml for now; task M5.2 switches to the Consul catalog.
+# There is no static route: every router comes from the tags that each service registers in
+# Consul (M5.1), so a new instance is routed as soon as its health check passes, and a dead
+# one is dropped. A path that matches no router, such as /internal/..., gets a 404.
 
 entryPoints:
   web:
     address: ":80"
+    asDefault: true # the routers of the Consul tags name no entry point: they get this one only
   traefik:
     address: ":8081"
 
@@ -16,11 +19,19 @@ ping:
   entryPoint: traefik # GET :8081/ping, used by the container healthcheck
 
 providers:
-  file:
-    filename: /etc/traefik/routes.yml
-    watch: true
+  consulCatalog:
+    endpoint:
+      address: "consul:8500" # the S1 address of Consul on the servers is the same container
+    exposedByDefault: false # only the services with the tag traefik.enable=true
+    refreshInterval: 5s # how fast a new or dead instance is seen (default 15s)
+    # Only instances whose health check passes get traffic (Traefik's default is passing and
+    # warning; a /health that answers 503 is critical, so it is dropped either way).
+    strictChecks: ["passing"]
 
 log:
   level: INFO
 
-accessLog: {}
+accessLog:
+  # The access log names the router of each request: how the routes of section 5 are checked.
+  fields:
+    defaultMode: keep

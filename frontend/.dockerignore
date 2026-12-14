@@ -1,0 +1,7 @@
+# The build context of frontend/Dockerfile (M5.2): never send the local packages, the old
+# build or the local env files into the image.
+node_modules/
+dist/
+.env
+.env.*
+!.env.example

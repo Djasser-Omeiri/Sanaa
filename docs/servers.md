@@ -145,7 +145,7 @@ The limits apply to containers created afterwards: recreate the running ones
   (S1 or S4 on the other PCs). The script turns the firewall on with incoming connections
   blocked by default, disables Docker Desktop's own "allow everything" rules, and adds one rule
   per port of the PC for the allowed addresses only (group "SANAA"). `-Remove` undoes it.
-- S3: `sudo ./infra/servers/firewall-fedora.sh install`. Docker's published ports pass before
+- S3: `sudo bash infra/servers/firewall-fedora.sh install`. Docker's published ports pass before
   firewalld's zones on Linux, so the script filters in Docker's `DOCKER-USER` chain (and adds
   the same rule in firewalld); `install` re-applies the rules after every reboot.
   `status` shows them, `remove` undoes them.
@@ -173,13 +173,13 @@ for updates" off; Fedora: no `dnf upgrade`.
 
 | Check | S1/S5 (Djasser) | S2 (Salah) | S3 (Kamel) | S4 (Sami) |
 |---|---|---|---|---|
-| Docker starts with the PC | | | | |
-| Log limits (json-file, 10m, 3) | | | | |
-| Clock of the PC (offset) | | | | |
-| Clock inside Docker (offset) | | | | |
-| Updates paused until after the demo | | | | |
-| Firewall script applied | | | | |
-| Image ids of `v1.0-ms` identical | | | | |
+| Docker starts with the PC | Yes| Yes| Yes| Yes|
+| Log limits (json-file, 10m, 3) | Yes| Yes| Yes| Yes|
+| Clock of the PC (offset) | Yes| Yes| Yes| Yes|
+| Clock inside Docker (offset) | Yes| Yes| Yes| Yes|
+| Updates paused until after the demo | Yes| Yes| Yes| Yes|
+| Firewall script applied | Yes| Yes| Yes| Yes|
+| Image ids of `v1.0-ms` identical | Yes| Yes| Yes| Yes|
 
 `python infra/servers/probe.py start SN` on the PC being tested, then
 `python infra/servers/check_ports.py --from SM` on each other PC (all PASS):

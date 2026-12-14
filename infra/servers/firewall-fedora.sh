@@ -7,10 +7,10 @@
 # DOCKER-USER for the admin: this script puts the SANAA rules there (and the same rules in
 # firewalld, for anything that reaches the host itself).
 #
-#   sudo ./infra/servers/firewall-fedora.sh apply     # the rules, now
-#   sudo ./infra/servers/firewall-fedora.sh install   # apply + again at every boot (systemd)
-#   sudo ./infra/servers/firewall-fedora.sh status    # what is in place
-#   sudo ./infra/servers/firewall-fedora.sh remove    # undo everything
+#   sudo bash infra/servers/firewall-fedora.sh apply     # the rules, now
+#   sudo bash infra/servers/firewall-fedora.sh install   # apply + again at every boot (systemd)
+#   sudo bash infra/servers/firewall-fedora.sh status    # what is in place
+#   sudo bash infra/servers/firewall-fedora.sh remove    # undo everything
 #
 # The addresses come from infra/env/servers.env (git-ignored), as for the other scripts.
 set -euo pipefail
@@ -129,5 +129,5 @@ case "${1:-}" in
   install) install ;;
   remove) remove ;;
   status) status ;;
-  *) echo "usage: sudo $0 {apply|install|status|remove}" >&2; exit 2 ;;
+  *) echo "usage: sudo bash $0 {apply|install|status|remove}" >&2; exit 2 ;;
 esac

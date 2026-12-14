@@ -31,7 +31,11 @@ def report(status: str, what: str, detail: str = "") -> None:
 
 
 def run(*cmd: str) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, capture_output=True, text=True)
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True)
+    except FileNotFoundError:
+        # The program is not installed, or not on the PATH (often `tailscale` on Windows).
+        return subprocess.CompletedProcess(cmd, 127, "", f"{cmd[0]}: command not found on the PATH")
 
 
 def check_docker() -> bool:
@@ -139,7 +143,12 @@ def check_address(server: str) -> None:
     result = run("tailscale", "ip", "-4")
     mine = result.stdout.split()
     if result.returncode != 0 or not mine:
-        report("FAIL", "Tailscale", "tailscale ip -4 did not answer: is Tailscale running?")
+        report(
+            "FAIL",
+            "Tailscale",
+            "tailscale ip -4 did not answer: is Tailscale running? On Windows the command is in "
+            r'"C:\Program Files\Tailscale\": add that folder to the PATH, or open a new terminal',
+        )
         return
     ok = addresses[pc] in mine
     report(

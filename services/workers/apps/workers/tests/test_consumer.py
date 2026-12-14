@@ -209,3 +209,33 @@ def test_consume_events_needs_rabbitmq_url(settings):
     settings.RABBITMQ_URL = ""
     with pytest.raises(CommandError, match="RABBITMQ_URL"):
         call_command("consume_events")
+
+
+def test_the_consumer_waits_for_the_database_before_reconnecting(monkeypatch):
+    database_checks = []
+    database_answers = iter([False, False, True])
+    sleeps = []
+
+    def database_ready():
+        answer = next(database_answers, True)
+        database_checks.append(answer)
+        return answer
+
+    monkeypatch.setattr(consumer, "database_is_ready", database_ready)
+    monkeypatch.setattr(consumer.time, "sleep", lambda seconds: sleeps.append(seconds))
+
+    consumer.wait_for_database()
+
+    assert database_checks == [False, False, True]
+    assert sleeps == [consumer.RECONNECT_SECONDS, consumer.RECONNECT_SECONDS]
+
+
+def test_an_unknown_event_name_is_acked_before_validation():
+    channel = FakeChannel()
+    body = message("totally.unknown", data={})
+
+    consumer.on_message(channel, method(1), None, body)
+
+    assert channel.acked == [1]
+    assert channel.nacked == []
+    assert not ProcessedEvent.objects.exists()

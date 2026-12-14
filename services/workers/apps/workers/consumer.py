@@ -75,6 +75,8 @@ def decode_event(body) -> dict:
     event["occurred_at"] = occurred_at.isoformat()
     event["version"] = int(version)
 
+    if name not in contracts.EVENTS:
+        raise UnknownEvent(name)
     try:
         contracts.validate_event(name, data)
     except ValidationError as error:
@@ -168,6 +170,10 @@ def on_message(channel, method, _properties, body) -> None:
     delivery_tag = method.delivery_tag
     try:
         event = decode_event(body)
+    except UnknownEvent as error:
+        logger.warning("ignoring unknown event %s", error.name)
+        channel.basic_ack(delivery_tag)
+        return
     except InvalidEvent as error:
         logger.warning("rejecting invalid message: %s", error)
         channel.basic_nack(delivery_tag, requeue=False)

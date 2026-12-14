@@ -90,6 +90,7 @@ that proves it, the known limits and the dependency audit. The live part runs wi
 | `outbox` | the `jobs` image | none (no port) | sends the events that jobs saved in `jobs-db` to RabbitMQ (`publish_outbox`, M4.1) |
 | `notifications` | built from `services/notifications` | http://localhost:8004 | the notifications service: the connected user's notifications, unread count and read actions (API docs: `/api/docs/`) |
 | `notifications-consumer` | the `notifications` image | none (no port) | stores the event of `notifications.q` in `notifications-db` (`consume_events`, M4.2) |
+| `workers-consumer` | the `workers` image | none (no port) | updates a worker score from `review.created` in `workers.q` (`consume_events`, M4.6) |
 | `auth-db` | `postgres:16.16` | not published | the auth service's database (the only users table) |
 | `workers-db` | `postgres:16.16` | not published | the workers service's database (trades, profiles, posts) |
 | `jobs-db` | `postgres:16.16` | not published | the jobs service's database (requests, applications, reviews) |
@@ -105,7 +106,7 @@ How jobs sends its events (M4.1, details in `services/jobs/README.md`): an actio
 event in the `jobs_outboxevent` table of `jobs-db`, in the same transaction as the change, and
 the `outbox` container sends the unsent rows to `sanaa.events`. If RabbitMQ is stopped, the
 site keeps working and the events wait; they go out when RabbitMQ is back. Follow it with
-`docker compose logs -f outbox`. The `notifications-consumer` reads `notifications.q` and
+`docker compose logs -f outbox`. The `notifications-consumer` reads `notifications.q` and the `workers-consumer` reads `workers.q` to update scores (M4.6), and
 stores one notification per right user (M4.2, details in `services/notifications/README.md`);
 a repeated `event_id` is ignored. The notifications API (M4.3) is behind Traefik at
 `/api/v1/notifications`; each token reads and marks only its own notifications.

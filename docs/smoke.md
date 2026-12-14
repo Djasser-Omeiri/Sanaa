@@ -80,4 +80,17 @@ Options:
 | `workers` stopped | FAIL at step 3 (`GET trades answered 404`: Traefik has no workers instance), exit 1 |
 | Services started again | 19 PASS |
 
-The run on the servers is still to do (`--base http://s1-infra`); add its table here.
+## Checked on the servers (2026-12-15)
+
+Run with `python3 scripts/smoke.py --base http://s1-infra`, from the PCs of the team.
+
+| From | Result |
+|------|--------|
+| S3 (Kamel) | 19 PASS |
+| S2 (Salah) | 5 PASS, then FAIL at "Staff approve the post" after 0.2 s: "Remote end closed connection without response" (no HTTP answer) |
+
+The Traefik access log on S1 explains the failure on S2: the request reached workers-2 on S3,
+which answered 200 in 133 ms (post 9 was approved), but Traefik logged 0 bytes of body. The
+answer was lost between workers-2 (S3) and Traefik (S1), so Traefik closed the connection
+without an answer. Not a timeout and not the PC that ran the script; still being checked
+(the workers-2 logs on S3, and how often it happens).

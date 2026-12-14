@@ -12,4 +12,6 @@ COPY services/notifications/ .
 EXPOSE 8004
 # Production settings (DEBUG off, the public key required). The GP dev.py forces DEBUG=True.
 ENV DJANGO_SETTINGS_MODULE=config.settings.prod
+# Registers the HTTP service in Consul, then runs the command (M5.1); see docker/entrypoint.sh.
+ENTRYPOINT ["sh", "/app/docker/entrypoint.sh"]
 CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8004", "--workers", "3"]

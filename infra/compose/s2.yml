@@ -15,7 +15,7 @@ services:
       exec gunicorn config.wsgi:application --bind 0.0.0.0:8001 --workers 3"
     env_file: ../env/s2.env # SECRET_KEY, INTERNAL_SERVICE_TOKEN, ALLOWED_HOSTS, CONSUL_HOST...
     environment:
-      DATABASE_URL: postgres://auth:${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD in infra/env/s2.env}@auth-db:5432/auth
+      DATABASE_URL: postgres://auth:${AUTH_DB_PASSWORD:?missing}@auth-db:5432/auth
       JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_private_key
       JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key
       # Registration in Consul (M5.1) and the routers of Traefik (M5.2, M5.5).

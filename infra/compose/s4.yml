@@ -15,7 +15,7 @@ services:
       exec gunicorn config.wsgi:application --bind 0.0.0.0:8003 --workers 3"
     env_file: ../env/s4.env # SECRET_KEY, INTERNAL_SERVICE_TOKEN, ALLOWED_HOSTS, CONSUL_HOST...
     environment:
-      DATABASE_URL: postgres://jobs:${JOBS_DB_PASSWORD:?set JOBS_DB_PASSWORD in infra/env/s4.env}@jobs-db:5432/jobs
+      DATABASE_URL: postgres://jobs:${JOBS_DB_PASSWORD:?missing}@jobs-db:5432/jobs
       JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key
       MEDIA_ROOT: /app/media
       SERVICE_NAME: jobs

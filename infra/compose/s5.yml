@@ -16,7 +16,7 @@ services:
       exec gunicorn config.wsgi:application --bind 0.0.0.0:8004 --workers 3"
     env_file: ../env/s5.env # SECRET_KEY, ALLOWED_HOSTS, CONSUL_HOST...
     environment:
-      DATABASE_URL: postgres://notifications:${NOTIFICATIONS_DB_PASSWORD:?set NOTIFICATIONS_DB_PASSWORD in infra/env/s5.env}@notifications-db:5432/notifications
+      DATABASE_URL: postgres://notifications:${NOTIFICATIONS_DB_PASSWORD:?missing}@notifications-db:5432/notifications
       JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key
       SERVICE_NAME: notifications
       SERVICE_PORT: "8004"

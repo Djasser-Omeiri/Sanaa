@@ -31,7 +31,7 @@ x-workers: &workers
   restart: unless-stopped # also retries while Consul on S1 is not up yet
 
 x-workers-env: &workers-env
-  DATABASE_URL: postgres://workers:${WORKERS_DB_PASSWORD:?set WORKERS_DB_PASSWORD in infra/env/s3.env}@workers-db:5432/workers
+  DATABASE_URL: postgres://workers:${WORKERS_DB_PASSWORD:?missing}@workers-db:5432/workers
   JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key
   MEDIA_ROOT: /app/media
   SERVICE_NAME: workers

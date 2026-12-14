@@ -40,6 +40,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "sanaa_common.middleware.RequestIdMiddleware",  # first, so every log line has the id
+    "sanaa_common.middleware.InstanceHeaderMiddleware",  # M5.3: shows which instance answered
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",

@@ -44,3 +44,22 @@ class RequestIdLogFilter(logging.Filter):
     def filter(self, record):
         record.request_id = get_request_id()
         return True
+
+
+def _instance_name() -> str:
+    import socket
+
+    return socket.gethostname()
+
+
+class InstanceHeaderMiddleware:
+    """Expose which instance handled the request (M5.3 load-balancing proof)."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+        self.instance = _instance_name()
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        response["X-Served-By"] = self.instance
+        return response

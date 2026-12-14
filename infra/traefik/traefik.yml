@@ -1,4 +1,4 @@
-# Traefik static configuration (tasks M2.3 and M5.2).
+# Traefik static configuration (tasks M2.3, M5.2 and M5.5).
 # Port 80 is the only address the React app knows; the dashboard is on 8081 (local only).
 # There is no static route: every router comes from the tags that each service registers in
 # Consul (M5.1), so a new instance is routed as soon as its health check passes, and a dead
@@ -8,6 +8,12 @@ entryPoints:
   web:
     address: ":80"
     asDefault: true # the routers of the Consul tags name no entry point: they get this one only
+    http:
+      # The rules of M5.5 (dynamic.yml) on every router of port 80: CORS for the React origins
+      # only, and the security headers. The login rate limit is on its own router (auth-login).
+      middlewares:
+        - cors@file
+        - security-headers@file
   traefik:
     address: ":8081"
 
@@ -19,6 +25,10 @@ ping:
   entryPoint: traefik # GET :8081/ping, used by the container healthcheck
 
 providers:
+  # The middlewares of M5.5 (CORS, security headers, login rate limit). No route in it.
+  file:
+    filename: /etc/traefik/dynamic.yml
+    watch: true
   consulCatalog:
     endpoint:
       address: "consul:8500" # the S1 address of Consul on the servers is the same container

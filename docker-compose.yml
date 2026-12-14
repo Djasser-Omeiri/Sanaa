@@ -213,8 +213,9 @@ services:
     secrets: [jwt_public_key] # only the public key: workers can verify, never sign
     volumes:
       - workers-media:/app/media # the portfolio photos, shared by every instance of workers
-    ports:
-      - "8002:8002"
+    # No fixed host port: two instances can run (M5.3). Reach workers through Traefik.
+    expose:
+      - "8002"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health', timeout=3)"]
       interval: 10s

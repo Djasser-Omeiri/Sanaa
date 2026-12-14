@@ -72,6 +72,11 @@ The security rules in front of the services are in one place, Traefik
 Check them all against a running stack: `python scripts/check_proxy.py` (another address:
 `--base http://<server>`). It uses the login budget of your address for a minute.
 
+### Security checklist (M7.1)
+`docs/security.md` lists every point of the security checklist with the test or the command
+that proves it, the known limits and the dependency audit. The live part runs with
+`python scripts/check_security.py` (after `seed_demo.py`); it changes no data.
+
 | Container | Image (pinned) | Address on your PC | What |
 |---|---|---|---|
 | `traefik` | `traefik:v3.8.2` | http://localhost (API: `/api/v1/...`) | the entry point; must stay on Traefik **v3** |

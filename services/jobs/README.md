@@ -19,11 +19,16 @@ publishes `review.created`, and workers updates the score from that event (M4.6,
 
 ## Calls to the other services
 
-`apps/jobs/clients.py` is the only door: `AUTH_URL` for names and phones, `WORKERS_URL` for
-trades, can-apply, the search area, profiles and the profile owner. All of these are reads:
-since M4.7 jobs makes no write call to another service (the score update is an event).
+`apps/jobs/clients.py` is the only door: auth for names and phones, workers for trades,
+can-apply, the search area, profiles and the profile owner. All of these are reads: since
+M4.7 jobs makes no write call to another service (the score update is an event).
 A call has a timeout of 1 second to connect and 3 seconds to read, a write is never retried,
 and a service that does not answer makes the page answer 503 with a message (M1.3, M3.3).
+
+No address is written anywhere (M5.4): `sanaa_common.discovery` asks Consul for the passing
+instances of `auth` or `workers` (kept 10 seconds) and uses them in turn, so two instances of
+workers share the calls. An instance that cannot be connected to is skipped at once; no
+passing instance gives 503 with the same message.
 
 ## Events: the outbox (M4.1)
 

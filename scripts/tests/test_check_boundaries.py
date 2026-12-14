@@ -194,6 +194,103 @@ def test_only_the_selected_service_is_checked(repo):
     assert len(problems(repo, only=["workers"])) == 1
 
 
+# ---- rule 6 (M5.4): no address of a service in the code or in a compose file ----
+COMPOSE_WITH_PORTS = """services:
+  jobs:
+    command: gunicorn config.wsgi:application --bind 0.0.0.0:8003
+    environment:
+      DATABASE_URL: postgres://jobs:${{JOBS_DB_PASSWORD}}@jobs-db:5432/jobs
+      RABBITMQ_URL: amqp://sanaa:${{RABBITMQ_PASSWORD}}@rabbitmq:5672/sanaa
+      ALLOWED_HOSTS: localhost,127.0.0.1,jobs
+      SERVICE_NAME: jobs
+      SERVICE_PORT: "8003"
+      CONSUL_HOST: consul
+{extra}
+    ports:
+      - "8003:8003"
+    healthcheck:
+      test: ["CMD", "python", "-c", "urlopen('http://localhost:8003/health')"]
+  workers:
+    environment:
+      DATABASE_URL: postgres://workers:x@workers-db:5432/workers
+      SERVICE_PORT: "8002"
+  consul:
+    image: hashicorp/consul:2.1.1
+    ports:
+      - "8500:8500"
+    healthcheck:
+      test: ["CMD", "consul", "members", "-http-addr=http://consul:8500"]
+"""
+
+
+def test_binds_ports_databases_consul_and_a_self_health_check_are_not_addresses(repo):
+    write(repo / "docker-compose.yml", COMPOSE_WITH_PORTS.format(extra=""))
+    write(repo / "services/jobs/config/settings/base.py", 'CONSUL_HOST = "consul"\n')
+    assert problems(repo) == []
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "      WORKERS_URL: http://workers:8002",
+        "      WORKERS_URL: http://workers",
+        "      UPSTREAM: workers:8002",
+        "      WORKERS_URL: http://localhost:8002",
+        "      WORKERS_URL: http://127.0.0.1:8002/api",
+    ],
+)
+def test_a_service_address_in_a_compose_file_fails(repo, line):
+    write(repo / "docker-compose.yml", COMPOSE_WITH_PORTS.format(extra=line))
+    [found] = problems(repo)
+    assert "docker-compose.yml:" in found and "jobs: " in found
+    assert "find it in Consul" in found or "find the service in Consul" in found
+
+
+def test_a_health_check_of_another_service_port_fails(repo):
+    compose = COMPOSE_WITH_PORTS.format(extra="").replace(
+        "http://localhost:8003/health", "http://localhost:8002/health"
+    )
+    write(repo / "docker-compose.yml", compose)
+    [found] = problems(repo)
+    assert "localhost:8002" in found
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        'SERVICE_URLS = {"auth": env("AUTH_URL", default="http://localhost:8001")}\n',
+        'WORKERS = "http://workers:8002"\n',
+        'requests.get(f"http://workers/internal/users")\n',
+    ],
+)
+def test_a_service_address_in_the_code_fails(repo, code):
+    # workers listens on 8001 here, so localhost:8001 is the port of a service
+    write(repo / "docker-compose.yml", COMPOSE_WITH_PORTS.format(extra="").replace("8002", "8001"))
+    write(repo / "services/jobs/config/settings/base.py", SETTINGS.format(app="jobs") + code)
+    [found] = problems(repo)
+    assert "services/jobs/config/settings/base.py:2" in found
+
+
+def test_the_shared_library_is_checked_and_tests_and_comments_are_not(repo):
+    write(repo / "docker-compose.yml", COMPOSE_WITH_PORTS.format(extra=""))
+    write(repo / "services/jobs/apps/jobs/tests/test_clients.py", 'URL = "http://workers:8002"\n')
+    write(repo / "services/jobs/conftest.py", 'URL = "http://workers:8002"\n')
+    write(repo / "services/jobs/apps/jobs/clients.py", "# was http://workers:8002 before M5.4\n")
+    assert problems(repo) == []
+    write(repo / "libs/sanaa_common/sanaa_common/calls.py", 'URL = "http://workers:8002"\n')
+    [found] = problems(repo)
+    assert "libs/sanaa_common/sanaa_common/calls.py:1" in found
+
+
+def test_addresses_reads_urls_and_host_port():
+    found = list(check_boundaries.addresses("a http://u:p@workers:8002/x b auth:8001 c 8003:8003"))
+    assert found == [
+        ("workers", "8002", "http://u:p@workers:8002"),
+        ("auth", "8001", "auth:8001"),
+        ("8003", "8003", "8003:8003"),
+    ]
+
+
 def test_the_command_line_exit_code(repo, capsys):
     assert check_boundaries.main(["--root", str(repo)]) == 0
     write(repo / "services/jobs/apps/jobs/clients.py", "import apps.workers\n")

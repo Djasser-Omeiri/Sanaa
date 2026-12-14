@@ -102,9 +102,14 @@ SIMPLE_JWT = {
 }
 JWT_PUBLIC_KEY_FILE = env("JWT_PUBLIC_KEY_FILE", default="")
 
-# Where the other services are. Workers calls only auth (the names). Consul replaces this
-# in M5.4.
-SERVICE_URLS = {"auth": env("AUTH_URL", default="http://localhost:8001")}
+# Where the other services are (M5.4; workers calls only auth, for the names): asked to
+# Consul by name (sanaa_common.discovery), so no address is written here or in a compose
+# file. CONSUL_HOST is "consul" in Docker and the S1 address on the servers.
+CONSUL_HOST = env("CONSUL_HOST", default="")
+CONSUL_PORT = env.int("CONSUL_PORT", default=8500)
+# Only without Consul (a service run alone outside Docker; the tests set it themselves):
+# SERVICE_URLS=auth=<base URL of auth> in .env.
+SERVICE_URLS = env.dict("SERVICE_URLS", default={})
 
 SPECTACULAR_SETTINGS = {"TITLE": "SANAA workers service", "VERSION": "1.0.0"}
 

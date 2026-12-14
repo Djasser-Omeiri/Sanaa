@@ -7,3 +7,6 @@ from .base import SIMPLE_JWT
 
 DEBUG = False
 SIMPLE_JWT = {**SIMPLE_JWT, "VERIFYING_KEY": TEST_PUBLIC_KEY}
+# The tests never ask Consul, even when .env sets CONSUL_HOST (M5.4): the client tests give
+# SERVICE_URLS themselves.
+CONSUL_HOST = ""

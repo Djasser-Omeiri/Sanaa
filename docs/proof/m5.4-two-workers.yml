@@ -1,0 +1,11 @@
+# Test only (task M5.4): run two instances of workers with scripts/check_discovery.py.
+#   docker compose -f docker-compose.yml -f docs/proof/m5.4-two-workers.yml up -d --scale workers=2 workers
+# Two instances cannot publish the same host port, so this file removes it (Traefik and the
+# other services reach workers through Consul anyway), and adds gunicorn's access log so
+# the script can see which instance answered. Back to normal: docker compose up -d workers
+services:
+  workers:
+    ports: !reset []
+    command: >-
+      sh -c "python manage.py migrate --noinput &&
+      exec gunicorn config.wsgi:application --bind 0.0.0.0:8002 --workers 3 --access-logfile -"

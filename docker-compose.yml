@@ -19,8 +19,8 @@ services:
     environment:
       DATABASE_URL: postgres://jobs:${JOBS_DB_PASSWORD}@jobs-db:5432/jobs
       ALLOWED_HOSTS: localhost,127.0.0.1,jobs # "jobs": the name the other containers use
-      AUTH_URL: http://auth:8001 # the names and phones (M3.1)
-      WORKERS_URL: http://workers:8002 # trades, profiles, search area (M3.2); reads only
+      # No address of auth or workers here: jobs finds them by name in Consul (CONSUL_HOST
+      # below, M5.4) and sends "Host: auth" or "Host: workers" to the address Consul gives.
       JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key # verifies the tokens of auth
       MEDIA_ROOT: /app/media
       # Registration in Consul (M5.1). ROUTER_RULE and EXTRA_TAGS become the Traefik routers
@@ -191,7 +191,7 @@ services:
     environment:
       DATABASE_URL: postgres://workers:${WORKERS_DB_PASSWORD}@workers-db:5432/workers
       ALLOWED_HOSTS: localhost,127.0.0.1,workers # "workers": the name the other containers use
-      AUTH_URL: http://auth:8001 # the names of the workers (GET /internal/users)
+      # workers finds auth (the names, GET /internal/users) in Consul (M5.4).
       JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key # verifies the tokens of auth
       MEDIA_ROOT: /app/media
       # Registration in Consul (M5.1), as for jobs. Two instances share the name "workers"

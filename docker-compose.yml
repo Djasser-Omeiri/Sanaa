@@ -20,7 +20,7 @@ services:
       DATABASE_URL: postgres://jobs:${JOBS_DB_PASSWORD}@jobs-db:5432/jobs
       ALLOWED_HOSTS: localhost,127.0.0.1,jobs # "jobs": the name the other containers use
       AUTH_URL: http://auth:8001 # the names and phones (M3.1)
-      WORKERS_URL: http://workers:8002 # trades, profiles, search area, score (M3.2)
+      WORKERS_URL: http://workers:8002 # trades, profiles, search area (M3.2); reads only
       JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key # verifies the tokens of auth
       MEDIA_ROOT: /app/media
     secrets: [jwt_public_key] # only the public key: jobs can verify, never sign

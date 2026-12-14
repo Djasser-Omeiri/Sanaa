@@ -1,8 +1,9 @@
 """M3.2: the workers part of the story, through the workers service alone.
 
 A worker makes a profile and a post, staff approve or reject it, clients search and open the
-public page, and a review changes the score through the temporary internal endpoint. The
-names come from auth in one batch call; nothing else is asked of another service.
+public page. The names come from auth in one batch call; nothing else is asked of another
+service. A review changes the score through the review.created event (M4.6, the consumer is
+tested in apps/workers/tests/test_consumer.py); the temporary endpoint is gone (M4.7).
 """
 
 import pytest
@@ -88,5 +89,13 @@ def test_only_staff_moderate_posts():
     assert worker.post(f"/api/v1/staff/posts/{post['id']}/approve").status_code == 403
 
 
-# M4.6: the temporary internal score-update endpoint was removed; score updates now
-# arrive as review.created events handled by the workers consumer.
+def test_the_temporary_score_endpoint_is_gone(settings, fake_auth):
+    """M4.7: jobs no longer updates a score by HTTP, so even a service with the right
+    token finds no endpoint: the score changes only through review.created (M4.6)."""
+    worker = actor("worker", "0555000002", "Karim Plumber")
+    make_profile(worker)
+    service = internal(settings)
+    # The token and the /internal/ prefix work: the 404 below is the missing endpoint.
+    assert service.get(f"/internal/workers/profiles?ids={worker.user_id}").status_code == 200
+    answer = service.post(SCORE.format(worker.user_id), {"rating": 5}, format="json")
+    assert answer.status_code == 404

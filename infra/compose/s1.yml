@@ -1,0 +1,90 @@
+# S1, the infrastructure (task M6.2): RabbitMQ, Consul, Traefik and the React app.
+# Djasser's PC. Start it, from the repository root, with:
+#   docker compose -f infra/compose/s1.yml --env-file infra/env/s1.env up -d
+#
+# Every published port is bound to the PC's Tailscale address (SERVICE_ADDRESS), never to all
+# addresses, so the home network does not reach it (M6.1); the firewall of M6.1 decides who
+# may connect. Images are pinned; the React app is the image shipped with images.py (M6.1).
+# Paths of mounted files are relative to this file (infra/compose/).
+
+name: sanaa-s1
+
+services:
+  # The broker. entrypoint.sh fills the user and password of definitions.json, so the sanaa
+  # user, the virtual host, the exchanges and the three queues exist before any service runs.
+  rabbitmq:
+    image: rabbitmq:4.4.1-management
+    hostname: rabbitmq # a fixed node name, so the data volume is reused after a recreate
+    entrypoint: ["sh", "/etc/rabbitmq/entrypoint.sh"]
+    environment:
+      RABBITMQ_USER: ${RABBITMQ_USER:?set RABBITMQ_USER in infra/env/s1.env}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in infra/env/s1.env}
+    volumes:
+      - ../rabbitmq/entrypoint.sh:/etc/rabbitmq/entrypoint.sh:ro
+      - ../rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-sanaa.conf:ro
+      - ../rabbitmq/definitions.json:/etc/rabbitmq/definitions.template.json:ro
+      - rabbitmq-data:/var/lib/rabbitmq
+    ports:
+      - "${SERVICE_ADDRESS:?set SERVICE_ADDRESS in infra/env/s1.env}:5672:5672" # S2, S3, S4, S5
+      - "${SERVICE_ADDRESS}:15672:15672" # the management page: the team only
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 1g
+    restart: unless-stopped
+
+  # The registry. The services of S2 to S5 register here with their PC's address (M5.1).
+  consul:
+    image: hashicorp/consul:2.1.1
+    command: agent -dev -client=0.0.0.0 -ui
+    volumes:
+      - ../consul/frontend.json:/consul/config/frontend.json:ro # the React app (M5.2)
+    ports:
+      - "${SERVICE_ADDRESS}:8500:8500" # the services' registration and the page: the team only
+    healthcheck:
+      test: ["CMD", "consul", "members"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 256m
+    restart: unless-stopped
+
+  # The reverse proxy: the only address of the system. Its routes come from Consul (M5.2), its
+  # rules from dynamic.yml (M5.5).
+  traefik:
+    image: traefik:v3.8.2
+    volumes:
+      - ../traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ../traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
+    environment:
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+    ports:
+      - "${SERVICE_ADDRESS}:80:80" # everyone (M6.1)
+      - "${SERVICE_ADDRESS}:8081:8081" # the dashboard: the team only
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      consul:
+        condition: service_healthy
+    mem_limit: 256m
+    restart: unless-stopped
+
+  # The React app (static files, nginx). No published port: Traefik reaches it on this
+  # network, under the name "frontend" of infra/consul/frontend.json.
+  frontend:
+    image: sanaa/frontend:${TAG:-v1.0-ms}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 64m
+    restart: unless-stopped
+
+volumes:
+  rabbitmq-data:

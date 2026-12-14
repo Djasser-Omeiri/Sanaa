@@ -72,6 +72,11 @@ The security rules in front of the services are in one place, Traefik
 Check them all against a running stack: `python scripts/check_proxy.py` (another address:
 `--base http://<server>`). It uses the login budget of your address for a minute.
 
+### Security checklist (M7.1)
+`docs/security.md` lists every point of the security checklist with the test or the command
+that proves it, the known limits and the dependency audit. The live part runs with
+`python scripts/check_security.py` (after `seed_demo.py`); it changes no data.
+
 | Container | Image (pinned) | Address on your PC | What |
 |---|---|---|---|
 | `traefik` | `traefik:v3.8.2` | http://localhost (API: `/api/v1/...`) | the entry point; must stay on Traefik **v3** |
@@ -275,8 +280,34 @@ turn. No service address is written in the code or in a compose file, except Con
 ## Deployment
 The single-server HTTPS deployment of the GP project (Caddy and `docker-compose.prod.yml`)
 is kept in the tag `v1.0-monolith`: `git checkout v1.0-monolith` and follow its README.
-The microservices are deployed on the team's PCs (`docs/servers.md`), with one compose file
-per server in `infra/compose/` (task M6.2).
+
+The microservices run on the team's four PCs, five logical servers (`docs/servers.md`,
+prepared in M6.1). Each server starts only its own part, with one command, from the
+repository root (task M6.2):
+
+| Server | PC | File | Env file (from its `.example`) | Command |
+|---|---|---|---|---|
+| S1 infrastructure | Djasser | `infra/compose/s1.yml` | `infra/env/s1.env` | `docker compose -f infra/compose/s1.yml --env-file infra/env/s1.env up -d` |
+| S2 auth | Salah | `infra/compose/s2.yml` | `infra/env/s2.env` | `docker compose -f infra/compose/s2.yml --env-file infra/env/s2.env up -d` |
+| S3 workers | Kamel | `infra/compose/s3.yml` | `infra/env/s3.env` | `docker compose -f infra/compose/s3.yml --env-file infra/env/s3.env up -d` |
+| S4 jobs | Sami | `infra/compose/s4.yml` | `infra/env/s4.env` | `docker compose -f infra/compose/s4.yml --env-file infra/env/s4.env up -d` |
+| S5 notifications | Djasser | `infra/compose/s5.yml` | `infra/env/s5.env` | `docker compose -f infra/compose/s5.yml --env-file infra/env/s5.env up -d` |
+
+Before the first start, on each PC:
+1. Load the images of the tag `v1.0-ms` (`python infra/servers/images.py load ...`, M6.1).
+2. Copy `infra/env/sN.env.example` to `infra/env/sN.env` and fill it in: the PC's Tailscale
+   address (`SERVICE_ADDRESS`), S1's address (`CONSUL_HOST`, `RABBITMQ_URL`), the secrets.
+   `INTERNAL_SERVICE_TOKEN` and the RabbitMQ password are the same on every server; each
+   service has its own `SECRET_KEY` and database password. On Fedora: `chmod 600`.
+3. The token keys: `infra/keys/jwt_public.pem` on every PC except S1 alone (S5 shares the PC
+   with S1, so Djasser's PC has it), and `infra/keys/jwt_private.pem` **only on S2**.
+
+Every published port is bound to the PC's Tailscale address only, databases and consumers
+publish none, and each container restarts by itself, has a health check and a memory limit.
+The services register in Consul on S1 with their PC's address, so no service address is
+written anywhere: Traefik and the services find each other there. The start order of the
+brief (S1, then S5, then S2 to S4, then the proxy) is task M6.3. Stop a server with the same
+command and `down` instead of `up -d`.
 
 ## Project structure
     services/auth/           the auth service (M3.1): apps/accounts, the users, roles and tokens

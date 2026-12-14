@@ -3,7 +3,8 @@
 The jobs service (task M3.3): the job requests and their photos, the applications, and the
 reviews of workers. Its data lives only here, in its own database. It verifies the tokens of
 auth alone, with the public key; it asks auth for names and phones and workers for trades,
-profiles, the search area and the temporary score update.
+profiles and the search area. It never changes data of another service: a new review only
+publishes `review.created`, and workers updates the score from that event (M4.6, M4.7).
 
 **Owner:** Kamel (task M3.3); the outbox: Sami (task M4.1).
 
@@ -19,7 +20,8 @@ profiles, the search area and the temporary score update.
 ## Calls to the other services
 
 `apps/jobs/clients.py` is the only door: `AUTH_URL` for names and phones, `WORKERS_URL` for
-trades, can-apply, the search area, profiles, the profile owner and the temporary score update.
+trades, can-apply, the search area, profiles and the profile owner. All of these are reads:
+since M4.7 jobs makes no write call to another service (the score update is an event).
 A call has a timeout of 1 second to connect and 3 seconds to read, a write is never retried,
 and a service that does not answer makes the page answer 503 with a message (M1.3, M3.3).
 

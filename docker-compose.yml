@@ -161,6 +161,12 @@ services:
       SERVICE_PORT: "8001"
       CONSUL_HOST: consul
       ROUTER_RULE: "PathPrefix(`/api/v1/auth/`) || Path(`/api/v1/me`)"
+      # The login has its own router (M5.5) with the rate limit of infra/traefik/dynamic.yml; its
+      # priority beats the auth router above, whose default priority is the length of its rule.
+      EXTRA_TAGS: >-
+        traefik.http.routers.auth-login.rule=Path(`/api/v1/auth/login`),
+        traefik.http.routers.auth-login.priority=400,
+        traefik.http.routers.auth-login.middlewares=login-ratelimit@file
     secrets: [jwt_private_key, jwt_public_key] # the only container with the private key
     ports:
       - "8001:8001"
@@ -353,6 +359,11 @@ services:
     image: traefik:v3.8.2
     volumes:
       - ./infra/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./infra/traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro # CORS, headers, rate limit (M5.5)
+    environment:
+      # The browser origins allowed by CORS (M5.5), comma-separated. The app served by Traefik
+      # (http://localhost) is the same origin as the API and needs none; this is for npm run dev.
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
     ports:
       - "80:80"
       - "8081:8081"

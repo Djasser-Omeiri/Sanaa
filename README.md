@@ -56,6 +56,22 @@ service registers them in Consul as tags (`ROUTER_RULE` and `EXTRA_TAGS` in
 health check passes get traffic. An unknown `/api/...` path or any `/internal...` path gets a
 404.
 
+### Proxy rules (M5.5)
+The security rules in front of the services are in one place, Traefik
+(`infra/traefik/dynamic.yml`, details in `infra/traefik/README.md`):
+
+- **CORS** is answered by Traefik, for the origins of `ALLOWED_ORIGINS` only (default
+  `http://localhost:5173`, the `npm run dev` address). The app opened at http://localhost is on
+  the same origin as the API and needs no CORS. The services have no CORS code any more.
+- **Login rate limit:** 5 logins per minute from one address, burst 5; the sixth gets 429.
+  `scripts/seed_demo.py` waits by itself when it is limited.
+- **Security headers** on every response: `X-Content-Type-Options: nosniff` and
+  `Referrer-Policy: strict-origin-when-cross-origin`.
+- **`/internal/...`** matches no router: 404 from outside.
+
+Check them all against a running stack: `python scripts/check_proxy.py` (another address:
+`--base http://<server>`). It uses the login budget of your address for a minute.
+
 | Container | Image (pinned) | Address on your PC | What |
 |---|---|---|---|
 | `traefik` | `traefik:v3.8.2` | http://localhost (API: `/api/v1/...`) | the entry point; must stay on Traefik **v3** |

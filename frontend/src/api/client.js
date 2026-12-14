@@ -27,6 +27,10 @@ export class ApiError extends Error {
 
 // The backend answers business errors with {"message": ...} and DRF validation errors with {field: [...]}.
 function toApiError(status, data) {
+  // Traefik's login rate limit (M5.5) answers 429 with a plain-text body.
+  if (status === 429) {
+    return new ApiError('Too many attempts. Please wait a minute and try again.', status)
+  }
   if (data?.message) return new ApiError(data.message, status)
   if (data?.detail) return new ApiError(data.detail, status)
 

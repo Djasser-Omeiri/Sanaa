@@ -18,7 +18,7 @@ environ.Env.read_env(BASE_DIR.parent.parent / ".env")
 SECRET_KEY = env("SECRET_KEY")  # also signs the photo links (sanaa_common.photo_urls)
 DEBUG = env.bool("DEBUG", default=False)
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
-CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:5173"])
+# CORS is answered by Traefik (M5.5, infra/traefik/dynamic.yml): no CORS code here.
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=["http://localhost:5173"])
 SECURE_CONTENT_TYPE_NOSNIFF = True
 
@@ -35,13 +35,11 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "rest_framework",
     "drf_spectacular",
-    "corsheaders",
     "apps.workers",
 ]
 
 MIDDLEWARE = [
     "sanaa_common.middleware.RequestIdMiddleware",  # first, so every log line has the id
-    "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",

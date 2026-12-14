@@ -82,15 +82,31 @@ Options:
 
 ## Checked on the servers (2026-12-15)
 
-Run with `python3 scripts/smoke.py --base http://s1-infra`, from the PCs of the team.
+Run from Salah's PC (S2) through the S1 address only (`--base http://<S1 address>`), with the
+demo staff account; the five servers of M6.3 on the four PCs.
 
-| From | Result |
-|------|--------|
-| S3 (Kamel) | 19 PASS |
-| S2 (Salah) | 5 PASS, then FAIL at "Staff approve the post" after 0.2 s: "Remote end closed connection without response" (no HTTP answer) |
+| # | Step | Result | Time |
+|---|------|--------|------|
+| 1 | Register a client and a worker | PASS | 0.8 s |
+| 2 | Log in (client, worker, staff) | PASS | 1.7 s |
+| 3 | Trades from `GET /trades` | PASS | 0.2 s |
+| 4 | The worker creates a profile | PASS | 0.3 s |
+| 5 | The worker posts 3 photos | PASS | 0.4 s |
+| 6 | Staff approve the post | PASS | 0.4 s |
+| 7 | The client posts a request with a photo | PASS | 0.9 s |
+| 8 | Staff approve the request | PASS | 0.7 s |
+| 9 | The worker sees it nearby | PASS | 0.7 s |
+| 10 | The worker applies | PASS | 0.5 s |
+| 11 | The client sees the applicant | PASS | 1.0 s |
+| 12 | The client confirms the worker | PASS | 0.3 s |
+| 13 | The client's notification | PASS | 0.1 s |
+| 14 | The worker's notification | PASS | 0.1 s |
+| 15 | The client completes the job | PASS | 0.3 s |
+| 16 | The worker's completion notification | PASS | 1.2 s |
+| 17 | The client reviews the worker | PASS | 0.4 s |
+| 18 | The worker's score changes | PASS | 2.1 s |
+| 19 | Photo links (and changed links) | PASS | 1.6 s |
 
-The Traefik access log on S1 explains the failure on S2: the request reached workers-2 on S3,
-which answered 200 in 133 ms (post 9 was approved), but Traefik logged 0 bytes of body. The
-answer was lost between workers-2 (S3) and Traefik (S1), so Traefik closed the connection
-without an answer. Not a timeout and not the PC that ran the script; still being checked
-(the workers-2 logs on S3, and how often it happens).
+**19 PASS in 13.6 s.** Slower than on one PC (about 5 s) because every call crosses the
+network between the homes; the events through RabbitMQ still arrive in about a second
+(steps 13, 14 and 16), and the score in about 2 seconds (step 18).

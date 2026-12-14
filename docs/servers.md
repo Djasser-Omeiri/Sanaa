@@ -40,8 +40,9 @@ Docker Desktop settings.
 
 ## How to reach each server
 
-Only Traefik's port 80 on S1 is for everyone. The other ports are opened in M6.1, on the
-**private** network profile of the Windows firewall, and only for the addresses listed.
+Only Traefik's port 80 on S1 is for everyone. The other ports are opened in M6.1 by the
+scripts of `infra/servers/`, only for the addresses listed; every other incoming connection is
+blocked (see "Prepare the servers" below).
 
 | Server | Port | What | Open to |
 |---|---|---|---|
@@ -104,3 +105,110 @@ after a reboot) and try again; if it still fails, try a phone hotspot now, not i
 | Docker Desktop binds a port to the Tailscale address only | ok on S2 (11 Dec 2026): nginx on `s2-auth:8001` answers, the same port on the home network address does not |
 | nginx on S4 (`s4-jobs:8003`) opened from S2 | ok (11 Dec 2026) |
 | nginx on S3 (`s3-workers:8002`) opened from S1 | ok (11 Dec 2026) |
+
+## Prepare the servers (M6.1)
+
+Every step below is done on each PC by its owner; the scripts are in `infra/servers/`
+(see its README). First, on every PC: `git pull`, then copy
+`infra/env/servers.env.example` to `infra/env/servers.env` and fill in the four Tailscale
+addresses (the same file on the four PCs; it is git-ignored).
+
+### 1. Docker starts with the PC
+
+- Windows (S1, S2, S4): Docker Desktop, Settings, General: "Start Docker Desktop when you sign
+  in". Docker Desktop only starts once someone signs in to Windows: after a reboot, sign in.
+- Fedora (S3): `sudo systemctl enable --now docker containerd`.
+
+### 2. Log limits (10 MB, 3 files)
+
+- Windows: Docker Desktop, Settings, Docker Engine: add these lines to the JSON, then "Apply &
+  restart":
+  `"log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "3" }`
+- Fedora: put the content of `infra/servers/daemon.json` in `/etc/docker/daemon.json` (merge it
+  if the file exists), then `sudo systemctl restart docker`.
+
+The limits apply to containers created afterwards: recreate the running ones
+(`docker compose up -d --force-recreate`).
+
+### 3. Clocks
+
+- Windows: Settings, Time & language, Date & time: "Set time automatically" on, then "Sync now"
+  (or, as Administrator, `w32tm /resync`).
+- Fedora: `timedatectl` must show "System clock synchronized: yes" (`sudo timedatectl set-ntp true`).
+- Docker Desktop's VM can drift after the PC sleeps: `check_host.py` compares it too; fix it with
+  `wsl --shutdown` and a restart of Docker Desktop.
+
+### 4. Firewall
+
+- S1 (with S5), S2, S4, in PowerShell **as Administrator**, from the repository root:
+  `powershell -ExecutionPolicy Bypass -File infra\servers\firewall-windows.ps1 -Server S2`
+  (S1 or S4 on the other PCs). The script turns the firewall on with incoming connections
+  blocked by default, disables Docker Desktop's own "allow everything" rules, and adds one rule
+  per port of the PC for the allowed addresses only (group "SANAA"). `-Remove` undoes it.
+  Tailscale for Windows adds its own rule, `Tailscale-In`, which allows **every** port from
+  every Tailscale address, and recreates it each time it starts. Block rules always win over
+  allow rules in Windows Firewall, so the script also adds block rules, for the Tailscale
+  addresses only: each restricted port is blocked for the other addresses, and every TCP port
+  that is not in the PC's table is blocked (the database included). Found in the first test
+  run (14 Dec 2026): without them, 5432 and S1's 8004 answered from every PC.
+  A **third-party firewall** (AVG, Avast, Norton...) must have its firewall part turned off:
+  it filters at the same level as Windows and can let in what the SANAA block rules forbid
+  (found on S2 with AVG: 5432 answered from S4 although the block rule was in place).
+  `check_host.py` reports it as "Other firewall".
+- S3: `sudo bash infra/servers/firewall-fedora.sh install`. Docker's published ports pass before
+  firewalld's zones on Linux, so the script filters in Docker's `DOCKER-USER` chain (and adds
+  the same rule in firewalld); `install` re-applies the rules after every reboot.
+  `status` shows them, `remove` undoes them.
+
+In the compose files of M6.2, every published port is also bound to the PC's own Tailscale
+address (`<address>:8003:8003`), so the home network never reaches it.
+
+### 5. Images
+
+Built once on one PC, tagged `v1.0-ms`, and copied to the others, so every server runs the
+same images: `python infra/servers/images.py build`, then `save` (a `sanaa-ms-v1.0-ms.tar`
+file, git-ignored), copied to the other PCs, then `python infra/servers/images.py load sanaa-ms-v1.0-ms.tar` on each PC.
+`python infra/servers/images.py ids` must print the same ids on the four PCs.
+
+How to copy the file: Taildrop (`tailscale file cp`) only works between devices of the same
+Tailscale account ("peer is owned by a different user"), and the firewall blocks its port
+anyway. Port 8001 of S2 is open to S1, S3 and S4 and unused until auth is deployed, so S2
+serves the file there for a few minutes: on S2, in the folder of the file,
+`python -m http.server 8001 --bind <S2 address>`; on each other PC,
+`curl.exe -o sanaa-ms-v1.0-ms.tar http://<S2 address>:8001/sanaa-ms-v1.0-ms.tar` (`curl` on
+Fedora). Compare the SHA-256 of the file on both sides (`Get-FileHash` on Windows,
+`sha256sum` on Fedora), then stop the server with Ctrl+C. A USB key works too.
+
+### 6. No updates before the demo
+
+No Windows, Fedora or Docker Desktop update during the week before the demo: Windows Update,
+"Pause updates" for 1 week; Docker Desktop, Settings, Software updates: "Automatically check
+for updates" off; Fedora: no `dnf upgrade`.
+
+### Results
+
+`python infra/servers/check_host.py --server SN` on each PC:
+
+| Check | S1/S5 (Djasser) | S2 (Salah) | S3 (Kamel) | S4 (Sami) |
+|---|---|---|---|---|
+| Docker starts with the PC | Yes| Yes| Yes| Yes|
+| Log limits (json-file, 10m, 3) | Yes| Yes| Yes| Yes|
+| Clock of the PC (offset) | Yes| Yes| Yes| Yes|
+| Clock inside Docker (offset) | Yes| Yes| Yes| Yes|
+| Updates paused until after the demo | Yes| Yes| Yes| Yes|
+| Firewall script applied | Yes| Yes| Yes| Yes|
+| Image ids of `v1.0-ms` identical | Yes| Yes| Yes| Yes|
+
+`python infra/servers/probe.py start SN` on the PC being tested, then
+`python infra/servers/check_ports.py --from SM` on each other PC (all PASS):
+
+| From \ To | S1/S5 | S2 | S3 | S4 |
+|---|---|---|---|---|
+| S1/S5 | | PASS| PASS| PASS |
+| S2 | PASS| | PASS| PASS|
+| S3 | PASS| PASS| | PASS|
+| S4 | PASS| PASS| PASS| |
+| Outside the team (`--from OTHER`) | | | | |
+
+The two checks the task names: from S4, S3:8002 answers and S3:5432 is refused; from outside
+the team, only S1:80 answers (`nmap -Pn -p 1-65535 <address>` on each PC shows only that port).

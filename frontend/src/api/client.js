@@ -2,8 +2,9 @@
 import { clearTokens, getTokens, setTokens } from '../auth/tokenStorage.js'
 import { refreshAccessToken } from './auth.js'
 
-// Base URL of the Django API (see frontend/.env.example).
-export const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080/api/v1'
+// The API through Traefik, the only address the React app knows (M4.4): http://localhost/api/v1
+// locally, the S1 address on the servers (see frontend/.env.example).
+export const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost/api/v1'
 
 // Uploaded images come back as paths like "/media/portfolio/abc.jpg", served by the backend host.
 export function mediaUrl(path) {

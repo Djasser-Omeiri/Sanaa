@@ -602,5 +602,31 @@
     "notices": {
       "resent": "تمت إعادة إرسال طلبك للمراجعة."
     }
+  },
+  "notifications": {
+    "title": "الإشعارات",
+    "subtitle": "ما حدث في طلباتك وترشحاتك",
+    "bellUnread_zero": "الإشعارات: لا يوجد غير مقروء",
+    "bellUnread_one": "الإشعارات: إشعار واحد غير مقروء",
+    "bellUnread_two": "الإشعارات: إشعاران غير مقروءين",
+    "bellUnread_few": "الإشعارات: {{count}} إشعارات غير مقروءة",
+    "bellUnread_many": "الإشعارات: {{count}} إشعارًا غير مقروء",
+    "bellUnread_other": "الإشعارات: {{count}} إشعار غير مقروء",
+    "unread": "غير مقروء",
+    "markAll": "تعليم الكل كمقروء",
+    "filters": {
+      "all": "الكل",
+      "unread": "غير المقروءة"
+    },
+    "emptyTitle": "لا توجد إشعارات بعد",
+    "emptyText": "ستصلك هنا إشعارات عندما يترشح أحد، أو يتم اختياره، أو عند إنهاء عمل أو تقييمه.",
+    "allReadTitle": "لا جديد",
+    "allReadText": "تمت قراءة جميع الإشعارات.",
+    "application_created": "ترشح حرفي لطلبك.",
+    "application_confirmed": "خبر سار: اختارك العميل لهذا العمل.",
+    "application_not_selected": "اختار العميل حرفيًا آخر لهذا الطلب.",
+    "request_completed": "تم تعليم العمل كمنتهٍ.",
+    "review_created": "تلقيت تقييمًا جديدًا: {{rating}}/5.",
+    "unknown": "نشاط جديد على أحد الطلبات."
   }
 }

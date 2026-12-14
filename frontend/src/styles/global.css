@@ -331,3 +331,23 @@ html[dir="rtl"] .back-link svg { transform: scaleX(-1); }
 .confirm-box > p { color: var(--navy); font-size: 13px; font-weight: 500; }
 .confirm-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
 @media (max-width: 760px) { .confirm-buttons .btn { flex: 1 1 0; } }
+
+/* Notifications (M4.4): the bell of the app header and the notifications page. */
+.notification-bell { position: relative; display: inline-grid; width: 40px; height: 40px; flex: none; place-items: center; border: 1.5px solid var(--line); border-radius: 50%; background: #fff; color: var(--navy); }
+.notification-bell:hover { border-color: var(--blue); color: var(--blue); }
+.bell-count { position: absolute; top: -5px; inset-inline-end: -6px; min-width: 20px; height: 20px; padding: 0 5px; border: 2px solid #fff; border-radius: 999px; background: var(--red); color: #fff; font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; }
+.notification-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.notification-item { display: flex; width: 100%; align-items: center; gap: 14px; padding: 16px 18px; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.notification-item:hover { border-color: var(--blue); }
+.notification-item.unread { border-inline-start: 4px solid var(--blue); background: #f5f9ff; }
+.notification-icon { display: inline-grid; width: 40px; height: 40px; flex: none; place-items: center; border-radius: 50%; background: var(--soft); color: var(--blue); }
+.notification-icon.kind-application-confirmed, .notification-icon.kind-request-completed { background: #dcfce7; color: var(--green); }
+.notification-icon.kind-application-not_selected { background: var(--surface); color: var(--muted); }
+.notification-icon.kind-review-created { background: #fef3c7; color: var(--amber); }
+.notification-body { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 3px; }
+.notification-body strong { color: var(--navy); font-size: 14px; font-weight: 600; }
+.notification-item:not(.unread) .notification-body strong { font-weight: 500; }
+.notification-body small { color: var(--muted); font-size: 12px; }
+.unread-label { color: var(--blue); font-weight: 600; }
+.notification-chevron { flex: none; color: var(--muted); }
+[dir='rtl'] .notification-chevron { transform: scaleX(-1); }

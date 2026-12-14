@@ -4,14 +4,18 @@ No users table, no call to auth: JWTStatelessUserAuthentication builds the user 
 token, and sanaa_common.authentication.TokenUser gives its id back as a number.
 """
 
+import hashlib
+import hmac
+import json
 from datetime import timedelta
 
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from django.db import connection
+from jwt.utils import base64url_encode
 from sanaa_common import calls
-from sanaa_common.testing import TEST_PRIVATE_KEY, make_token
+from sanaa_common.testing import TEST_PRIVATE_KEY, TEST_PUBLIC_KEY, make_token
 
 from apps.jobs.models import JobRequest
 from tests import fake_workers
@@ -97,4 +101,14 @@ def test_a_token_signed_with_another_key_is_refused(api_client):
     claims = jwt.decode(make_token(7, ["staff"]), options={"verify_signature": False})
     other = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     forged = jwt.encode(claims, other, algorithm="RS256")
+    assert api_client.get("/api/v1/requests/mine", **bearer(forged)).status_code == 401
+
+
+def test_an_hs256_token_made_with_the_public_key_is_refused(api_client):
+    """The classic RS256 attack (M7.1): sign with HS256, using the public key as the secret."""
+    claims = jwt.decode(make_token(7, ["client"]), options={"verify_signature": False})
+    header = base64url_encode(b'{"alg":"HS256","typ":"JWT"}').decode()
+    payload = base64url_encode(json.dumps(claims).encode()).decode()
+    signature = hmac.new(TEST_PUBLIC_KEY.encode(), f"{header}.{payload}".encode(), hashlib.sha256)
+    forged = f"{header}.{payload}.{base64url_encode(signature.digest()).decode()}"
     assert api_client.get("/api/v1/requests/mine", **bearer(forged)).status_code == 401

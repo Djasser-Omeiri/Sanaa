@@ -16,7 +16,13 @@ It fails (exit code 1) and names the file and the line when:
 4. a service reads a DATABASE_URL whose host is the database of another service
    (docker-compose.yml and the per-server files infra/compose/*.yml, infra/env/*);
 5. with --migrations: "manage.py showmigrations" lists an app that is neither the
-   service's own nor one of Django's.
+   service's own nor one of Django's;
+6. the address of a service is written in the code (of a service or of libs/sanaa_common,
+   tests excepted) or in a compose file (task M5.4): a URL or "host:port" whose host is a
+   service name (http://workers:8002), or localhost / 127.0.0.1 with the port of a service.
+   The services find each other in Consul; only Consul's own address may be written. A
+   server's own bind (0.0.0.0:8002), a published port ("8002:8002"), SERVICE_PORT and a
+   container's health check of its own port are not addresses of another service.
 
 Only the standard library is used, so it runs before anything is installed.
 """
@@ -309,6 +315,107 @@ def check_databases(root: Path, names: set[str], selected: set[str]):
             )
 
 
+# ---- rule 6 (M5.4): no address of a service in the code or in a compose file ----
+URL = re.compile(
+    r"\b[a-z][a-z0-9+.-]*://(?:[^@/\s\"'`]*@)?(?P<host>[a-z0-9_.-]+)(?::(?P<port>\d+))?",
+    re.IGNORECASE,
+)
+HOST_PORT = re.compile(
+    r"(?<![\w.@/:-])(?P<host>[a-z0-9][a-z0-9_.-]*):(?P<port>\d{2,5})\b", re.IGNORECASE
+)
+SERVICE_PORT = re.compile(r"""\bSERVICE_PORT\s*[:=]\s*["']?(\d+)""")
+LOCAL_HOSTS = {"localhost", "127.0.0.1"}
+
+
+def addresses(line: str):
+    """(host, port or None, text) for each URL or host:port written on a line."""
+    for match in URL.finditer(line):
+        yield match.group("host").lower(), match.group("port"), match.group(0)
+    rest = URL.sub(" ", line)  # a URL's own "user:password@" or "host:port" is read once
+    for match in HOST_PORT.finditer(rest):
+        yield match.group("host").lower(), match.group("port"), match.group(0)
+
+
+def compose_paths(root: Path) -> list[Path]:
+    paths = sorted(root.glob("docker-compose*.yml")) + sorted(root.glob("compose*.yml"))
+    return paths + sorted((root / "infra" / "compose").glob("*.yml"))
+
+
+def compose_lines(path: Path):
+    """(service block or None, line number, line) for each line under services:."""
+    service, in_services = None, False
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if indent == 0:
+            in_services, service = line.startswith("services:"), None
+            continue
+        if in_services and indent == 2 and line.rstrip().endswith(":"):
+            service = line.strip()[:-1]
+            continue
+        if in_services:
+            yield service, number, line
+
+
+def service_ports(root: Path) -> dict[str, str]:
+    """{compose block: its SERVICE_PORT} over every compose file (M5.1 sets one per service)."""
+    ports = {}
+    for path in compose_paths(root):
+        for block, _, line in compose_lines(path):
+            match = SERVICE_PORT.search(line)
+            if match and block:
+                ports[block] = match.group(1)
+    return ports
+
+
+def address_problem(host: str, port: str | None, text: str, names: set[str], ports: set[str]):
+    if host in names:
+        return f"the address of the {host} service is written ({text}): find it in Consul"
+    if host in LOCAL_HOSTS and port in ports:
+        return f"a service port on {host} is written ({text}): find the service in Consul"
+    return None
+
+
+def is_test_file(path: Path) -> bool:
+    return "tests" in path.parts or path.name.startswith("test_") or path.name == "conftest.py"
+
+
+def code_lines(path: Path):
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.lstrip().startswith("#"):
+            yield number, line
+
+
+def check_addresses(root: Path, names: set[str], selected: set[str]):
+    """Rule 6: the services find each other in Consul; no address of theirs is written."""
+    own_port = service_ports(root)
+    ports = set(own_port.values())
+    for path in compose_paths(root):
+        for block, number, line in compose_lines(path):
+            if block in names and block not in selected:
+                continue
+            for host, port, text in addresses(line):
+                if host in LOCAL_HOSTS and port is not None and port == own_port.get(block):
+                    continue  # the container checks itself (its health check)
+                message = address_problem(host, port, text, names, ports)
+                if message:
+                    yield Problem(path, number, f"{block}: {message}" if block else message)
+    folders = [root / "services" / name for name in sorted(selected)]
+    folders.append(root / "libs" / "sanaa_common" / "sanaa_common")
+    for folder in folders:
+        if not folder.is_dir():
+            continue
+        for path in python_files(folder):
+            if is_test_file(path.relative_to(folder)):
+                continue
+            for number, line in code_lines(path):
+                for host, port, text in addresses(line):
+                    message = address_problem(host, port, text, names, ports)
+                    if message:
+                        yield Problem(path, number, message)
+
+
 def check_showmigrations(service_dir: Path, own: set[str]):
     """Rule 5: showmigrations lists only the service's own apps and Django's."""
     result = subprocess.run(
@@ -345,6 +452,7 @@ def run(root: Path, selected: list[str] | None, migrations: bool) -> list[Proble
         if migrations:
             problems += check_showmigrations(folder, own)
     problems += check_databases(root, set(services), set(chosen))
+    problems += check_addresses(root, set(services), set(chosen))
     return problems
 
 

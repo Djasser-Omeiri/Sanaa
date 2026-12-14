@@ -152,11 +152,14 @@ SIMPLE_JWT = {
 }
 JWT_PUBLIC_KEY_FILE = env("JWT_PUBLIC_KEY_FILE", default="")
 
-# Where the other services are (M3.1, M3.2). Consul replaces this in M5.4.
-SERVICE_URLS = {
-    "auth": env("AUTH_URL", default="http://localhost:8001"),
-    "workers": env("WORKERS_URL", default="http://localhost:8002"),  # M3.2
-}
+# Where the other services are (M5.4): asked to Consul by name (sanaa_common.discovery), so
+# no address is written here or in a compose file. CONSUL_HOST is "consul" in Docker and the
+# S1 address on the servers.
+CONSUL_HOST = env("CONSUL_HOST", default="")
+CONSUL_PORT = env.int("CONSUL_PORT", default=8500)
+# Only without Consul (a service run alone outside Docker; the tests set it themselves):
+# SERVICE_URLS=auth=<base URL of auth>,workers=<base URL of workers> in .env.
+SERVICE_URLS = env.dict("SERVICE_URLS", default={})
 
 # RabbitMQ (M4.1): where the publish_outbox command sends the events, for example
 # amqp://sanaa:<password>@rabbitmq:5672/sanaa (the user and virtual host of M2.3). Only that

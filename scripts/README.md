@@ -6,8 +6,15 @@
 `check_boundaries.py` checks that the services stay separate: no import of another
 service's app, no ForeignKey, table or migration pointing at another service, no foreign app
 in `INSTALLED_APPS`, no other service's database, and (with `--migrations`) a
-`showmigrations` with only the service's own apps and Django's (task M3.4). CI runs it in
-every Python workflow, with its tests in `tests/`.
+`showmigrations` with only the service's own apps and Django's (task M3.4). Since M5.4 it also
+fails on the address of a service written in the code or in a compose file (they find each
+other in Consul; only Consul's own address may be written). CI runs it in every Python
+workflow, with its tests in `tests/`.
+
+`check_discovery.py` checks discovery on the running stack (task M5.4): with two workers
+instances (started with `docs/proof/m5.4-two-workers.yml`), jobs uses them in turn, keeps
+working when one is stopped or crashes, and answers 503 with the message when none passes.
+It starts the containers again at the end. Steps in its first lines.
 
 `seed_demo.py` fills an empty stack with the demo data through the public API, like the React
 app: `create_staff` on auth, then the accounts, the worker profiles, the approved portfolio
@@ -17,4 +24,5 @@ needs only Python: `python scripts/seed_demo.py` (`--api` for another address,
 
 `smoke.py` (the whole user story against any address, task M7.2).
 
-**Owner:** Djasser (tasks M3.1, M3.4, M3.6, M7.2). `smoke.py` comes with M7.2.
+**Owner:** Djasser (tasks M3.1, M3.4, M3.6, M7.2); `check_discovery.py` and rule 6 of
+`check_boundaries.py`: Sami (task M5.4). `smoke.py` comes with M7.2.

@@ -97,9 +97,8 @@ The variables of `.env` (copy `.env.example`; never commit `.env`):
 | `INTERNAL_SERVICE_TOKEN` | the services | secret for calls between services (M1.1) |
 | `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | rabbitmq | the RabbitMQ user (letters, digits, `-` and `_` only) |
 | `RABBITMQ_URL` | outbox (M4.1), notifications-consumer (M4.2) | `amqp://<user>:<password>@rabbitmq:5672/sanaa` (the APIs themselves never use it) |
-| `CONSUL_HOST` | the services (later) | where the services register and find each other |
-| `AUTH_URL` | workers, jobs | where they find auth outside Docker (compose sets `http://auth:8001`) |
-| `WORKERS_URL` | jobs | where jobs finds workers outside Docker (compose sets `http://workers:8002`) |
+| `CONSUL_HOST` | the services | where the services register (M5.1) and find each other by name (M5.4) |
+| `SERVICE_URLS` | jobs, workers | only outside Docker without Consul (empty `CONSUL_HOST`): `auth=<url>,workers=<url>` |
 | `AUTH_DB_PASSWORD`, `WORKERS_DB_PASSWORD`, `JOBS_DB_PASSWORD`, `NOTIFICATIONS_DB_PASSWORD` | the four service databases | each database's password (user and database are named after the service) |
 
 If a variable is missing, `docker compose up` stops at once and names it.
@@ -237,7 +236,11 @@ table: each reads the user id and the roles from the token
 (`JWTStatelessUserAuthentication`). Jobs asks auth for names and phones and workers for
 trades, profiles and scores through `apps/jobs/clients.py` (HTTP, internal endpoints);
 workers asks auth only for names; notifications calls no service at all. If a service is
-down, the pages that need it answer 503; the rest works.
+down, the pages that need it answer 503; the rest works. A service finds another one by its
+name in Consul (M5.4, `libs/sanaa_common/sanaa_common/discovery.py`): it asks for the
+instances whose health check passes, keeps the answer ten seconds and uses the instances in
+turn. No service address is written in the code or in a compose file, except Consul's own
+(`scripts/check_boundaries.py` checks it).
 
 - Layers inside a module: `urls` then `apis` (thin DRF views) then `services` (rules and writes) then `selectors` (reads) then `models`.
 - Between modules: only through `services` and `selectors`, with plain ids (no foreign keys across modules, no imports of another module's models).

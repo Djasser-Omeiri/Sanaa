@@ -17,6 +17,12 @@ const TITLE_MAX = 120
 const DESCRIPTION_MAX = 2000
 const FIELD_NAMES = { title: 'title', description: 'description', photos: 'photos' }
 
+// A key for each new photo preview. Not crypto.randomUUID(): browsers only have it on secure
+// pages (HTTPS or localhost), and the servers serve the app on http://<S1 address> (M6.2),
+// where it is missing and every picked photo was dropped.
+let nextPhotoKey = 0
+const newPhotoKey = () => `new-${Date.now()}-${(nextPhotoKey += 1)}`
+
 function validatePost({ title, description, photos, needsPhotos }, t) {
   const errors = {}
   if (!title.trim()) errors.title = t('postForm.errors.title')
@@ -114,7 +120,7 @@ function PostFormBody({ post }) {
     files.forEach((file) => {
       if (!ALLOWED_TYPES.includes(file.type)) problems.push(t('postForm.errors.fileType', { name: file.name }))
       else if (file.size > MAX_SIZE_MB * 1024 * 1024) problems.push(t('postForm.errors.fileSize', { name: file.name, mb: MAX_SIZE_MB }))
-      else accepted.push({ id: crypto.randomUUID(), name: file.name, url: URL.createObjectURL(file), file })
+      else accepted.push({ id: newPhotoKey(), name: file.name, url: URL.createObjectURL(file), file })
     })
     setRejectedFiles(problems)
     setPhotos((current) => [...current, ...accepted])

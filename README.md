@@ -34,9 +34,9 @@ service from `services/notifications` (M4.2).
 6. Demo data: `python scripts/seed_demo.py` fills the empty stack through the API (see
    "Demo accounts" below). Or register in the app, and make a staff account with
    `docker compose exec auth python manage.py create_staff --phone ... --password "..." --full-name "..."`.
-7. API documentation: http://localhost:8001/api/docs/ (auth), http://localhost:8002/api/docs/
-   (workers), http://localhost:8003/api/docs/ (jobs) and http://localhost:8004/api/docs/
-   (notifications)
+7. API documentation: http://localhost:8001/api/docs/ (auth), http://localhost:8003/api/docs/
+   (jobs) and http://localhost:8004/api/docs/ (notifications). workers has no host port since
+   M5.3 (two instances can run), so its documentation is not published on the PC.
 8. Open the React app at http://localhost: the `frontend` container serves it behind Traefik
    (task M5.2), and it calls the API of the same address (`/api/v1`), so it needs no setting.
    To work on the frontend with hot reload instead: `cd frontend`, `npm install`, create
@@ -85,7 +85,7 @@ that proves it, the known limits and the dependency audit. The live part runs wi
 | `frontend` | built from `frontend` (`node:24.12.0-alpine`, then `nginx:1.29.4-alpine`) | http://localhost (through Traefik only) | the React app as static files (M5.2) |
 | `rabbitmq` | `rabbitmq:4.4.1-management` | http://localhost:15672 | RabbitMQ page (log in with `RABBITMQ_USER` / `RABBITMQ_PASSWORD`); AMQP on 5672 |
 | `auth` | built from `services/auth` | http://localhost:8001 | the auth service (API docs: `/api/docs/`) |
-| `workers` | built from `services/workers` | http://localhost:8002 | the workers service (API docs: `/api/docs/`); portfolio photos in the `workers-media` volume |
+| `workers` | built from `services/workers` | none (reached through Traefik; two instances can run, M5.3) | the workers service (API docs: `/api/docs/`); portfolio photos in the `workers-media` volume |
 | `jobs` | built from `services/jobs` | http://localhost:8003 | the jobs service: requests, applications, reviews (API docs: `/api/docs/`); request photos in the `jobs-media` volume |
 | `outbox` | the `jobs` image | none (no port) | sends the events that jobs saved in `jobs-db` to RabbitMQ (`publish_outbox`, M4.1) |
 | `notifications` | built from `services/notifications` | http://localhost:8004 | the notifications service: the connected user's notifications, unread count and read actions (API docs: `/api/docs/`) |

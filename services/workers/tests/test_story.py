@@ -88,36 +88,5 @@ def test_only_staff_moderate_posts():
     assert worker.post(f"/api/v1/staff/posts/{post['id']}/approve").status_code == 403
 
 
-# ---- the temporary score endpoint (M3.2, step 5; deleted by M4.6) ----
-def test_score_update_adds_a_rating_weighted_by_the_number_of_reviews(settings):
-    worker = actor("worker", "0555000002", "Karim Plumber")
-    profile = make_profile(worker)
-    service = internal(settings)
-    for rating, expected in ((5, 5.0), (3, 4.0), (1, 3.0)):
-        answer = service.post(SCORE.format(worker.user_id), {"rating": rating}, format="json")
-        assert answer.status_code == 200, answer.data
-        assert answer.data["score"] == expected
-    page = worker.get(f"/api/v1/workers/{profile['id']}").data
-    assert page["score"] == 3.0 and page["review_count"] == 3
-
-
-def test_score_update_errors(settings):
-    worker = actor("worker", "0555000002", "Karim Plumber")
-    make_profile(worker)
-    service = internal(settings)
-    url = SCORE.format(worker.user_id)
-    assert service.post(SCORE.format(999), {"rating": 4}, format="json").status_code == 404
-    for bad in (0, 6, "5", None, True):
-        assert service.post(url, {"rating": bad}, format="json").status_code == 400, bad
-    assert service.post(url, {}, format="json").status_code == 400
-
-
-def test_score_update_is_for_services_only(settings):
-    worker = actor("worker", "0555000002", "Karim Plumber")
-    make_profile(worker)
-    url = SCORE.format(worker.user_id)
-    assert APIClient().post(url, {"rating": 5}, format="json").status_code == 403
-    assert worker.post(url, {"rating": 5}, format="json").status_code == 403  # a user token
-    wrong = APIClient()
-    wrong.credentials(HTTP_X_SERVICE_TOKEN="wrong")
-    assert wrong.post(url, {"rating": 5}, format="json").status_code == 403
+# M4.6: the temporary internal score-update endpoint was removed; score updates now
+# arrive as review.created events handled by the workers consumer.

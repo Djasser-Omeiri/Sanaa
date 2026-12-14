@@ -210,10 +210,4 @@ def get(path: str, params: dict | None = None):
 
 def post(path: str, data: dict | None = None):
     """The answer of POST path (None stands for a 404, as in post_service)."""
-    if match := re.fullmatch(r"/internal/workers/(\d+)/score-update", path):
-        profile = _profiles.get(int(match[1]))
-        if profile is None:
-            return None
-        update_score(user_id=profile.user_id, rating=(data or {})["rating"])
-        return {"score": _score(profile), "review_count": profile.review_count}
     raise AssertionError(f"The fake workers service has no POST {path}")

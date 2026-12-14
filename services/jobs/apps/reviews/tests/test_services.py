@@ -66,7 +66,7 @@ def make_request_for(client, worker, *, status: str = "completed"):
     return job_request
 
 
-def test_create_review_uses_the_request_ids_and_updates_the_score():
+def test_create_review_uses_the_request_ids_and_publishes_the_review():
     client = make_user(role="client", phone="0555000001")
     worker = make_worker(phone="0555000002")
     job_request = make_request_for(client, worker)
@@ -83,9 +83,6 @@ def test_create_review_uses_the_request_ids_and_updates_the_score():
     assert review.worker_user_id == worker.id
     assert review.rating == 4
     assert review.comment == "Great work."
-    profile = fake_workers.get_profile(user_id=worker.id)
-    assert profile.score == 4
-    assert profile.review_count == 1
 
 
 def test_create_review_accepts_an_empty_comment():
@@ -100,21 +97,19 @@ def test_create_review_accepts_an_empty_comment():
     )
 
     assert review.comment == ""
-    assert fake_workers.get_profile(user_id=worker.id).score == 5
 
 
-def test_each_review_updates_the_weighted_average():
+def test_each_completed_request_can_have_its_own_review():
     client = make_user(role="client", phone="0555000001")
     worker = make_worker(phone="0555000002")
     first = make_request_for(client, worker)
     second = make_request_for(client, worker)
 
-    services.create_review(request_id=first.id, client_user_id=client.id, rating=5)
-    services.create_review(request_id=second.id, client_user_id=client.id, rating=2)
+    first_review = services.create_review(request_id=first.id, client_user_id=client.id, rating=5)
+    second_review = services.create_review(request_id=second.id, client_user_id=client.id, rating=2)
 
-    profile = fake_workers.get_profile(user_id=worker.id)
-    assert profile.score == pytest.approx(3.5)
-    assert profile.review_count == 2
+    assert [first_review.rating, second_review.rating] == [5, 2]
+    assert Review.objects.filter(worker_user_id=worker.id).count() == 2
 
 
 def test_only_the_request_owner_can_review():
@@ -169,9 +164,6 @@ def test_a_request_can_only_be_reviewed_once():
         )
 
     assert Review.objects.filter(request_id=job_request.id).count() == 1
-    profile = fake_workers.get_profile(user_id=worker.id)
-    assert profile.score == 5
-    assert profile.review_count == 1
 
 
 def test_rating_must_be_between_one_and_five():
@@ -188,7 +180,6 @@ def test_rating_must_be_between_one_and_five():
             )
 
     assert not Review.objects.exists()
-    assert fake_workers.get_profile(user_id=worker.id).score == 0
 
 
 def test_reviewing_an_unknown_request_is_not_found():

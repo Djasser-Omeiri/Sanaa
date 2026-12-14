@@ -72,3 +72,13 @@ class PostPhoto(BaseModel):
 
     def __str__(self) -> str:
         return f"Photo {self.position} of post {self.post_id}"
+
+
+class ProcessedEvent(models.Model):
+    """The id of an event already applied, so a redelivered event is ignored (M4.6)."""
+
+    event_id = models.UUIDField(unique=True, editable=False)
+    received_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"Event {self.event_id} received at {self.received_at:%Y-%m-%d %H:%M}"

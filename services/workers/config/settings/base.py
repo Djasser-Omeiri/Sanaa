@@ -108,6 +108,11 @@ SERVICE_URLS = {"auth": env("AUTH_URL", default="http://localhost:8001")}
 
 SPECTACULAR_SETTINGS = {"TITLE": "SANAA workers service", "VERSION": "1.0.0"}
 
+# The consumer reads workers.q; the API never talks to RabbitMQ. Consul replaces the broker
+# address in M5.4.
+RABBITMQ_URL = env("RABBITMQ_URL", default="")
+
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -125,5 +130,8 @@ LOGGING = {
         },
     },
     "root": {"handlers": ["console"], "level": env("LOG_LEVEL", default="INFO")},
-    "loggers": {"django": {"handlers": ["console"], "level": "INFO", "propagate": False}},
+    "loggers": {
+        "django": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "pika": {"level": "CRITICAL"},
+    },
 }

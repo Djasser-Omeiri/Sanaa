@@ -178,6 +178,28 @@ services:
         condition: service_healthy
     networks: [sanaa]
 
+  # The workers consumer (M4.6): reads review.created from workers.q and updates the score.
+  # No port: it is a long-running command, not a web server.
+  workers-consumer:
+    build:
+      context: .
+      dockerfile: services/workers/Dockerfile
+    command: python manage.py consume_events
+    env_file: .env # RABBITMQ_URL
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.prod
+      DATABASE_URL: postgres://workers:${WORKERS_DB_PASSWORD}@workers-db:5432/workers
+      RABBITMQ_URL: amqp://sanaa:${RABBITMQ_PASSWORD}@rabbitmq:5672/sanaa
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key
+    secrets: [jwt_public_key]
+    depends_on:
+      workers-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [sanaa]
+
   # One PostgreSQL per service (section 3: each service owns its database).
   # Not published: only the containers of the stack reach them.
   auth-db:

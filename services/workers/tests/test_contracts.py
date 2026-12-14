@@ -63,11 +63,6 @@ def test_profiles_without_and_with_reviews(service, karim):
     contracts.validate("profiles", data)
     assert data[0]["score"] is None and len(data[0]["portfolio"]) == 1  # approved post only
 
-    service.post(f"/internal/workers/{karim.user_id}/score-update", {"rating": 4}, format="json")
-    data = answer(service.get("/internal/workers/profiles", {"ids": str(karim.user_id)}))
-    contracts.validate("profiles", data)
-    assert data[0]["score"] == 4.0
-
 
 def test_an_empty_profiles_answer(service):
     contracts.validate("profiles", answer(service.get("/internal/workers/profiles", {"ids": "1"})))
@@ -78,10 +73,3 @@ def test_profile_user(service, karim):
     data = answer(service.get(url))
     contracts.validate("profile_user", data)
     assert data == {"user_id": karim.user_id}
-
-
-def test_score_update_accepts_the_contract_body_and_answers_its_contract(service, karim):
-    body = contracts.examples("score_update_request")[0]
-    contracts.validate("score_update_request", body)
-    url = f"/internal/workers/{karim.user_id}/score-update"
-    contracts.validate("score_update", answer(service.post(url, body, format="json")))

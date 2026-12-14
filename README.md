@@ -203,7 +203,7 @@ ship with the library: `from sanaa_common import contracts`.
 | Contract | Endpoint or event | Provider test | Consumer test |
 |---|---|---|---|
 | `users` | `GET /internal/users` (auth) | `services/auth/apps/accounts/tests/test_contracts.py` | jobs `apps/jobs/tests/test_contracts.py`, workers `tests/test_contracts_consumer.py` |
-| `trades_exists`, `can_apply`, `search_area`, `profiles`, `profile_user`, `score_update` (+ `score_update_request`) | the internal endpoints of workers | `services/workers/tests/test_contracts.py` | jobs `apps/jobs/tests/test_contracts.py` |
+| `trades_exists`, `can_apply`, `search_area`, `profiles`, `profile_user` | the internal endpoints of workers | `services/workers/tests/test_contracts.py` | jobs `apps/jobs/tests/test_contracts.py` |
 | `events/<name>.json` | the five events published by jobs | the `published` fixture of `services/jobs/conftest.py` checks every event a test publishes | `services/notifications/apps/notifications/tests/test_services.py` (M4.2) |
 
 - The **provider** test calls its real endpoint and validates the answer with
@@ -239,7 +239,7 @@ down, the pages that need it answer 503; the rest works.
 - `import-linter` checks these rules in each service and must stay green.
 - `scripts/check_boundaries.py` (M3.4) checks that no service imports another service's app, points a ForeignKey, a table or a migration at another service, lists a foreign app in `INSTALLED_APPS` or reads another service's database. CI runs it for each service.
 - Errors are JSON `{"message": ...}` with 400, 403, 404 or 409.
-- The score of a worker is the average rating weighted by the number of reviews. Until M4.6 the review code calls the temporary internal endpoint `POST /internal/workers/{user_id}/score-update` of workers (M3.2); then the `review.created` event replaces it.
+- The score of a worker is the average rating weighted by the number of reviews. The score is updated by the workers consumer from the `review.created` event (M4.6).
 
 ## Privacy rules (FC2)
 - A phone number is shown only to the person it belongs to, to the client who owns a request (the phones of the applicants and of the confirmed worker), and to nobody else. The public worker pages never show a phone.

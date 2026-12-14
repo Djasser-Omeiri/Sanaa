@@ -1,0 +1,67 @@
+# S2, the auth service (task M6.2): auth and its database. Salah's PC. Start it with:
+#   docker compose -f infra/compose/s2.yml --env-file infra/env/s2.env up -d
+#
+# auth registers itself in Consul on S1 (CONSUL_HOST) with this PC's Tailscale address
+# (SERVICE_ADDRESS), so Traefik and the other services reach it at <S2 address>:8001.
+# The only server with the private key of the tokens.
+
+name: sanaa-s2
+
+services:
+  auth:
+    image: sanaa/auth:${TAG:-v1.0-ms}
+    command: >-
+      sh -c "python manage.py migrate --noinput &&
+      exec gunicorn config.wsgi:application --bind 0.0.0.0:8001 --workers 3"
+    env_file: ../env/s2.env # SECRET_KEY, INTERNAL_SERVICE_TOKEN, ALLOWED_HOSTS, CONSUL_HOST...
+    environment:
+      DATABASE_URL: postgres://auth:${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD in infra/env/s2.env}@auth-db:5432/auth
+      JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_private_key
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key
+      # Registration in Consul (M5.1) and the routers of Traefik (M5.2, M5.5).
+      SERVICE_NAME: auth
+      SERVICE_PORT: "8001"
+      ROUTER_RULE: "PathPrefix(`/api/v1/auth/`) || Path(`/api/v1/me`)"
+      EXTRA_TAGS: >-
+        traefik.http.routers.auth-login.rule=Path(`/api/v1/auth/login`),
+        traefik.http.routers.auth-login.priority=400,
+        traefik.http.routers.auth-login.middlewares=login-ratelimit@file
+    secrets: [jwt_private_key, jwt_public_key]
+    ports:
+      - "${SERVICE_ADDRESS:?set SERVICE_ADDRESS in infra/env/s2.env}:8001:8001" # S1, S3, S4
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      auth-db:
+        condition: service_healthy
+    mem_limit: 512m
+    restart: unless-stopped # also retries while Consul on S1 is not up yet
+
+  auth-db: # no published port: only auth reaches it
+    image: postgres:16.16
+    environment:
+      POSTGRES_DB: auth
+      POSTGRES_USER: auth
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD}
+    volumes:
+      - auth-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auth -d auth"]
+      interval: 5s
+      retries: 10
+    mem_limit: 512m
+    restart: unless-stopped
+
+# The RS256 key pair, made once on S2 with: python scripts/make_jwt_keys.py
+secrets:
+  jwt_private_key:
+    file: ../keys/jwt_private.pem
+  jwt_public_key:
+    file: ../keys/jwt_public.pem
+
+volumes:
+  auth-data:

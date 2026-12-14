@@ -1,0 +1,92 @@
+# S4, the jobs service (task M6.2): jobs, the outbox loop and the database. Sami's PC.
+# Start it with:
+#   docker compose -f infra/compose/s4.yml --env-file infra/env/s4.env up -d
+#
+# jobs registers in Consul on S1 with this PC's address (M5.1) and finds auth and workers
+# there by name (M5.4): no address of another service is written here.
+
+name: sanaa-s4
+
+services:
+  jobs:
+    image: sanaa/jobs:${TAG:-v1.0-ms}
+    command: >-
+      sh -c "python manage.py migrate --noinput &&
+      exec gunicorn config.wsgi:application --bind 0.0.0.0:8003 --workers 3"
+    env_file: ../env/s4.env # SECRET_KEY, INTERNAL_SERVICE_TOKEN, ALLOWED_HOSTS, CONSUL_HOST...
+    environment:
+      DATABASE_URL: postgres://jobs:${JOBS_DB_PASSWORD:?set JOBS_DB_PASSWORD in infra/env/s4.env}@jobs-db:5432/jobs
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key
+      MEDIA_ROOT: /app/media
+      SERVICE_NAME: jobs
+      SERVICE_PORT: "8003"
+      ROUTER_RULE: >-
+        Path(`/api/v1/requests`) || PathPrefix(`/api/v1/requests/`) ||
+        Path(`/api/v1/applications/mine`) ||
+        Path(`/api/v1/staff/requests`) || PathPrefix(`/api/v1/staff/requests/`) ||
+        PathPrefix(`/api/v1/photos/request/`)
+      # The reviews of a worker, under /api/v1/workers: above the workers router (M5.1).
+      # "$$" is a "$" for compose.
+      EXTRA_TAGS: >-
+        traefik.http.routers.jobs-reviews.rule=PathRegexp(`^/api/v1/workers/[0-9]+/reviews/?$$`),
+        traefik.http.routers.jobs-reviews.priority=300
+    secrets: [jwt_public_key] # only the public key: jobs can verify, never sign
+    volumes:
+      - jobs-media:/app/media # the request photos
+    ports:
+      - "${SERVICE_ADDRESS:?set SERVICE_ADDRESS in infra/env/s4.env}:8003:8003" # S1 only
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      jobs-db:
+        condition: service_healthy
+    mem_limit: 512m
+    restart: unless-stopped # also retries while Consul on S1 is not up yet
+
+  # The outbox loop (M4.1): sends the saved events to RabbitMQ on S1 (RABBITMQ_URL). No port;
+  # its health check is the connection to RabbitMQ (events wait in jobs-db while it fails).
+  outbox:
+    image: sanaa/jobs:${TAG:-v1.0-ms}
+    command: ["python", "manage.py", "publish_outbox"]
+    env_file: ../env/s4.env
+    environment:
+      DATABASE_URL: postgres://jobs:${JOBS_DB_PASSWORD}@jobs-db:5432/jobs
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key # the prod settings need it to start
+    secrets: [jwt_public_key]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, socket, urllib.parse; u = urllib.parse.urlparse(os.environ['RABBITMQ_URL']); socket.create_connection((u.hostname, u.port or 5672), 3).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      jobs: # jobs migrates jobs-db (the outbox table) when it starts
+        condition: service_healthy
+    mem_limit: 256m
+    restart: unless-stopped
+
+  jobs-db: # no published port: only jobs and the outbox loop reach it
+    image: postgres:16.16
+    environment:
+      POSTGRES_DB: jobs
+      POSTGRES_USER: jobs
+      POSTGRES_PASSWORD: ${JOBS_DB_PASSWORD}
+    volumes:
+      - jobs-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobs -d jobs"]
+      interval: 5s
+      retries: 10
+    mem_limit: 512m
+    restart: unless-stopped
+
+secrets:
+  jwt_public_key: # copied from S2; the private key never leaves S2
+    file: ../keys/jwt_public.pem
+
+volumes:
+  jobs-data:
+  jobs-media:

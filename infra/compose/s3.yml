@@ -1,0 +1,105 @@
+# S3, the workers service (task M6.2): two workers instances, the score consumer and the
+# database. Kamel's PC (Fedora). Start it with:
+#   docker compose -f infra/compose/s3.yml --env-file infra/env/s3.env up -d
+#
+# Both instances register in Consul on S1 under the name "workers" with this PC's address and
+# their own port (8002 and 8012), so Traefik and jobs share the calls between them (M5.3,
+# M5.4). They mount the same photo volume: a portfolio photo lives on this disk only.
+
+name: sanaa-s3
+
+# What the two instances share; each one adds its port.
+x-workers: &workers
+  image: sanaa/workers:${TAG:-v1.0-ms}
+  command: >-
+    sh -c "python manage.py migrate --noinput &&
+    exec gunicorn config.wsgi:application --bind 0.0.0.0:8002 --workers 3"
+  env_file: ../env/s3.env # SECRET_KEY (the same on both: photo links), INTERNAL_SERVICE_TOKEN...
+  secrets: [jwt_public_key] # only the public key: workers can verify, never sign
+  volumes:
+    - workers-media:/app/media # the portfolio photos, shared by the two instances
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health', timeout=3)"]
+    interval: 10s
+    timeout: 5s
+    retries: 10
+    start_period: 30s
+  depends_on:
+    workers-db:
+      condition: service_healthy
+  mem_limit: 512m
+  restart: unless-stopped # also retries while Consul on S1 is not up yet
+
+x-workers-env: &workers-env
+  DATABASE_URL: postgres://workers:${WORKERS_DB_PASSWORD:?set WORKERS_DB_PASSWORD in infra/env/s3.env}@workers-db:5432/workers
+  JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key
+  MEDIA_ROOT: /app/media
+  SERVICE_NAME: workers
+  ROUTER_RULE: >-
+    Path(`/api/v1/trades`) ||
+    Path(`/api/v1/workers`) || PathPrefix(`/api/v1/workers/`) ||
+    Path(`/api/v1/staff/posts`) || PathPrefix(`/api/v1/staff/posts/`) ||
+    PathPrefix(`/api/v1/photos/post/`)
+
+services:
+  workers:
+    <<: *workers
+    environment:
+      <<: *workers-env
+      SERVICE_PORT: "8002"
+    ports:
+      - "${SERVICE_ADDRESS:?set SERVICE_ADDRESS in infra/env/s3.env}:8002:8002" # S1, S4
+
+  # The second instance (M5.3): the same image and volume; inside it still listens on 8002,
+  # outside it is 8012, the port it registers in Consul.
+  workers-2:
+    <<: *workers
+    environment:
+      <<: *workers-env
+      SERVICE_PORT: "8012"
+    ports:
+      - "${SERVICE_ADDRESS}:8012:8002" # S1, S4
+
+  # The score consumer (M4.6): review.created from workers.q on S1's RabbitMQ (RABBITMQ_URL).
+  # No port; its health check is the connection to RabbitMQ.
+  workers-consumer:
+    image: sanaa/workers:${TAG:-v1.0-ms}
+    command: ["python", "manage.py", "consume_events"]
+    env_file: ../env/s3.env
+    environment:
+      DATABASE_URL: postgres://workers:${WORKERS_DB_PASSWORD}@workers-db:5432/workers
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key # the prod settings need it to start
+    secrets: [jwt_public_key]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, socket, urllib.parse; u = urllib.parse.urlparse(os.environ['RABBITMQ_URL']); socket.create_connection((u.hostname, u.port or 5672), 3).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      workers: # workers migrates workers-db when it starts
+        condition: service_healthy
+    mem_limit: 256m
+    restart: unless-stopped
+
+  workers-db: # no published port: only the workers containers reach it
+    image: postgres:16.16
+    environment:
+      POSTGRES_DB: workers
+      POSTGRES_USER: workers
+      POSTGRES_PASSWORD: ${WORKERS_DB_PASSWORD}
+    volumes:
+      - workers-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U workers -d workers"]
+      interval: 5s
+      retries: 10
+    mem_limit: 512m
+    restart: unless-stopped
+
+secrets:
+  jwt_public_key: # copied from S2; the private key never leaves S2
+    file: ../keys/jwt_public.pem
+
+volumes:
+  workers-data:
+  workers-media:

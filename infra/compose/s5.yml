@@ -1,0 +1,80 @@
+# S5, the notification service (task M6.2): notifications, its consumer and the database.
+# On Djasser's PC, next to S1, but its own project (sanaa-s5) and its own files.
+# Start it with:
+#   docker compose -f infra/compose/s5.yml --env-file infra/env/s5.env up -d
+#
+# notifications registers in Consul with the PC's address and port 8004; Traefik, on the same
+# PC, reaches it there. SERVICE_ADDRESS is therefore the same address as S1's.
+
+name: sanaa-s5
+
+services:
+  notifications:
+    image: sanaa/notifications:${TAG:-v1.0-ms}
+    command: >-
+      sh -c "python manage.py migrate --noinput &&
+      exec gunicorn config.wsgi:application --bind 0.0.0.0:8004 --workers 3"
+    env_file: ../env/s5.env # SECRET_KEY, ALLOWED_HOSTS, CONSUL_HOST...
+    environment:
+      DATABASE_URL: postgres://notifications:${NOTIFICATIONS_DB_PASSWORD:?set NOTIFICATIONS_DB_PASSWORD in infra/env/s5.env}@notifications-db:5432/notifications
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key
+      SERVICE_NAME: notifications
+      SERVICE_PORT: "8004"
+      ROUTER_RULE: "Path(`/api/v1/notifications`) || PathPrefix(`/api/v1/notifications/`)"
+    secrets: [jwt_public_key] # only the public key: notifications can verify, never sign
+    ports:
+      - "${SERVICE_ADDRESS:?set SERVICE_ADDRESS in infra/env/s5.env}:8004:8004" # S1 (same PC)
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8004/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      notifications-db:
+        condition: service_healthy
+    mem_limit: 512m
+    restart: unless-stopped # also retries while Consul is not up yet
+
+  # The consumer of notifications.q (M4.2), on S1's RabbitMQ (RABBITMQ_URL). No port; its
+  # health check is the connection to RabbitMQ.
+  notifications-consumer:
+    image: sanaa/notifications:${TAG:-v1.0-ms}
+    command: ["python", "manage.py", "consume_events"]
+    env_file: ../env/s5.env
+    environment:
+      DATABASE_URL: postgres://notifications:${NOTIFICATIONS_DB_PASSWORD}@notifications-db:5432/notifications
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key # the prod settings need it to start
+    secrets: [jwt_public_key]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, socket, urllib.parse; u = urllib.parse.urlparse(os.environ['RABBITMQ_URL']); socket.create_connection((u.hostname, u.port or 5672), 3).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      notifications: # notifications migrates notifications-db when it starts
+        condition: service_healthy
+    mem_limit: 256m
+    restart: unless-stopped
+
+  notifications-db: # no published port
+    image: postgres:16.16
+    environment:
+      POSTGRES_DB: notifications
+      POSTGRES_USER: notifications
+      POSTGRES_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD}
+    volumes:
+      - notifications-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notifications -d notifications"]
+      interval: 5s
+      retries: 10
+    mem_limit: 512m
+    restart: unless-stopped
+
+secrets:
+  jwt_public_key: # copied from S2; the private key never leaves S2
+    file: ../keys/jwt_public.pem
+
+volumes:
+  notifications-data:

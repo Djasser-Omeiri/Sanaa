@@ -6,6 +6,7 @@ import { AppLayout } from './components/AppLayout.jsx'
 import Login from './pages/auth/Login.jsx'
 import Register from './pages/auth/Register.jsx'
 import { Home } from './pages/PublicPages.jsx'
+import Notifications from './pages/Notifications.jsx'
 import { EditRequest, LocationPicker, PostRequest } from './pages/ClientPages.jsx'
 import { ClientWorkerPage } from './pages/client/WorkerPublicPage.jsx'
 import MyRequests from './pages/client/MyRequests.jsx'
@@ -30,8 +31,8 @@ const RequestReview = lazy(() => import('./pages/staff/RequestReview.jsx'))
 
 const SCREENS = {
   Public: [['/', 'Home'], ['/login', 'Login'], ['/register', 'Register']],
-  Client: [['/client', 'Client Hub'], ['/client/workers', 'Browse workers'], ['/client/workers/3', 'Worker public profile'], ['/client/requests/new', 'Post a job request'], ['/client/requests/new/location', 'Location picker'], ['/client/requests', 'My job requests'], ['/client/requests/1', 'Request detail + applicants'], ['/client/requests/1/review', 'Rate & review worker']],
-  Worker: [['/worker', 'Dashboard'], ['/worker/profile', 'My profile & portfolio'], ['/worker/profile/create', 'Create profile'], ['/worker/profile/edit', 'Edit profile'], ['/worker/profile/posts/new', 'Add portfolio post'], ['/worker/profile/posts/3/edit', 'Edit rejected post'], ['/worker/nearby', 'Nearby requests'], ['/worker/nearby/11', 'Request detail'], ['/worker/applications', 'My applications']],
+  Client: [['/client', 'Client Hub'], ['/client/workers', 'Browse workers'], ['/client/workers/3', 'Worker public profile'], ['/client/requests/new', 'Post a job request'], ['/client/requests/new/location', 'Location picker'], ['/client/requests', 'My job requests'], ['/client/requests/1', 'Request detail + applicants'], ['/client/requests/1/review', 'Rate & review worker'], ['/client/notifications', 'Notifications']],
+  Worker: [['/worker', 'Dashboard'], ['/worker/profile', 'My profile & portfolio'], ['/worker/profile/create', 'Create profile'], ['/worker/profile/edit', 'Edit profile'], ['/worker/profile/posts/new', 'Add portfolio post'], ['/worker/profile/posts/3/edit', 'Edit rejected post'], ['/worker/nearby', 'Nearby requests'], ['/worker/nearby/11', 'Request detail'], ['/worker/applications', 'My applications'], ['/worker/notifications', 'Notifications']],
   Staff: [['/staff', 'Staff Hub'], ['/staff/pending', 'Pending posts'], ['/staff/pending/1', 'Post review'], ['/staff/history', 'Review history'], ['/staff/history/1', 'Decided post']],
 }
 
@@ -76,6 +77,7 @@ export default function App() {
               <Route path="requests/:id" element={<ClientRequestDetail />} />
               <Route path="requests/:id/review" element={<ReviewForm />} />
               <Route path="requests/:id/edit" element={<EditRequest />} />
+              <Route path="notifications" element={<Notifications />} />
             </Route>
           </Route>
 
@@ -90,6 +92,7 @@ export default function App() {
               <Route path="nearby" element={<NearbyRequests />} />
               <Route path="nearby/:id" element={<WorkerRequestDetail />} />
               <Route path="applications" element={<MyApplications />} />
+              <Route path="notifications" element={<Notifications />} />
             </Route>
           </Route>
 

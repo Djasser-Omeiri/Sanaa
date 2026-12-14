@@ -5,6 +5,8 @@ import { ArrowLeft, ClipboardList, Clock, FileCheck, LayoutDashboard, LogOut, Ma
 import { getMe } from '../api/auth.js'
 import { useAuth } from '../auth/AuthContext.js'
 import { initialsOf } from '../utils/format.js'
+import { useUnreadCount } from '../hooks/useUnreadCount.js'
+import { NotificationBell } from './NotificationBell.jsx'
 import { LoadingState } from './StatusViews.jsx'
 import { Avatar, LanguagePill, Logo } from './ui.jsx'
 
@@ -41,6 +43,9 @@ export function AppLayout({ role }) {
     return () => { active = false }
   }, [])
   const initials = me ? initialsOf(me.full_name) : ''
+  // Clients and workers receive notifications (M4.4); staff do not, so they have no bell.
+  const notified = role === 'client' || role === 'worker'
+  const { count: unread, refresh: refreshUnread } = useUnreadCount(notified)
 
   return (
     <div className="app-shell">
@@ -63,14 +68,14 @@ export function AppLayout({ role }) {
       </aside>
       <main className="main">
         {/* pages loaded on demand (the staff screens) show the loader while their code arrives */}
-        <Suspense fallback={<LoadingState />}><Outlet context={{ initials, me, role }} /></Suspense>
+        <Suspense fallback={<LoadingState />}><Outlet context={{ initials, me, role, notified, unread, refreshUnread }} /></Suspense>
       </main>
     </div>
   )
 }
 
 export function Page({ title, subtitle, back, actions, children }) {
-  const { initials, me, role } = useOutletContext()
+  const { initials, me, role, notified, unread } = useOutletContext()
   const { t } = useTranslation()
   return (
     <>
@@ -80,6 +85,7 @@ export function Page({ title, subtitle, back, actions, children }) {
           {/* on phones the sidebar is gone, so the app bar shows the logo */}
           <Link className="topbar-logo" to={`/${role}`} title={t('menu.dashboard')}><Logo /></Link>
           {actions}
+          {notified && <NotificationBell role={role} count={unread} />}
           <LanguagePill compact />
           <span title={me?.full_name}><Avatar initials={initials} size="sm" /></span>
         </div>

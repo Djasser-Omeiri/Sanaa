@@ -39,7 +39,8 @@ service from `services/notifications` (M4.2).
    (notifications)
 8. Frontend: `cd frontend`, then `npm install`, then create `frontend/.env.local` with
    `VITE_API_URL=http://localhost/api/v1` (the API through Traefik) and `VITE_USE_MOCK_AUTH=false`,
-   then `npm run dev` and open http://localhost:5173
+   then `npm run dev` and open http://localhost:5173. Traefik is the only address the React app
+   knows (task M4.4): on the servers, `VITE_API_URL` is `http://<S1 address>/api/v1`.
 
 ### The local stack
 `docker compose up` starts the whole infrastructure of the microservices on one machine

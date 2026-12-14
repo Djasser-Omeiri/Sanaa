@@ -602,5 +602,28 @@
     "notices": {
       "resent": "Votre demande a été renvoyée pour vérification."
     }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "subtitle": "Ce qui s'est passé sur vos demandes et candidatures",
+    "bellUnread_one": "Notifications : {{count}} non lue",
+    "bellUnread_many": "Notifications : {{count}} non lues",
+    "bellUnread_other": "Notifications : {{count}} non lues",
+    "unread": "Non lue",
+    "markAll": "Tout marquer comme lu",
+    "filters": {
+      "all": "Toutes",
+      "unread": "Non lues"
+    },
+    "emptyTitle": "Aucune notification",
+    "emptyText": "Vous serez prévenu ici quand quelqu'un postule, est choisi, ou quand un travail est terminé ou évalué.",
+    "allReadTitle": "Vous êtes à jour",
+    "allReadText": "Toutes les notifications ont été lues.",
+    "application_created": "Un artisan a postulé à votre demande.",
+    "application_confirmed": "Bonne nouvelle : le client vous a choisi pour le travail.",
+    "application_not_selected": "Le client a choisi un autre artisan pour cette demande.",
+    "request_completed": "Le travail a été marqué comme terminé.",
+    "review_created": "Vous avez reçu un nouvel avis : {{rating}}/5.",
+    "unknown": "Nouvelle activité sur une demande."
   }
 }

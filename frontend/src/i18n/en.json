@@ -602,5 +602,27 @@
     "notices": {
       "resent": "Your request was sent again for review."
     }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "subtitle": "What happened on your requests and applications",
+    "bellUnread_one": "Notifications: {{count}} unread",
+    "bellUnread_other": "Notifications: {{count}} unread",
+    "unread": "Unread",
+    "markAll": "Mark all as read",
+    "filters": {
+      "all": "All",
+      "unread": "Unread"
+    },
+    "emptyTitle": "No notifications yet",
+    "emptyText": "You will be told here when someone applies, is chosen, or when a job is completed or reviewed.",
+    "allReadTitle": "You are all caught up",
+    "allReadText": "Every notification has been read.",
+    "application_created": "A worker applied to your request.",
+    "application_confirmed": "Good news: the client chose you for the job.",
+    "application_not_selected": "The client chose another worker for this request.",
+    "request_completed": "The job was marked as completed.",
+    "review_created": "You received a new review: {{rating}}/5.",
+    "unknown": "New activity on a request."
   }
 }

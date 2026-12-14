@@ -1,9 +1,20 @@
 """Scenario C: restart mid-flow -> no event lost, none shown twice."""
+
 from __future__ import annotations
 
 import time
 
-from _common import JOBS, api, compose, create_approved_request, ensure_trade_id, ensure_user, ensure_worker_profile, sql, wait_for
+from _common import (
+    JOBS,
+    api,
+    compose,
+    create_approved_request,
+    ensure_trade_id,
+    ensure_user,
+    ensure_worker_profile,
+    sql,
+    wait_for,
+)
 
 PASSWORD = "Demo-Pass-2026"
 
@@ -25,23 +36,43 @@ def main() -> None:
     compose("start", "outbox", "notifications-consumer")
 
     wait_for(
-        lambda: sql("jobs", f"select sent_at is not null from jobs_outboxevent where data->>'request_id'='{request_id}' and name='application.created' order by id desc limit 1;") == "t",
+        lambda: sql(
+            "jobs",
+            "select sent_at is not null from jobs_outboxevent "
+            f"where data->>'request_id'='{request_id}' and name='application.created' "
+            "order by id desc limit 1;",
+        )
+        == "t",
         timeout=120,
         label="outbox sent",
     )
-    count = wait_for(
-        lambda: int(sql(
-            "notifications",
-            "select count(*) from notifications_notification "
-            f"where kind='application.created' and (data->>'request_id')='{request_id}';",
-        ) or "0") >= 1,
+    wait_for(
+        lambda: int(
+            sql(
+                "notifications",
+                "select count(*) from notifications_notification "
+                f"where kind='application.created' and (data->>'request_id')='{request_id}';",
+            )
+            or "0"
+        )
+        >= 1,
         timeout=120,
         label="notification stored",
     )
-    actual = sql("notifications", f"select count(*) from notifications_notification where kind='application.created' and (data->>'request_id')='{request_id}';")
+    time.sleep(5)
+    actual = sql(
+        "notifications",
+        "select count(*) from notifications_notification "
+        f"where kind='application.created' and (data->>'request_id')='{request_id}';",
+    )
     print("notification count:", actual)
     assert actual == "1"
-    event_id = sql("jobs", f"select event_id from jobs_outboxevent where data->>'request_id'='{request_id}' and name='application.created' order by id desc limit 1;")
+    event_id = sql(
+        "jobs",
+        "select event_id from jobs_outboxevent "
+        f"where data->>'request_id'='{request_id}' and name='application.created' "
+        "order by id desc limit 1;",
+    )
     distinct = sql(
         "notifications",
         "select count(distinct event_id) from notifications_processedevent "

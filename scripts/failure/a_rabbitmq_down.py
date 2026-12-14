@@ -1,9 +1,20 @@
 """Scenario A: RabbitMQ down -> apply still succeeds, outbox waits, then notification arrives."""
+
 from __future__ import annotations
 
 import time
 
-from _common import JOBS, api, compose, create_approved_request, ensure_trade_id, ensure_user, ensure_worker_profile, sql, wait_for
+from _common import (
+    JOBS,
+    api,
+    compose,
+    create_approved_request,
+    ensure_trade_id,
+    ensure_user,
+    ensure_worker_profile,
+    sql,
+    wait_for,
+)
 
 PASSWORD = "Demo-Pass-2026"
 
@@ -26,19 +37,33 @@ def main() -> None:
     assert int(unsent) >= 1
 
     compose("start", "rabbitmq")
-    wait_for(lambda: sql("jobs", "select count(*) from jobs_outboxevent where sent_at is null;") == "0", timeout=120, label="outbox drained")
+    wait_for(
+        lambda: sql("jobs", "select count(*) from jobs_outboxevent where sent_at is null;") == "0",
+        timeout=120,
+        label="outbox drained",
+    )
     print("outbox drained")
-    count = wait_for(
-        lambda: int(sql(
-            "notifications",
-            "select count(*) from notifications_notification "
-            f"where kind='application.created' and (data->>'request_id')='{request_id}';",
-        ) or "0") >= 1,
+    wait_for(
+        lambda: int(
+            sql(
+                "notifications",
+                "select count(*) from notifications_notification "
+                f"where kind='application.created' and (data->>'request_id')='{request_id}';",
+            )
+            or "0"
+        )
+        >= 1,
         timeout=90,
         label="notification stored",
     )
+    time.sleep(5)
+    count = sql(
+        "notifications",
+        "select count(*) from notifications_notification "
+        f"where kind='application.created' and (data->>'request_id')='{request_id}';",
+    )
     print("notifications for request:", count)
-    assert int(count) >= 1
+    assert count == "1"
     print("RESULT: PASS")
 
 

@@ -16,7 +16,7 @@ PASSWORD = "Demo-Pass-2026"
 
 
 def run(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
-    result = subprocess.run(args, cwd=ROOT, text=True, capture_output=True)
+    result = subprocess.run(args, cwd=ROOT, text=True, capture_output=True, check=False)
     if check and result.returncode != 0:
         raise SystemExit(f"command failed: {' '.join(args)}\n{result.stdout}\n{result.stderr}")
     return result
@@ -33,7 +33,9 @@ def sql(service: str, query: str) -> str:
         "notifications": ("notifications-db", "notifications", "notifications"),
     }[service]
     container, user, name = db
-    result = compose("exec", "-T", container, "psql", "-U", user, "-d", name, "-t", "-A", "-c", query)
+    result = compose(
+        "exec", "-T", container, "psql", "-U", user, "-d", name, "-t", "-A", "-c", query
+    )
     return result.stdout.strip()
 
 
@@ -53,7 +55,7 @@ def api(method: str, url: str, token: str | None = None, payload: dict | None = 
         body = error.read()
         try:
             parsed = json.loads(body) if body else None
-        except Exception:
+        except (json.JSONDecodeError, UnicodeDecodeError):
             parsed = body.decode(errors="replace")
         return error.code, parsed
 
@@ -70,7 +72,11 @@ def wait_for(predicate, *, timeout: float = 90, interval: float = 1.0, label: st
 
 
 def login(phone: str, password: str = PASSWORD) -> str:
-    status, body = api("POST", f"{AUTH}/auth/login", payload={"identifier": phone, "password": password})
+    status, body = api(
+        "POST",
+        f"{AUTH}/auth/login",
+        payload={"identifier": phone, "password": password},
+    )
     if status != 200:
         raise SystemExit(f"login failed for {phone}: {status} {body}")
     return body["access"]
@@ -144,10 +150,41 @@ conn.close()
 print('published')
 """
     result = run(
-        "docker", "compose", "exec", "-T",
-        "-e", f"BODY={payload}",
-        "-e", f"ROUTING_KEY={routing_key}",
-        "notifications-consumer", "python", "-c", script,
+        "docker",
+        "compose",
+        "exec",
+        "-T",
+        "-e",
+        f"BODY={payload}",
+        "-e",
+        f"ROUTING_KEY={routing_key}",
+        "notifications-consumer",
+        "python",
+        "-c",
+        script,
     )
     if "published" not in (result.stdout + result.stderr):
         raise SystemExit(result.stdout + result.stderr)
+
+
+def rabbitmqctl(*args: str) -> str:
+    result = run("docker", "compose", "exec", "-T", "rabbitmq", "rabbitmqctl", "-p", "sanaa", *args)
+    return result.stdout
+
+
+def queue_count(name: str) -> int:
+    out = rabbitmqctl("list_queues", "name", "messages", "-q")
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[0] == name:
+            return int(parts[1])
+    return 0
+
+
+def wait_for_queue_empty(name: str, *, timeout: float = 30, interval: float = 1.0) -> None:
+    wait_for(
+        lambda: queue_count(name) == 0,
+        timeout=timeout,
+        interval=interval,
+        label=f"{name} empty",
+    )

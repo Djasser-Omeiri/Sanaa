@@ -1,9 +1,21 @@
 """Scenario B: consumer stopped -> three events accumulate, then three notifications appear."""
+
 from __future__ import annotations
 
 import time
 
-from _common import JOBS, api, compose, create_approved_request, ensure_trade_id, ensure_user, ensure_worker_profile, sql, wait_for
+from _common import (
+    JOBS,
+    api,
+    compose,
+    create_approved_request,
+    ensure_trade_id,
+    ensure_user,
+    ensure_worker_profile,
+    sql,
+    wait_for,
+    wait_for_queue_empty,
+)
 
 PASSWORD = "Demo-Pass-2026"
 
@@ -15,11 +27,11 @@ def main() -> None:
 
     workers = []
     for index in range(3):
-        token = ensure_user(f"Fail B Worker {index}", f"05559001{20+index}", "worker", PASSWORD)
+        token = ensure_user(f"Fail B Worker {index}", f"05559001{20 + index}", "worker", PASSWORD)
         ensure_worker_profile(token, trade_id)
         workers.append(token)
 
-    client_id = sql("jobs", "select client_user_id from jobs_jobrequest where id=%d;" % request_id)
+    client_id = sql("jobs", f"select client_user_id from jobs_jobrequest where id={request_id};")
     before = int(
         sql(
             "notifications",
@@ -49,7 +61,7 @@ def main() -> None:
     assert mid == before
 
     compose("start", "notifications-consumer")
-    after = wait_for(
+    wait_for(
         lambda: int(
             sql(
                 "notifications",
@@ -63,7 +75,17 @@ def main() -> None:
         timeout=90,
         label="three notifications stored",
     )
-    actual = int(sql("notifications", f"select count(*) from notifications_notification where user_id={client_id} and kind='application.created' and (data->>'request_id')='{request_id}';") or "0")
+    wait_for_queue_empty("notifications.q")
+    time.sleep(5)
+    actual = int(
+        sql(
+            "notifications",
+            "select count(*) from notifications_notification "
+            f"where user_id={client_id} and kind='application.created' "
+            f"and (data->>'request_id')='{request_id}';",
+        )
+        or "0"
+    )
     print("notifications after consumer start:", actual)
     assert actual == before + 3
     print("RESULT: PASS")
